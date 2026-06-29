@@ -1,9 +1,20 @@
-venv/bin/activate: requirements.txt
-	python3 -m venv .venv
-	.venv/bin/pip install -r requirements.txt
+ifeq ($(OS),Windows_NT)
+	PYTHON = python
+	PIP = .venv/Scripts/pip
+	VENV_PYTHON = .venv/Scripts/python
+else
+	PYTHON = python3
+	PIP = .venv/bin/pip
+	VENV_PYTHON = .venv/bin/python
+endif
 
-run: venv/bin/activate
-	.venv/bin/python3 main.py
+venv: requirements.txt
+
+	$(PYTHON) -m venv .venv
+	$(PIP) install -r requirements.txt
+
+run: venv
+	$(VENV_PYTHON) main.py
 
 clean: 
 	rm -rf __pycache__
