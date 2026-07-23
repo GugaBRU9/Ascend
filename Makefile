@@ -16,7 +16,9 @@ venv: requirements.txt
 run: venv
 	$(VENV_PYTHON) main.py
 
-clean: 
-	rm -rf __pycache__
+test: venv
+	$(VENV_PYTHON) -m unittest discover -s tests
+
+clean:
+	find . -path './.venv' -prune -o -name '__pycache__' -type d -exec rm -rf {} +
 	rm -rf .venv
-	
