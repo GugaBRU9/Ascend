@@ -13,8 +13,8 @@ extends TestCase
 const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 const CAIO_PATH: String = "res://data/companions/caio.tres"
 const LIA_PATH: String = "res://data/companions/lia.tres"
-## Ações de menu da engine que os testes de diálogo apertam.
-const UI_ACTIONS: Array[StringName] = [&"ui_accept", &"ui_up", &"ui_down"]
+## Ações de menu da engine que os testes de diálogo e de menus apertam.
+const UI_ACTIONS: Array[StringName] = MenuInput.ENGINE_ACTIONS
 
 var tree: SceneTree
 var world: Node2D
@@ -33,8 +33,11 @@ func begin_flow(scene_tree: SceneTree) -> void:
 func end_flow() -> void:
 	release_all()
 	InputDevice.current = InputDevice.Device.KEYBOARD_MOUSE
-	# Um teste que parou no meio de um diálogo não deixa o jogo pausado para o seguinte.
+	# Um teste que parou no meio de um diálogo ou de um menu não deixa o jogo pausado, nem
+	# as opções mudadas, para o seguinte.
+	GamePause.reset()
 	tree.paused = false
+	Settings.restore_defaults()
 	Story.reset()
 	world.queue_free()
 	world = null

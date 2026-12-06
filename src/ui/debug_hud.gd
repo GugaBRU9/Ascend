@@ -3,8 +3,8 @@ extends CanvasLayer
 ## Painel de depuração da sala de testes: mostra o estado do movimento e do combate em
 ## texto.
 ##
-## Não é o HUD do jogo (UI01), que chega na etapa 5. Serve para conferir a olho os valores
-## das etapas já feitas. F3 mostra e esconde.
+## Não é o HUD do jogo (UI01), que é o `GameHud`. Serve para conferir a olho os valores
+## das etapas já feitas. Começa escondido, para a tela ficar limpa; F3 mostra e esconde.
 
 const REFRESH_INTERVAL: float = 0.1
 const KEYBOARD_HELP := "[WASD] mover  [Alt] andar  [C] agachar  [Espaço] esquiva  [F3] painel"
@@ -25,6 +25,7 @@ var _since_refresh: float = REFRESH_INTERVAL
 
 func _ready() -> void:
 	layer = 100
+	visible = false
 	_label = Label.new()
 	_label.add_theme_font_size_override("font_size", 16)
 	_label.add_theme_color_override("font_color", Palette.TEXT)
@@ -95,7 +96,7 @@ func _build_text() -> String:
 		lines.append(
 			(
 				"Infectados vivos: %d   Atrás de você: %d"
-				% [enemy_field.alive_count(), enemy_field.hunting_count()]
+				% [enemy_field.alive_count(), enemy_field.hunting_positions().size()]
 			)
 		)
 	lines.append("Barulho dos passos: %s" % _noise_label())

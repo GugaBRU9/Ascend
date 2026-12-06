@@ -1,6 +1,6 @@
 extends Node2D
 ## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
-## combate, barulho, hordas, companheiros e diálogos.
+## combate, barulho, hordas, companheiros, diálogos, HUD e menus.
 ##
 ## Não faz parte do mundo do jogo, que será montado à mão no editor (RF03.5). Aqui a sala é
 ## montada por código para ser fácil de mudar durante o ajuste. O chão tem uma grade de
@@ -47,6 +47,8 @@ const LIA_REVIVED_FLAG: StringName = &"lia_ja_caiu"
 ## O quadro de avisos, um ponto de interesse para examinar (RF14.2).
 const BOARD_CENTER := Vector2(15.0, 16.5)
 const BOARD_SIZE := Vector2(1.6, 0.4)
+## Os objetivos da sala, para conferir a linha do objetivo e a seta até ele (UI01 e UI02).
+const TALK_DIALOGUE: StringName = &"sala_caio"
 const NEXT_WAVE_DELAY: float = 4.0
 const RESTART_DELAY: float = 2.0
 
@@ -55,6 +57,7 @@ var _camera: FollowCamera
 var _enemies: EnemyField
 var _noise: NoiseBus
 var _party: Party
+var _car: NoiseSource
 var _dialogue_box: DialogueBox
 # Diálogos já lidos, por nome, para cada arquivo ser conferido uma vez só.
 var _dialogues: Dictionary = {}
@@ -95,13 +98,24 @@ func _ready() -> void:
 	_camera = FollowCamera.new()
 	_camera.target = _player
 	add_child(_camera)
-	var hud := DebugHud.new()
+	var hud := GameHud.new()
 	hud.player = _player
 	hud.enemy_field = _enemies
 	hud.party = _party
 	add_child(hud)
+	var debug_hud := DebugHud.new()
+	debug_hud.player = _player
+	debug_hud.enemy_field = _enemies
+	debug_hud.party = _party
+	add_child(debug_hud)
 	_dialogue_box = DialogueBox.new()
 	add_child(_dialogue_box)
+	var menus := GameMenus.new()
+	menus.player = _player
+	menus.party = _party
+	add_child(menus)
+	menus.objective_peek_requested.connect(hud.peek_objective)
+	menus.main_menu_requested.connect(_on_main_menu_requested)
 	_dialogue_box.opened.connect(_on_dialogue_opened)
 	_dialogue_box.closed.connect(_on_dialogue_closed)
 	_player.attack_struck.connect(_on_attack_struck)
@@ -109,6 +123,8 @@ func _ready() -> void:
 	_player.died.connect(_on_player_died)
 	_player.noise_made.connect(_noise.emit_noise)
 	_enemies.cleared.connect(_on_enemies_cleared)
+	_car.activated.connect(_on_car_activated)
+	Story.set_objective(Objective.new(&"sala_falar", "Fale com o Caio."))
 	_spawn_wave()
 	GameLog.info("arena", "Sala de testes carregada.")
 
@@ -133,6 +149,7 @@ func _spawn_wave() -> void:
 		_enemies.spawn(_infected_dog, spawn_m)
 	_enemies.spawn_horde(_common_infected, HORDE_CENTER, HORDE_SIZE, HORDE_SPREAD)
 	GameLog.info("arena", "Leva de %d infectados em jogo." % _enemies.alive_count())
+	Notices.post("Nova leva: %d infectados" % _enemies.alive_count())
 
 
 # Um arquivo de dados ausente ou trocado não derruba a sala: vale o infectado padrão, e o
@@ -157,7 +174,9 @@ func _on_player_hurt(_damage: float) -> void:
 
 
 func _on_enemies_cleared() -> void:
-	await get_tree().create_timer(NEXT_WAVE_DELAY).timeout
+	Notices.post("Leva vencida")
+	# O tempo da próxima leva não anda com o jogo pausado.
+	await get_tree().create_timer(NEXT_WAVE_DELAY, false).timeout
 	if is_inside_tree() and not _player.is_dead():
 		_spawn_wave()
 
@@ -183,12 +202,28 @@ func _on_dialogue_opened(_dialogue_id: StringName) -> void:
 	_camera.set_dialogue_focus(true)
 
 
-func _on_dialogue_closed(_dialogue_id: StringName) -> void:
+func _on_dialogue_closed(dialogue_id: StringName) -> void:
 	_camera.set_dialogue_focus(false)
+	var talking := Story.objective != null and Story.objective.id == &"sala_falar"
+	if dialogue_id == TALK_DIALOGUE and talking:
+		Story.set_objective(
+			Objective.new(&"sala_alarme", "Ligue o alarme do carro.").at(CAR_CENTER)
+		)
+
+
+func _on_car_activated() -> void:
+	if Story.objective != null and Story.objective.id == &"sala_alarme":
+		Story.set_objective(Objective.new(&"sala_leva", "Acabe com os infectados da sala."))
+
+
+func _on_main_menu_requested() -> void:
+	var error := get_tree().change_scene_to_file(ScenePaths.MAIN_MENU)
+	if error != OK:
+		GameLog.error("arena", "Não foi possível voltar ao menu principal (erro %d)." % error)
 
 
 func _on_player_died() -> void:
-	await get_tree().create_timer(RESTART_DELAY).timeout
+	await get_tree().create_timer(RESTART_DELAY, false).timeout
 	if is_inside_tree():
 		get_tree().reload_current_scene()
 
@@ -271,12 +306,12 @@ func _build_board() -> void:
 
 
 func _build_car() -> void:
-	var car := NoiseSource.new()
-	car.bus = _noise
-	car.position = CAR_CENTER * GameConfig.PX_PER_M
-	car.add_child(_rect_visual(CAR_SIZE, Palette.INTERACTABLE, Palette.TEXT))
-	car.add_child(NoiseSourceVisual.new())
-	add_child(car)
+	_car = NoiseSource.new()
+	_car.bus = _noise
+	_car.position = CAR_CENTER * GameConfig.PX_PER_M
+	_car.add_child(_rect_visual(CAR_SIZE, Palette.INTERACTABLE, Palette.TEXT))
+	_car.add_child(NoiseSourceVisual.new())
+	add_child(_car)
 	_add_label(
 		"Carro: chegue perto e aperte Interagir\no alarme atrai os infectados",
 		CAR_CENTER + Vector2(-CAR_SIZE.x * 0.5, CAR_SIZE.y * 0.5 + 0.2)

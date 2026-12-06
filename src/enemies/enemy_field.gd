@@ -49,14 +49,15 @@ func alive_count() -> int:
 	return _alive
 
 
-## Quantos infectados sabem de um alvo agora. O(n); o painel de depuração chama isto 10
-## vezes por segundo, não a cada quadro.
-func hunting_count() -> int:
-	var count := 0
+## Onde estão, em pixels do mundo, os infectados que sabem de um alvo agora; o tamanho da
+## lista é quantos são. O(n); o HUD chama isto 10 vezes por segundo, não a cada quadro,
+## para saber se há combate e para o alerta de ameaça (UI01).
+func hunting_positions() -> PackedVector2Array:
+	var positions := PackedVector2Array()
 	for infected: Infected in _slots:
 		if _grid.has(infected.slot) and infected.brain.is_hunting():
-			count += 1
-	return count
+			positions.append(infected.global_position)
+	return positions
 
 
 ## Põe alguém na lista de quem os infectados perseguem: o protagonista e os companheiros.

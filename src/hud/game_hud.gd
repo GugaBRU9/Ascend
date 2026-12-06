@@ -1,0 +1,202 @@
+class_name GameHud
+extends CanvasLayer
+## HUD do jogo (UI01): contextual. Cada elemento só aparece quando é útil e some sozinho;
+## fora de combate, com a vida cheia e nada por perto, a tela fica limpa.
+##
+## Só escuta o protagonista, o grupo, o campo de infectados e a história; nenhuma regra do
+## jogo depende deste nó (RV02). As regras de quando cada coisa aparece ficam em classes
+## sem cena (`LingerVisibility`, `CombatTracker`, `NoticeQueue`, `ThreatCompass`).
+
+## Os infectados são consultados 10 vezes por segundo, não a cada quadro (CD09).
+const POLL_INTERVAL: float = 0.1
+const MARGIN: int = 24
+const LOW_HEALTH: float = 0.5
+const HEALTH_LINGER: float = 3.0
+const WEAPON_FONT_SIZE: int = 15
+
+@export var player: Player
+@export var enemy_field: EnemyField
+@export var party: Party
+
+var combat: CombatTracker = CombatTracker.new()
+
+var _health: HudHealthBar
+var _dodge: HudPips
+var _companions: HudCompanions
+var _threats: HudThreats
+var _objective: HudObjective
+var _notices: HudNotices
+var _weapon_panel: PanelContainer
+var _weapon_label: Label
+var _health_rule: LingerVisibility = LingerVisibility.new(HEALTH_LINGER)
+var _poll_left: float = 0.0
+
+
+func _init() -> void:
+	layer = 80
+	_build()
+
+
+func _ready() -> void:
+	Story.objective_changed.connect(_objective.set_objective)
+	Notices.posted.connect(_notices.post)
+	if player == null:
+		GameLog.error("hud", "GameHud sem protagonista: o HUD não aparece.")
+		set_process(false)
+		return
+	_objective.player = player
+	_objective.set_objective(Story.objective)
+	_companions.watch(party)
+	player.hurt.connect(_on_player_hurt)
+	player.attack_struck.connect(_on_attack_struck)
+	_weapon_label.text = player.weapon.display_name if player.weapon != null else ""
+
+
+## Mostra o objetivo e a seta até ele por 3 s (UI02). Chamado enquanto o botão de
+## Personagem é segurado.
+func peek_objective() -> void:
+	_objective.peek()
+
+
+func is_health_shown() -> bool:
+	return _health.visible
+
+
+func is_dodge_shown() -> bool:
+	return _dodge.visible
+
+
+func is_weapon_shown() -> bool:
+	return _weapon_panel.visible
+
+
+func weapon_text() -> String:
+	return _weapon_label.text
+
+
+## Nomes dos companheiros com ícone na tela.
+func companions_shown() -> PackedStringArray:
+	return _companions.shown_names()
+
+
+## Quantas setas de ameaça estão na tela.
+func threat_count() -> int:
+	return _threats.count()
+
+
+## Texto do objetivo na tela, ou vazio.
+func objective_text() -> String:
+	return _objective.shown_text()
+
+
+func is_objective_arrow_shown() -> bool:
+	return _objective.is_arrow_shown()
+
+
+func notice_texts() -> PackedStringArray:
+	return _notices.shown_texts()
+
+
+## O(1) por quadro; a cada 0,1 s consulta os infectados, O(n).
+func _process(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	_poll_left -= delta
+	if _poll_left <= 0.0:
+		_poll_left = POLL_INTERVAL
+		_poll_enemies()
+	var fighting := combat.tick(delta) and not player.is_dead()
+	var ratio := player.health.ratio()
+	_health.set_ratio(ratio)
+	_health.visible = _health_rule.tick(delta, fighting or ratio < LOW_HEALTH)
+	_dodge.set_counts(player.dodge_charges(), player.tuning.dodge_charges)
+	_dodge.visible = fighting
+	_weapon_panel.visible = fighting and not _weapon_label.text.is_empty()
+	_companions.refresh(delta)
+	_objective.tick(delta)
+	_notices.tick(delta)
+
+
+func _poll_enemies() -> void:
+	if not is_instance_valid(enemy_field):
+		combat.set_hunters(0)
+		_threats.set_hunters(PackedVector2Array())
+		return
+	var hunters := enemy_field.hunting_positions()
+	combat.set_hunters(hunters.size())
+	_threats.set_hunters(hunters)
+
+
+func _build() -> void:
+	_threats = HudThreats.new()
+	_threats.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_threats)
+	_objective = HudObjective.new()
+	_objective.set_anchors_preset(Control.PRESET_FULL_RECT)
+	add_child(_objective)
+	# Canto inferior esquerdo: os companheiros em cima, a vida e a esquiva embaixo.
+	var corner := VBoxContainer.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.alignment = BoxContainer.ALIGNMENT_END
+	corner.add_theme_constant_override("separation", 10)
+	corner.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	corner.offset_left = MARGIN
+	corner.offset_bottom = -MARGIN
+	corner.offset_top = -MARGIN
+	add_child(corner)
+	_companions = HudCompanions.new()
+	corner.add_child(_companions)
+	var row := HBoxContainer.new()
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 14)
+	corner.add_child(row)
+	_health = HudHealthBar.new()
+	_health.visible = false
+	row.add_child(_health)
+	_dodge = HudPips.new()
+	_dodge.visible = false
+	row.add_child(_dodge)
+	_build_weapon()
+	_notices = HudNotices.new()
+	_notices.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_notices.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_notices.offset_right = -MARGIN
+	_notices.offset_left = -MARGIN
+	_notices.offset_top = MARGIN
+	_notices.offset_bottom = MARGIN
+	add_child(_notices)
+
+
+# Canto inferior direito: a arma em uso. O item rápido entra com as mochilas (etapa 6).
+func _build_weapon() -> void:
+	var background := StyleBoxFlat.new()
+	background.bg_color = Palette.HUD_BACK
+	background.set_content_margin_all(8.0)
+	background.set_corner_radius_all(4)
+	_weapon_panel = PanelContainer.new()
+	_weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_weapon_panel.add_theme_stylebox_override("panel", background)
+	_weapon_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	_weapon_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	_weapon_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_weapon_panel.offset_right = -MARGIN
+	_weapon_panel.offset_left = -MARGIN
+	_weapon_panel.offset_bottom = -MARGIN
+	_weapon_panel.offset_top = -MARGIN
+	_weapon_panel.visible = false
+	_weapon_label = Label.new()
+	_weapon_label.add_theme_font_size_override("font_size", WEAPON_FONT_SIZE)
+	_weapon_label.add_theme_color_override("font_color", Palette.TEXT)
+	_weapon_panel.add_child(_weapon_label)
+	add_child(_weapon_panel)
+
+
+func _on_player_hurt(_damage: float) -> void:
+	combat.note_hit()
+	_health_rule.show_for(HEALTH_LINGER)
+
+
+func _on_attack_struck(_hit: HitInfo, hits: int, _charged: bool) -> void:
+	if hits > 0:
+		combat.note_hit()

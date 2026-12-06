@@ -1,5 +1,5 @@
 extends Node
-## Demonstração roteirizada da sala de testes, com capturas de tela.
+## Demonstração roteirizada do menu principal e da sala de testes, com capturas de tela.
 ##
 ## Não é um teste automático: serve para conferir a aparência a olho (CA02). Ela joga a
 ## sala de testes com entrada simulada e salva uma imagem em cada momento importante.
@@ -9,6 +9,7 @@ extends Node
 ## `--headless`, que não desenha nada).
 
 const ARENA_SCENE: PackedScene = preload("res://src/world/test_arena.tscn")
+const MAIN_MENU_SCENE: PackedScene = preload("res://src/menus/main_menu.tscn")
 const COMMON_PATH: String = "res://data/enemies/infectado_comum.tres"
 const DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 const OUT_PREFIX: String = "--out="
@@ -28,6 +29,8 @@ const CAR_CENTER := Vector2(20.0, 21.0)
 ## Onde o protagonista começa e onde fica o quadro de avisos da sala, em metros.
 const ROOM_CENTER := Vector2(20.0, 12.0)
 const BOARD_CENTER := Vector2(15.0, 16.5)
+## Onde nasce o infectado da cena do alerta de ameaça: dentro da sala, fora da tela.
+const THREAT_SPOT := Vector2(38.0, 12.0)
 ## Um ponto livre da sala, para a cena da luta em grupo.
 const FIGHT_SPOT := Vector2(18.0, 9.0)
 ## Distância do alvo em que o roteiro para de andar, em metros.
@@ -47,6 +50,8 @@ var _camera: FollowCamera
 var _car: NoiseSource
 var _party: Party
 var _dialogue_box: DialogueBox
+var _menus: GameMenus
+var _debug_hud: DebugHud
 var _count: int = 0
 
 
@@ -61,6 +66,7 @@ func _ready() -> void:
 		return
 	# O cursor fica num canto, para não marcar sozinho uma opção de diálogo.
 	Input.warp_mouse(Vector2(4.0, 4.0))
+	await _capture_main_menu()
 	var arena := ARENA_SCENE.instantiate()
 	add_child(arena)
 	for child: Node in arena.get_children():
@@ -76,6 +82,10 @@ func _ready() -> void:
 			_party = child as Party
 		elif child is DialogueBox:
 			_dialogue_box = child as DialogueBox
+		elif child is GameMenus:
+			_menus = child as GameMenus
+		elif child is DebugHud:
+			_debug_hud = child as DebugHud
 	if _player == null or _field == null:
 		GameLog.error("capturas", "A sala de testes não tem protagonista ou campo de infectados.")
 		get_tree().quit(1)
@@ -85,16 +95,34 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
-# O roteiro: o grupo e os diálogos; depois, sozinho, movimento, esquiva, golpe, aviso de
-# ataque, golpe carregado, o cão, o barulho dos passos e a horda distraída pelo alarme do
-# carro.
+# O menu principal (UI03), antes de a sala existir. Ele só avisa os pedidos, sem trocar de
+# cena.
+func _capture_main_menu() -> void:
+	var menu := MAIN_MENU_SCENE.instantiate() as MainMenu
+	menu.acts_on_requests = false
+	add_child(menu)
+	await _frames(10)
+	await _capture("menu_principal")
+	menu.queue_free()
+	await _frames(2)
+
+
+# O roteiro: o HUD, o grupo, os diálogos e os menus; depois, sozinho, o alerta de ameaça,
+# movimento, esquiva, golpe, aviso de ataque, golpe carregado, o cão, o barulho dos passos
+# e a horda distraída pelo alarme do carro.
 func _play() -> void:
 	await _frames(30)
 	await _capture("inicio")
+	if _debug_hud != null:
+		_debug_hud.visible = true
+		await _frames(10)
+		await _capture("painel_de_testes")
+		_debug_hud.visible = false
 	# Daqui em diante o roteiro põe em jogo só os infectados de cada cena, para a leva da
 	# sala não interferir.
 	_clear_field()
 	await _play_party()
+	await _play_threat()
 	# Para a esquerda, onde há espaço livre para a luta que vem depois.
 	Input.action_press(InputScheme.MOVE_LEFT)
 	await _frames(4)
@@ -177,6 +205,7 @@ func _play_party() -> void:
 	await _tap(InputScheme.INTERACT)
 	await _frames(30)
 	await _close_dialogue()
+	await _play_menus()
 
 	await _walk_to(BOARD_CENTER + Vector2(0.0, -1.0), 0.5)
 	await _frames(10)
@@ -225,6 +254,75 @@ func _play_party() -> void:
 	_player.reset_physics_interpolation()
 	_player.health.restore_full()
 	await _frames(30)
+
+
+# HUD e menus (UI01 a UI07): segurar Personagem mostra o objetivo e a seta; depois a
+# Pausa, as Opções e o Personagem, cada um aberto e fechado com o botão dele.
+func _play_menus() -> void:
+	if _menus == null:
+		GameLog.warning("capturas", "Sem menus na sala: as cenas ficaram de fora.")
+		return
+	Input.action_press(InputScheme.CHARACTER)
+	await _frames(40)
+	await _capture("objetivo_e_seta")
+	Input.action_release(InputScheme.CHARACTER)
+	await _frames(5)
+
+	await _tap(InputScheme.PAUSE)
+	await _frames(3)
+	await _capture("menu_de_pausa")
+	await _tap_menu(InputScheme.MOVE_DOWN)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("opcoes")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("opcoes_video")
+	await _tap_menu(MenuInput.BACK)
+	await _tap_menu(InputScheme.MOVE_DOWN)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("opcoes_controles")
+	await _tap(InputScheme.PAUSE)
+	await _frames(4)
+	await _close_menus()
+
+	await _tap(InputScheme.CHARACTER)
+	await _frames(3)
+	await _capture("personagem_mochila")
+	await _tap_menu(InputScheme.MENU_TAB_PREVIOUS)
+	await _capture("personagem_diario")
+	await _tap(InputScheme.CHARACTER)
+	await _frames(4)
+	await _close_menus()
+
+
+# Alerta de ameaça (UI01): um infectado persegue o protagonista de fora da tela, e uma seta
+# na borda aponta para ele.
+func _play_threat() -> void:
+	var common := load(COMMON_PATH) as InfectedData
+	var infected := _field.spawn(common, THREAT_SPOT)
+	var poke := HitInfo.new()
+	poke.damage = 1.0
+	poke.origin = _player.position_m()
+	infected.take_hit(poke)
+	await _frames(9)
+	await _capture("alerta_de_ameaca")
+	_clear_field()
+	await _frames(20)
+
+
+# Um toque num botão de menu, com dois quadros de folga para a tela mudar.
+func _tap_menu(action: StringName) -> void:
+	await _tap(action)
+	await _frames(2)
+
+
+# Garante que não ficou nenhum menu aberto: o jogo pausado estragaria as cenas seguintes.
+func _close_menus() -> void:
+	if not _menus.is_any_open():
+		return
+	GameLog.warning("capturas", "Um menu ficou aberto fora de hora; o roteiro o fechou.")
+	_menus.pause.close_menu()
+	_menus.character.close_menu()
+	await _frames(4)
 
 
 # Garante que não ficou nenhuma conversa aberta: o jogo pausado estragaria as cenas

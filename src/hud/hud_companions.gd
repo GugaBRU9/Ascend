@@ -1,0 +1,136 @@
+class_name HudCompanions
+extends Control
+## Ícones dos companheiros no HUD (UI01), acima da vida: só aparecem para quem acabou de
+## levar um golpe, está com menos da metade da vida ou caiu.
+##
+## Cada ícone tem a inicial do nome e uma barrinha de vida. Quem caiu ganha um X por cima
+## e a palavra "caiu", para o estado não depender só da cor (RV05). Os ferimentos (CP06)
+## entram na etapa 6.
+
+const BADGE_SIZE: float = 30.0
+const BAR_HEIGHT: float = 4.0
+const GAP: float = 10.0
+const FONT_SIZE: int = 16
+const SMALL_FONT_SIZE: int = 11
+const LOW_RATIO: float = 0.5
+const LINGER: float = 3.0
+const DOWNED_TEXT: String = "caiu"
+
+var party: Party
+
+# Regra de visibilidade de cada companheiro, pela instância dele.
+var _rules: Dictionary = {}
+var _shown: Array[Companion] = []
+var _signature: String = ""
+
+
+func _init() -> void:
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visible = false
+
+
+## Liga os ícones ao grupo. Sem grupo, nada aparece.
+func watch(new_party: Party) -> void:
+	party = new_party
+	if party == null:
+		return
+	party.companion_added.connect(_track)
+	party.companion_removed.connect(_untrack)
+	for companion: Companion in party.members():
+		_track(companion)
+
+
+## Nomes dos companheiros com ícone na tela agora.
+func shown_names() -> PackedStringArray:
+	var names := PackedStringArray()
+	for companion: Companion in _shown:
+		names.append(companion.data.display_name)
+	return names
+
+
+## Decide quem aparece e redesenha só quando algo muda. O(n), com n no máximo 3.
+func refresh(delta: float) -> void:
+	_shown.clear()
+	var signature := ""
+	if is_instance_valid(party):
+		for companion: Companion in party.members():
+			var rule := _rules.get(companion.get_instance_id()) as LingerVisibility
+			if rule == null:
+				continue
+			var ratio := companion.brain.health.ratio()
+			var downed := companion.is_downed()
+			if not rule.tick(delta, downed or ratio < LOW_RATIO):
+				continue
+			_shown.append(companion)
+			signature += (
+				"%d:%d:%d;" % [companion.get_instance_id(), roundi(ratio * 100.0), int(downed)]
+			)
+	visible = not _shown.is_empty()
+	if signature == _signature:
+		return
+	_signature = signature
+	custom_minimum_size = Vector2(
+		_shown.size() * (BADGE_SIZE + GAP), BADGE_SIZE + BAR_HEIGHT + 4.0 + SMALL_FONT_SIZE
+	)
+	queue_redraw()
+
+
+func _draw() -> void:
+	var font := ThemeDB.fallback_font
+	for index: int in _shown.size():
+		var companion := _shown[index]
+		var origin := Vector2(index * (BADGE_SIZE + GAP), 0.0)
+		var badge := Rect2(origin, Vector2(BADGE_SIZE, BADGE_SIZE))
+		var downed := companion.is_downed()
+		draw_rect(badge, Palette.ALLY_DOWNED if downed else Palette.ALLY)
+		draw_rect(badge, Palette.TEXT, false, 1.0)
+		var initial := companion.data.display_name.left(1).to_upper()
+		draw_string(
+			font,
+			origin + Vector2(0.0, BADGE_SIZE * 0.5 + FONT_SIZE * 0.35),
+			initial,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			BADGE_SIZE,
+			FONT_SIZE,
+			Palette.TEXT
+		)
+		var bar := Rect2(origin + Vector2(0.0, BADGE_SIZE + 2.0), Vector2(BADGE_SIZE, BAR_HEIGHT))
+		draw_rect(bar, Palette.HUD_BACK)
+		if not downed:
+			var ratio := companion.brain.health.ratio()
+			var color := Palette.HUD_HEALTH_LOW if ratio < LOW_RATIO else Palette.HUD_HEALTH
+			draw_rect(Rect2(bar.position, Vector2(BADGE_SIZE * ratio, BAR_HEIGHT)), color)
+			continue
+		draw_line(badge.position, badge.end, Palette.TEXT, 2.0)
+		draw_line(
+			badge.position + Vector2(BADGE_SIZE, 0.0),
+			badge.position + Vector2(0.0, BADGE_SIZE),
+			Palette.TEXT,
+			2.0
+		)
+		draw_string(
+			font,
+			origin + Vector2(0.0, BADGE_SIZE + BAR_HEIGHT + 2.0 + SMALL_FONT_SIZE),
+			DOWNED_TEXT,
+			HORIZONTAL_ALIGNMENT_CENTER,
+			BADGE_SIZE,
+			SMALL_FONT_SIZE,
+			Palette.TEXT
+		)
+
+
+func _track(companion: Companion) -> void:
+	var id := companion.get_instance_id()
+	if _rules.has(id):
+		return
+	var rule := LingerVisibility.new(LINGER)
+	_rules[id] = rule
+	companion.hurt.connect(_on_hurt.bind(rule))
+
+
+func _untrack(companion: Companion) -> void:
+	_rules.erase(companion.get_instance_id())
+
+
+func _on_hurt(_damage: float, rule: LingerVisibility) -> void:
+	rule.show_for(LINGER)

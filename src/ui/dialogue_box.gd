@@ -1,7 +1,8 @@
 class_name DialogueBox
 extends CanvasLayer
 ## Caixa de diálogo na parte de baixo da tela (RF14.3): o nome de quem fala, a fala e, nas
-## escolhas, até 4 opções. Enquanto está aberta, o jogo fica pausado.
+## escolhas, até 4 opções. Enquanto está aberta, o jogo fica pausado; a pausa é pedida ao
+## `GamePause`, para não disputar com os menus.
 ##
 ## A condução do diálogo é do `DialogueRunner`; esta caixa só mostra e lê os botões.
 ## Avançar e confirmar: Interagir, Atacar ou Confirmar. Trocar de opção: cima e baixo. Os
@@ -61,7 +62,7 @@ func _exit_tree() -> void:
 		return
 	visible = false
 	set_process(false)
-	get_tree().paused = false
+	GamePause.release(self)
 
 
 ## Abre a caixa com um diálogo e pausa o jogo. Devolve falso se já há uma conversa aberta
@@ -79,7 +80,7 @@ func open(dialogue: DialogueScript, state: StoryState) -> bool:
 	_text.text = ""
 	visible = true
 	set_process(true)
-	get_tree().paused = true
+	GamePause.hold(self)
 	opened.emit(_dialogue_id)
 	# Um diálogo sem nenhuma fala que valha agora termina aqui mesmo; a caixa fecha no
 	# quadro seguinte.
@@ -214,8 +215,7 @@ func _close() -> void:
 	set_process(false)
 	_closing = false
 	_clear_choices()
-	if is_inside_tree():
-		get_tree().paused = false
+	GamePause.release(self)
 	closed.emit(_dialogue_id)
 
 

@@ -1,0 +1,119 @@
+class_name GameSettings
+extends RefCounted
+## As opções do jogo (UI03): vídeo (resolução, tela cheia e limite de FPS) e idioma.
+##
+## Só guarda e valida os valores; quem aplica na janela e grava em disco é o
+## `SettingsStore`. Cada opção só aceita um valor das listas abaixo, então um arquivo
+## mexido à mão nunca põe um valor estranho na engine.
+
+const VERSION: int = 1
+const RESOLUTIONS: Array[Vector2i] = [
+	Vector2i(1280, 720), Vector2i(1600, 900), Vector2i(1920, 1080), Vector2i(2560, 1440)
+]
+## Limites de quadros por segundo. Zero é sem limite.
+const FPS_LIMITS: Array[int] = [30, 60, 120, 144, 0]
+## Idiomas disponíveis (RNF06). O inglês entra na versão completa.
+const LOCALES: Array[String] = ["pt_BR"]
+const LOCALE_NAMES: Dictionary = {"pt_BR": "Português"}
+const DEFAULT_FPS_LIMIT: int = 60
+
+var resolution: Vector2i = RESOLUTIONS[0]
+var fullscreen: bool = false
+var fps_limit: int = DEFAULT_FPS_LIMIT
+var locale: String = LOCALES[0]
+
+
+## Passa para a resolução seguinte (`step` 1) ou anterior (-1) da lista, dando a volta.
+func step_resolution(step: int) -> void:
+	var index := RESOLUTIONS.find(resolution)
+	resolution = RESOLUTIONS[posmod(maxi(index, 0) + step, RESOLUTIONS.size())]
+
+
+func step_fps_limit(step: int) -> void:
+	var index := FPS_LIMITS.find(fps_limit)
+	fps_limit = FPS_LIMITS[posmod(maxi(index, 0) + step, FPS_LIMITS.size())]
+
+
+func step_locale(step: int) -> void:
+	var index := LOCALES.find(locale)
+	locale = LOCALES[posmod(maxi(index, 0) + step, LOCALES.size())]
+
+
+func toggle_fullscreen() -> void:
+	fullscreen = not fullscreen
+
+
+func resolution_label() -> String:
+	return "%d x %d" % [resolution.x, resolution.y]
+
+
+func fullscreen_label() -> String:
+	return "Ligada" if fullscreen else "Desligada"
+
+
+func fps_limit_label() -> String:
+	return "Sem limite" if fps_limit == 0 else "%d" % fps_limit
+
+
+func locale_label() -> String:
+	return LOCALE_NAMES.get(locale, locale)
+
+
+func to_dict() -> Dictionary:
+	return {
+		"version": VERSION,
+		"resolution": [resolution.x, resolution.y],
+		"fullscreen": fullscreen,
+		"fps_limit": fps_limit,
+		"locale": locale,
+	}
+
+
+## Monta as opções a partir de um dicionário lido de arquivo. Cada entrada ausente ou
+## inválida fica com o valor padrão e é descrita em `problems`. O(1).
+static func from_dict(
+	data: Dictionary, problems: PackedStringArray = PackedStringArray()
+) -> GameSettings:
+	var settings := GameSettings.new()
+	var size: Variant = data.get("resolution")
+	var wanted := _as_resolution(size)
+	if RESOLUTIONS.has(wanted):
+		settings.resolution = wanted
+	else:
+		problems.append("resolução ausente ou fora da lista")
+	var wants_fullscreen: Variant = data.get("fullscreen")
+	if wants_fullscreen is bool:
+		settings.fullscreen = wants_fullscreen
+	else:
+		problems.append("tela cheia precisa ser verdadeiro ou falso")
+	var limit: Variant = data.get("fps_limit")
+	if _is_whole_number(limit) and FPS_LIMITS.has(int(limit)):
+		settings.fps_limit = int(limit)
+	else:
+		problems.append("limite de FPS ausente ou fora da lista")
+	var language: Variant = data.get("locale")
+	if language is String and LOCALES.has(language):
+		settings.locale = language
+	else:
+		problems.append("idioma ausente ou fora da lista")
+	return settings
+
+
+# Uma resolução vem como lista de dois números inteiros; qualquer outra coisa vira (0, 0).
+static func _as_resolution(value: Variant) -> Vector2i:
+	if not value is Array:
+		return Vector2i.ZERO
+	var pair := value as Array
+	if pair.size() != 2 or not _is_whole_number(pair[0]) or not _is_whole_number(pair[1]):
+		return Vector2i.ZERO
+	return Vector2i(int(pair[0]), int(pair[1]))
+
+
+# O JSON entrega todo número como real; só vale o que é inteiro de verdade.
+static func _is_whole_number(value: Variant) -> bool:
+	if value is int:
+		return true
+	if value is float:
+		var number := value as float
+		return is_finite(number) and number == floorf(number) and absf(number) < 1000000.0
+	return false

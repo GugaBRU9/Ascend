@@ -143,10 +143,10 @@ func test_a_horde_chases_when_one_member_sees_the_target() -> void:
 		member.brain.facing = Vector2.UP
 	loner.brain.facing = Vector2.UP
 	await frames(12)
-	assert_eq(field.hunting_count(), 0, "de costas para o alvo, ninguém o vê")
+	assert_eq(field.hunting_positions().size(), 0, "de costas para o alvo, ninguém o vê")
 	members[0].brain.facing = Vector2.DOWN
 	await frames(20)
-	assert_eq(field.hunting_count(), 6, "um viu, e a horda inteira persegue (RF07.7)")
+	assert_eq(field.hunting_positions().size(), 6, "um viu, e a horda inteira persegue (RF07.7)")
 	assert_eq(loner.brain.state, InfectedBrain.State.WANDER, "quem é de fora continua sem saber")
 	assert_true(is_instance_valid(player) and not player.is_dead(), "o alvo segue vivo")
 
@@ -257,7 +257,9 @@ func test_fifty_infected_chasing_fit_in_the_frame_budget() -> void:
 	bus.emit_noise(position_m(player), 60.0)
 	await frames(90)
 	var peak := [0]
-	var chased := await _measure_run(func() -> void: peak[0] = maxi(peak[0], field.hunting_count()))
+	var chased := await _measure_run(
+		func() -> void: peak[0] = maxi(peak[0], field.hunting_positions().size())
+	)
 	chased.sort()
 	var mean := _mean(chased)
 	var most := chased[int(chased.size() * 0.95)]

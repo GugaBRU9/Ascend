@@ -13,7 +13,7 @@ config_version=5
 config/name="Fragmentos"
 config/description="RPG de mundo aberto, offline, com combate em tempo real."
 config/version="0.1.0"
-run/main_scene="res://src/world/test_arena.tscn"
+run/main_scene="res://src/menus/main_menu.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [autoload]
@@ -21,6 +21,9 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 GameLog="*res://src/core/game_log.gd"
 InputSetup="*res://src/input/input_setup.gd"
 InputDevice="*res://src/input/input_device.gd"
+GamePause="*res://src/core/game_pause.gd"
+Settings="*res://src/settings/settings_store.gd"
+Notices="*res://src/hud/notices.gd"
 Story="*res://src/story/story.gd"
 
 [debug]

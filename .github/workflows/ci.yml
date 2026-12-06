@@ -57,9 +57,16 @@ jobs:
         run: |
           godot --headless --path . --quit-after 180 > "$RUNNER_TEMP/cena.log" 2>&1 || true
           cat "$RUNNER_TEMP/cena.log"
-          tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Sala de testes carregada."
+          tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Menu principal carregado."
 
-      - name: Capturas de tela da sala de testes
+      - name: Sala de testes por 3 segundos
+        if: ${{ !cancelled() }}
+        run: |
+          godot --headless --path . --quit-after 180 res://src/world/test_arena.tscn > "$RUNNER_TEMP/sala.log" 2>&1 || true
+          cat "$RUNNER_TEMP/sala.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/sala.log" "Sala de testes" "Sala de testes carregada."
+
+      - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/capturas"
