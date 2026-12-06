@@ -5,6 +5,10 @@ extends TestCase
 ##
 ## Cada teste começa com um mundo vazio (`world`) e termina com tudo liberado e todas as
 ## ações soltas. As medidas dos ajudantes são em metros.
+##
+## O código do teste sempre roda entre dois passos de física, que é quando a engine entrega
+## a entrada de verdade. Assim, `press(ação)` seguido de `frames(1)` equivale a um passo de
+## física em que a ação acabou de ser apertada.
 
 const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 
@@ -17,8 +21,8 @@ func begin_flow(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	world = Node2D.new()
 	tree.root.add_child(world)
-	# Alinha o teste com o começo de um passo de física.
-	await tree.physics_frame
+	# Alinha o teste com o intervalo entre dois passos de física.
+	await tree.process_frame
 
 
 ## Chamado pelo executor depois de cada teste.
@@ -30,10 +34,12 @@ func end_flow() -> void:
 	await tree.process_frame
 
 
-## Espera `count` passos de física (1/60 s cada).
+## Espera `count` passos de física (1/60 s cada) terminarem.
 func frames(count: int) -> void:
 	for _frame: int in count:
 		await tree.physics_frame
+	# `physics_frame` avisa o começo do passo; `process_frame` vem depois que ele acaba.
+	await tree.process_frame
 
 
 func press(action: StringName) -> void:
@@ -47,7 +53,7 @@ func release(action: StringName) -> void:
 ## Aperta e solta uma ação, como um toque de um quadro.
 func tap(action: StringName) -> void:
 	Input.action_press(action)
-	await tree.physics_frame
+	await frames(1)
 	Input.action_release(action)
 
 
