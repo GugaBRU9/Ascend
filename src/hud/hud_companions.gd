@@ -73,7 +73,7 @@ func refresh(delta: float) -> void:
 		return
 	_signature = signature
 	custom_minimum_size = Vector2(
-		_shown.size() * (BADGE_SIZE + GAP), BADGE_SIZE + BAR_HEIGHT + 4.0 + SMALL_FONT_SIZE
+		_shown.size() * (BADGE_SIZE + GAP), BADGE_SIZE + BAR_HEIGHT + 8.0 + SMALL_FONT_SIZE
 	)
 	queue_redraw()
 

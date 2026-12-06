@@ -20,7 +20,6 @@ func _init(is_vertical: bool = true, row_width: float = 360.0) -> void:
 	vertical = is_vertical
 	_row_width = row_width
 	add_theme_constant_override("separation", 2 if is_vertical else 6)
-	add_child(_gate, false, Node.INTERNAL_MODE_FRONT)
 
 
 func _notification(what: int) -> void:

@@ -59,8 +59,11 @@ func _draw() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if not _enabled:
 		return
-	if event is InputEventMouseMotion:
-		hovered.emit()
+	var motion := event as InputEventMouseMotion
+	if motion != null:
+		# A engine repete a posição do cursor quando a tela muda; só conta o movimento.
+		if not motion.relative.is_zero_approx():
+			hovered.emit()
 		return
 	var click := event as InputEventMouseButton
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:

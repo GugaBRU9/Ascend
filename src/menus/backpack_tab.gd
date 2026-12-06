@@ -46,7 +46,6 @@ var _slot_views: Array[BackpackSlotView] = []
 
 func _init() -> void:
 	add_theme_constant_override("separation", 10)
-	add_child(_gate, false, Node.INTERNAL_MODE_FRONT)
 	_grid.add_theme_constant_override("separation", COLUMN_GAP)
 	add_child(_grid)
 	_detail.add_theme_constant_override("separation", 8)
@@ -192,7 +191,7 @@ func _set_detail(shown: bool) -> void:
 		level_changed.emit()
 
 
-# Um bloco por pessoa: nome e vida, ferimentos e a grade de 4 por 3. O(g·n).
+# Um bloco por pessoa: nome e vida, a grade de 4 por 3 e os ferimentos. O(g·n).
 func _build_columns() -> void:
 	for child: Node in _grid.get_children():
 		_grid.remove_child(child)
@@ -209,10 +208,6 @@ func _build_columns() -> void:
 		var header := MenuStyle.label("", NAME_SIZE)
 		column.add_child(header)
 		_headers.append(header)
-		var injuries := MenuStyle.label("", SMALL_SIZE, Palette.HUD_HEALTH_LOW)
-		injuries.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		column.add_child(injuries)
-		_injury_labels.append(injuries)
 		var slots := GridContainer.new()
 		slots.columns = BackpackCursor.COLUMNS
 		slots.add_theme_constant_override("h_separation", SLOT_GAP)
@@ -224,6 +219,11 @@ func _build_columns() -> void:
 			slots.add_child(view)
 			_slot_views.append(view)
 		column.add_child(slots)
+		# Os ferimentos ficam embaixo da grade, para as grades de todos ficarem alinhadas.
+		var injuries := MenuStyle.label("", SMALL_SIZE, Palette.HUD_HEALTH_LOW)
+		injuries.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(injuries)
+		_injury_labels.append(injuries)
 		_grid.add_child(column)
 
 

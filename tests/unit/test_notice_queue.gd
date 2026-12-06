@@ -48,6 +48,13 @@ func test_a_waiting_notice_hurries_the_oldest_one() -> void:
 	for _tick: int in 100:
 		_queue.tick(TICK)
 	assert_eq(_queue.shown().size(), 3, "sem ninguém esperando, os outros ficam os 3 s")
+	_queue.clear()
+	for index: int in 9:
+		_queue.push("aviso %d" % index)
+	for _tick: int in 150:
+		_queue.tick(TICK)
+	assert_eq(_queue.waiting_count(), 0, "com vários esperando, a fila anda mais depressa")
+	assert_true(_queue.shown().has("aviso 8"), "e o último aparece em menos de 2,5 s")
 
 
 func test_repeated_and_empty_notices() -> void:

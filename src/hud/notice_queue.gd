@@ -2,11 +2,13 @@ class_name NoticeQueue
 extends RefCounted
 ## Fila dos avisos do canto da tela (UI01): no máximo 3 ao mesmo tempo, cada um por 3 s.
 ## Os que chegam com a tela cheia esperam a vez; com alguém esperando, o aviso mais antigo
-## da tela sai mais cedo, para um aviso novo não aparecer muito depois do que ele conta.
+## da tela sai mais cedo, e tanto mais cedo quanto mais avisos esperam, para um aviso novo
+## não aparecer muito depois do que ele conta.
 
 const MAX_SHOWN: int = 3
 const SHOW_TIME: float = 3.0
-## Tempo que resta ao aviso mais antigo da tela quando há outro esperando.
+## Tempo que resta ao aviso mais antigo da tela quando há um esperando; com n esperando,
+## o tempo é dividido por n.
 const HURRY_TIME: float = 0.8
 ## Avisos esperando além disto são descartados, os mais antigos primeiro.
 const MAX_WAITING: int = 12
@@ -44,7 +46,7 @@ func push(text: String) -> bool:
 func tick(delta: float) -> bool:
 	var changed := false
 	if not _waiting.is_empty() and not _shown.is_empty():
-		_time_left[0] = minf(_time_left[0], HURRY_TIME)
+		_time_left[0] = minf(_time_left[0], HURRY_TIME / _waiting.size())
 	for index: int in range(_shown.size() - 1, -1, -1):
 		_time_left[index] -= delta
 		if _time_left[index] <= 0.0:
