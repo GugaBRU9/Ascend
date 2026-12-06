@@ -62,6 +62,12 @@ func say(message: String, seconds: float = DEFAULT_TIME) -> void:
 	_place()
 
 
+## Tira o balão da tela antes do tempo, por exemplo para dar a vez a outra fala.
+func dismiss() -> void:
+	visible = false
+	set_process(false)
+
+
 func is_showing() -> bool:
 	return visible
 
