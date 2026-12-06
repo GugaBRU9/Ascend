@@ -303,8 +303,10 @@ func _play_menus() -> void:
 	await _frames(4)
 	await _close_menus()
 
-	await _tap(InputScheme.CHARACTER)
-	await _frames(3)
+	Input.action_press(InputScheme.CHARACTER)
+	await _frames(1)
+	Input.action_release(InputScheme.CHARACTER)
+	await _trace_backpack_cursor()
 	var cursor := _menus.character.backpack_tab().cursor
 	if cursor.backpack != 0 or cursor.slot != 0:
 		GameLog.warning(
@@ -397,6 +399,43 @@ func _play_supplies(caio: Companion) -> void:
 	caio.survivor.injuries.clear()
 	_player.health.restore_full()
 	await _walk_to(SUPPLIES_PATH, WALK_TOLERANCE)
+
+
+# DIAGNÓSTICO TEMPORÁRIO: registra, quadro a quadro, o que mexe na marca da Mochila.
+func _trace_backpack_cursor() -> void:
+	var tab := _menus.character.backpack_tab()
+	var watched := {}
+	for frame: int in 6:
+		await get_tree().process_frame
+		for node: Node in tab.find_children("*", "BackpackSlotView", true, false):
+			if watched.has(node):
+				continue
+			watched[node] = true
+			var view := node as BackpackSlotView
+			view.hovered.connect(_log_slot_event.bind("hover", view))
+			view.clicked.connect(_log_slot_event.bind("clique", view))
+		var pressed := PackedStringArray()
+		for action: StringName in InputMap.get_actions():
+			if Input.is_action_pressed(action):
+				pressed.append(String(action))
+		GameLog.info(
+			"diagnostico",
+			(
+				"quadro %d: aberto %s, marca %d/%d, mouse %s, apertados %s"
+				% [
+					frame,
+					_menus.character.is_open(),
+					tab.cursor.backpack,
+					tab.cursor.slot,
+					get_viewport().get_mouse_position(),
+					",".join(pressed)
+				]
+			)
+		)
+
+
+func _log_slot_event(kind: String, view: BackpackSlotView) -> void:
+	GameLog.info("diagnostico", "%s em %s" % [kind, view.get_global_rect()])
 
 
 # Alerta de ameaça (UI01): um infectado persegue o protagonista de fora da tela, e uma seta
