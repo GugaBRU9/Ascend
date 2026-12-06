@@ -125,11 +125,9 @@ func test_examining_shows_comments_without_pausing() -> void:
 	assert_eq(_bubble_text(_caio), "", "o companheiro espera a vez")
 	await frames(100)
 	assert_eq(_bubble_text(_caio), "Ninguém vem buscar.", "e comenta em seguida (CP03)")
-	await frames(100)
-	assert_eq(_bubble_text(_player), "", "o balão some sozinho")
-	assert_eq(
-		_bubble_text(_caio), "Ninguém vem buscar.", "o do companheiro, que veio depois, ainda não"
-	)
+	assert_eq(_bubble_text(_player), "", "o balão do protagonista dá a vez ao do companheiro")
+	await frames(200)
+	assert_eq(_bubble_text(_caio), "", "e o balão some sozinho depois de 3 s")
 
 
 func test_objects_come_before_small_talk() -> void:

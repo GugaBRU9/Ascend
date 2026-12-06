@@ -23,6 +23,8 @@ const COMPANION_RANGE_M: float = 8.0
 var party: Party
 
 var _delay_left: float = 0.0
+# O balão do protagonista, para ele dar a vez ao do companheiro em vez de ficar por cima.
+var _first_bubble: SpeechBubble
 
 
 func _ready() -> void:
@@ -45,16 +47,17 @@ func _process(delta: float) -> void:
 	var companion := party.member(companion_id)
 	if companion == null or companion.is_downed():
 		return
-	if (
-		companion.global_position.distance_to(global_position)
-		<= GameConfig.to_px(COMPANION_RANGE_M)
-	):
-		SpeechBubble.say_on(companion, companion_comment)
+	var distance := companion.global_position.distance_to(global_position)
+	if distance > GameConfig.to_px(COMPANION_RANGE_M):
+		return
+	if is_instance_valid(_first_bubble):
+		_first_bubble.dismiss()
+	SpeechBubble.say_on(companion, companion_comment)
 
 
 func _on_interacted(by: Player) -> void:
 	if not comment.is_empty():
-		SpeechBubble.say_on(by, comment)
+		_first_bubble = SpeechBubble.say_on(by, comment)
 	if not String(companion_id).is_empty() and not companion_comment.is_empty():
 		_delay_left = COMPANION_DELAY
 		set_process(true)
