@@ -1,0 +1,59 @@
+name: Verificação
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificacao-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Lint, testes e cena principal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: 4.7-stable
+      # SHA-512 publicado pelo projeto Godot em SHA512-SUMS.txt para o arquivo Linux x86_64.
+      GODOT_SHA512: b639ca9c1ddea39bb3df89bd5283a51ca6047467abe6b25e9436566f2b2082ede633025073989ecf39c7d5d3c2493d80ea13e3af6dd5e261bbf89e462d6d2214
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Lint e formatação
+        run: |
+          pip install --quiet -r requirements-dev.txt
+          gdlint src tests
+          gdformat --check src tests
+
+      - name: Baixar o Godot
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "${GODOT_SHA512}  $RUNNER_TEMP/godot.zip" | sha512sum --check -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Importar o projeto
+        run: |
+          godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1 || true
+          tools/ci_check_log.sh "$RUNNER_TEMP/import.log" "Importação"
+
+      - name: Testes unitários
+        run: |
+          godot --headless --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/tests.log" 2>&1 || true
+          cat "$RUNNER_TEMP/tests.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/tests.log" "Testes unitários" "RESULTADO: OK"
+
+      - name: Cena principal por 3 segundos
+        run: |
+          godot --headless --path . --quit-after 180 > "$RUNNER_TEMP/cena.log" 2>&1 || true
+          cat "$RUNNER_TEMP/cena.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Sala de testes da etapa 1 carregada."
