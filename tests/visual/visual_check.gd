@@ -390,7 +390,8 @@ func _play_supplies(caio: Companion) -> void:
 	await _capture("descansando")
 	await _frames(45)
 	Input.action_release(InputScheme.INTERACT)
-	await _frames(10)
+	# Os avisos de antes ficaram parados com o menu aberto; o do descanso entra na fila.
+	await _frames(90)
 	await _capture("descanso")
 
 	_player.survivor.injuries.clear()
