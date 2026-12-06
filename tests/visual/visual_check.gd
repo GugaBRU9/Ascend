@@ -59,6 +59,8 @@ func _ready() -> void:
 		GameLog.error("capturas", "Falha ao criar a pasta das capturas (erro %d)." % problem)
 		get_tree().quit(1)
 		return
+	# O cursor fica num canto, para não marcar sozinho uma opção de diálogo.
+	Input.warp_mouse(Vector2(4.0, 4.0))
 	var arena := ARENA_SCENE.instantiate()
 	add_child(arena)
 	for child: Node in arena.get_children():
@@ -173,6 +175,7 @@ func _play_party() -> void:
 	await _frames(4)
 	await _capture("dialogo_resposta")
 	await _tap(InputScheme.INTERACT)
+	await _wait_for(func() -> bool: return not _dialogue_box.is_open(), 60)
 	await _frames(30)
 
 	await _walk_to(BOARD_CENTER + Vector2(0.0, -1.0), 0.5)
@@ -337,3 +340,7 @@ func _capture(label: String) -> void:
 		return
 	image.resize(THUMBNAIL_SIZE.x, THUMBNAIL_SIZE.y, Image.INTERPOLATE_LANCZOS)
 	image.save_jpg(base + ".mini.jpg", THUMBNAIL_QUALITY)
+	# A captura termina no meio do desenho do quadro. O roteiro volta a andar no começo
+	# do quadro seguinte, que é quando um aperto simulado é visto por quem lê os botões a
+	# cada quadro (a caixa de diálogo, que funciona com o jogo pausado).
+	await get_tree().process_frame
