@@ -271,6 +271,37 @@ func test_main_menu_lists_what_works_and_asks_for_a_new_game() -> void:
 	assert_false(tree.paused, "o menu principal não pausa nada")
 
 
+func test_the_mouse_only_counts_after_the_list_is_laid_out() -> void:
+	var list := MenuList.new()
+	list.add(&"um", "Um")
+	list.add(&"dois", "Dois")
+	list.add(&"tres", "Três")
+	var view := MenuListView.new()
+	view.bind(list)
+	var activated: PackedStringArray = PackedStringArray()
+	view.activated.connect(func(id: StringName) -> void: activated.append(String(id)))
+	world.add_child(view)
+	# Antes do arranjo, as linhas estão empilhadas e a última fica por cima.
+	var last := view.get_child(2) as MenuRow
+	last.hovered.emit()
+	last.clicked.emit()
+	assert_eq(list.selected_id(), &"um", "recém-criada, a lista não deixa o mouse mexer na marca")
+	assert_true(activated.is_empty(), "nem confirmar uma opção")
+	await frames(2)
+	assert_true(view.is_mouse_ready(), "um quadro depois o mouse passa a valer")
+	last.hovered.emit()
+	assert_eq(list.selected_id(), &"tres", "mexer o cursor marca a linha")
+	last.clicked.emit()
+	assert_eq(activated, PackedStringArray(["tres"]), "e o clique confirma")
+	view.visible = false
+	view.visible = true
+	(view.get_child(0) as MenuRow).hovered.emit()
+	assert_eq(list.selected_id(), &"tres", "ao reaparecer, a lista espera o arranjo de novo")
+	await frames(2)
+	(view.get_child(0) as MenuRow).hovered.emit()
+	assert_eq(list.selected_id(), &"um", "e depois volta a aceitar o mouse")
+
+
 # Esc no teclado: é ao mesmo tempo o botão de Pausa e o de Voltar.
 func _tap_escape() -> void:
 	press(InputScheme.PAUSE)
