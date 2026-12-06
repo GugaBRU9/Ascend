@@ -1,24 +1,38 @@
+GODOT ?= godot
+
 ifeq ($(OS),Windows_NT)
 	PYTHON = python
-	PIP = .venv/Scripts/pip
-	VENV_PYTHON = .venv/Scripts/python
+	VENV_BIN = .venv/Scripts
 else
 	PYTHON = python3
-	PIP = .venv/bin/pip
-	VENV_PYTHON = .venv/bin/python
+	VENV_BIN = .venv/bin
 endif
 
-venv: requirements.txt
+.PHONY: run import test lint format clean
 
+# Abre o jogo na cena principal.
+run:
+	$(GODOT) --path .
+
+# Gera o cache de classes e recursos (.godot/). Necessario antes do primeiro teste.
+import:
+	$(GODOT) --headless --path . --import
+
+# Roda os testes unitarios sem abrir janela.
+test: import
+	$(GODOT) --headless --path . -s res://tests/run_tests.gd
+
+$(VENV_BIN)/gdlint: requirements-dev.txt
 	$(PYTHON) -m venv .venv
-	$(PIP) install -r requirements.txt
+	$(VENV_BIN)/pip install -r requirements-dev.txt
 
-run: venv
-	$(VENV_PYTHON) main.py
+# Verifica sintaxe, estilo e formatacao do GDScript.
+lint: $(VENV_BIN)/gdlint
+	$(VENV_BIN)/gdlint src tests
+	$(VENV_BIN)/gdformat --check src tests
 
-test: venv
-	$(VENV_PYTHON) -m unittest discover -s tests
+format: $(VENV_BIN)/gdlint
+	$(VENV_BIN)/gdformat src tests
 
 clean:
-	find . -path './.venv' -prune -o -name '__pycache__' -type d -exec rm -rf {} +
-	rm -rf .venv
+	rm -rf .venv .godot build

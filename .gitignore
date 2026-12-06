@@ -1,5 +1,13 @@
+# Godot
+.godot/
+*.translation
+export_presets.cfg
+build/
+
+# Ferramentas de desenvolvimento
 .venv/
 .vscode/
-reports/
 __pycache__/
-*.py[cod]
+
+# Relatórios locais de entrega (ver AGENTS.md)
+reports/

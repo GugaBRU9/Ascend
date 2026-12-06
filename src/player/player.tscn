@@ -1,0 +1,23 @@
+[gd_scene load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://src/player/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://src/player/player_visual.gd" id="2_visual"]
+[ext_resource type="Script" path="res://src/player/dodge_trail.gd" id="3_trail"]
+
+[sub_resource type="CircleShape2D" id="CircleShape2D_body"]
+radius = 11.0
+
+[node name="Player" type="CharacterBody2D"]
+collision_layer = 2
+collision_mask = 1
+motion_mode = 1
+script = ExtResource("1_player")
+
+[node name="CollisionShape2D" type="CollisionShape2D" parent="."]
+shape = SubResource("CircleShape2D_body")
+
+[node name="DodgeTrail" type="Line2D" parent="."]
+script = ExtResource("3_trail")
+
+[node name="Visual" type="Node2D" parent="."]
+script = ExtResource("2_visual")
