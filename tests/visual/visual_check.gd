@@ -18,6 +18,9 @@ const THUMBNAIL_SIZE := Vector2i(640, 360)
 const THUMBNAIL_QUALITY: float = 0.6
 ## Limite de espera, em passos de física, por um acontecimento do roteiro.
 const WAIT_LIMIT: int = 400
+## Passos até o HUD sumir depois do último perigo: 7 s cobrem a vida (3 s), o objetivo
+## (4 s) e os avisos (3 s).
+const CLEAN_SCREEN_WAIT: int = 420
 ## Espera mais longa, para a horda atravessar a sala até o alarme.
 const HORDE_WAIT_LIMIT: int = 720
 ## A horda do roteiro: onde nasce, quantos são e o quanto se espalham, em metros.
@@ -121,6 +124,9 @@ func _play() -> void:
 	# Daqui em diante o roteiro põe em jogo só os infectados de cada cena, para a leva da
 	# sala não interferir.
 	_clear_field()
+	# Sem ninguém atrás do grupo e com a vida cheia, o HUD some sozinho (UI01).
+	await _frames(CLEAN_SCREEN_WAIT)
+	await _capture("tela_limpa")
 	await _play_party()
 	await _play_threat()
 	# Para a esquerda, onde há espaço livre para a luta que vem depois.
