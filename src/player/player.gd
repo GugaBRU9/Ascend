@@ -1,10 +1,11 @@
 class_name Player
 extends CharacterBody2D
-## Protagonista: lê a entrada e aplica as regras de movimento (MV01 a MV12).
+## Protagonista: lê a entrada e aplica as regras de movimento (MV01 a MV12) e de combate
+## (CB01, CB06 e CB09).
 ##
-## As regras ficam nos modelos puros (`MovementModel`, `DodgeModel`, `InputBuffer` e
-## `AimResolver`). Este nó só traduz a entrada em chamadas e move o corpo físico. Ele não
-## desenha nada: a aparência escuta os sinais abaixo (RV02).
+## As regras ficam nos modelos puros (`MovementModel`, `DodgeModel`, `AttackModel`,
+## `HealthModel`, `InputBuffer` e `AimResolver`). Este nó só traduz a entrada em chamadas e
+## move o corpo físico. Ele não desenha nada: a aparência escuta os sinais abaixo (RV02).
 
 signal dodge_started(direction: Vector2)
 signal dodge_ended
@@ -12,13 +13,24 @@ signal dodge_ended
 signal turned_sharply
 signal traversal_started(kind: MovementTuning.Traversal, duration: float)
 signal traversal_ended
+## Emitido quando um golpe começa. `charged` diz se é o golpe carregado.
+signal attack_started(direction: Vector2, charged: bool)
+## Emitido no instante em que o golpe bate. `hits` é o número de inimigos atingidos.
+signal attack_struck(hit: HitInfo, hits: int, charged: bool)
+signal hurt(damage: float)
+signal died
 
-enum State { NORMAL, DODGING, TRAVERSING }
+enum State { NORMAL, DODGING, TRAVERSING, DEAD }
 
 ## Folga, em pixels, entre o personagem e o obstáculo ao terminar uma travessia.
 const TRAVERSAL_CLEARANCE: float = 2.0
+## Camadas de colisão: o mundo e os infectados (ver `project.godot`).
+const WORLD_MASK: int = 1
+const ENEMY_MASK: int = 8
 
 @export var tuning: MovementTuning
+@export var combat: CombatTuning
+@export var weapon: WeaponData
 
 var state: State = State.NORMAL
 var mode: MovementMode.Mode = MovementMode.Mode.RUN
@@ -26,12 +38,13 @@ var mode: MovementMode.Mode = MovementMode.Mode.RUN
 var facing: Vector2 = Vector2.DOWN
 ## Direção do ataque (MV12).
 var aim_direction: Vector2 = Vector2.DOWN
-## Devolve as posições, em pixels, dos alvos próximos para a assistência de mira.
-## Fica vazio até a etapa 2 ligar a grade espacial de inimigos.
-var aim_targets_provider: Callable = Callable()
+var health: HealthModel
+## Quem guarda os infectados da área. Sem ele, os golpes não acertam ninguém.
+var enemy_field: EnemyField
 
 var _movement: MovementModel
 var _dodge: DodgeModel
+var _attack: AttackModel
 var _buffer: InputBuffer
 var _aim_assist: AimResolver.Assist
 var _clock: float = 0.0
@@ -42,6 +55,8 @@ var _traversal_from: Vector2 = Vector2.ZERO
 var _traversal_to: Vector2 = Vector2.ZERO
 var _traversal_elapsed: float = 0.0
 var _traversal_duration: float = 0.0
+var _freeze_frames: int = 0
+var _grace_left: float = 0.0
 
 @onready var _shape: CollisionShape2D = $CollisionShape2D
 
@@ -56,22 +71,35 @@ func _ready() -> void:
 			"Ajuste de movimento inválido (%s). Usando os valores padrão." % ", ".join(problems)
 		)
 		tuning = MovementTuning.new()
+	combat = _valid_combat(combat)
+	weapon = _valid_weapon(weapon)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	collision_mask = WORLD_MASK | ENEMY_MASK
 	_movement = MovementModel.new(tuning)
 	_dodge = DodgeModel.new(tuning)
+	_attack = AttackModel.new(weapon)
+	health = HealthModel.new(combat.max_health)
 	_buffer = InputBuffer.new(tuning.input_buffer_window)
 	_aim_assist = AimResolver.Assist.new(
-		GameConfig.to_px(tuning.aim_assist_range),
+		tuning.aim_assist_range,
 		deg_to_rad(tuning.aim_assist_cone_degrees),
 		deg_to_rad(tuning.aim_assist_max_correction_degrees)
 	)
 
 
-## Roda a 60 Hz. O(1), fora a assistência de mira no controle, que é O(n) nos alvos
-## próximos entregues por `aim_targets_provider` (nenhum nesta etapa).
+## Roda a 60 Hz. O(1), fora dois pontos que dependem dos infectados próximos (k), achados
+## pela grade espacial: a assistência de mira no controle e o instante em que um golpe bate.
 func _physics_process(delta: float) -> void:
+	if state == State.DEAD:
+		return
 	_clock += delta
 	_capture_presses()
+	# Pausa de impacto (CB06): o personagem fica parado por alguns quadros. Os apertos
+	# feitos durante a pausa já foram guardados acima.
+	if _freeze_frames > 0:
+		_freeze_frames -= 1
+		return
+	_grace_left = maxf(_grace_left - delta, 0.0)
 	var stick := Input.get_vector(
 		InputScheme.MOVE_LEFT, InputScheme.MOVE_RIGHT, InputScheme.MOVE_UP, InputScheme.MOVE_DOWN
 	)
@@ -105,6 +133,49 @@ func dodge_charges() -> int:
 	return _dodge.charges
 
 
+func is_dead() -> bool:
+	return state == State.DEAD
+
+
+## Posição em metros.
+func position_m() -> Vector2:
+	return global_position / GameConfig.PX_PER_M
+
+
+func body_radius_m() -> float:
+	return GameConfig.to_m(_body_radius())
+
+
+func attack_state() -> AttackModel.State:
+	return _attack.state
+
+
+## Índice do golpe em curso dentro do combo (0 é o primeiro).
+func combo_index() -> int:
+	return _attack.hit_index
+
+
+## Quanto do golpe carregado está pronto, de 0 a 1.
+func charge_ratio() -> float:
+	return _attack.charge_ratio()
+
+
+## Aplica um golpe recebido. Devolve falso se ele não tirou vida: na invulnerabilidade da
+## esquiva (MV03), logo depois de outro golpe ou com o personagem já morto.
+func take_hit(hit: HitInfo) -> bool:
+	if state == State.DEAD or is_invulnerable() or _grace_left > 0.0:
+		return false
+	var applied := health.damage(hit.damage)
+	if applied <= 0.0:
+		return false
+	_grace_left = combat.hurt_grace_time
+	_freeze_frames = combat.hit_stop_frames
+	hurt.emit(applied)
+	if health.is_dead():
+		_die()
+	return true
+
+
 ## Velocidade atual em metros por segundo.
 func speed_m() -> float:
 	return GameConfig.to_m(velocity.length())
@@ -114,6 +185,8 @@ func speed_m() -> float:
 func _capture_presses() -> void:
 	if Input.is_action_just_pressed(InputScheme.DODGE):
 		_buffer.press(InputScheme.DODGE, _clock)
+	if Input.is_action_just_pressed(InputScheme.ATTACK):
+		_buffer.press(InputScheme.ATTACK, _clock)
 	if Input.is_action_just_pressed(InputScheme.CROUCH):
 		_crouching = not _crouching
 
@@ -124,30 +197,94 @@ func _update_aim(stick: Vector2) -> void:
 			global_position, get_global_mouse_position(), aim_direction
 		)
 		return
+	var origin := position_m()
 	var targets := PackedVector2Array()
-	if aim_targets_provider.is_valid():
-		targets = aim_targets_provider.call()
-	aim_direction = AimResolver.from_stick(
-		stick, aim_direction, global_position, targets, _aim_assist
-	)
+	if enemy_field != null and not stick.is_zero_approx():
+		targets = enemy_field.positions_near(origin, tuning.aim_assist_range)
+	aim_direction = AimResolver.from_stick(stick, aim_direction, origin, targets, _aim_assist)
 
 
 func _physics_normal(wish: Vector2, delta: float) -> void:
-	if _buffer.has(InputScheme.DODGE, _clock) and _dodge.try_start(facing):
-		_buffer.clear(InputScheme.DODGE)
-		_push_time = 0.0
-		state = State.DODGING
-		dodge_started.emit(_dodge.direction)
-		_physics_dodge(delta)
+	if _try_dodge(delta):
 		return
-	if _movement.is_sharp_turn(_velocity_m, wish):
-		turned_sharply.emit()
-	_velocity_m = _movement.step(_velocity_m, wish, MovementMode.speed(mode, tuning), delta)
+	if _buffer.has(InputScheme.ATTACK, _clock) and _attack.try_start(aim_direction):
+		_buffer.clear(InputScheme.ATTACK)
+		attack_started.emit(_attack.strike_direction, false)
+	match _attack.state:
+		AttackModel.State.WINDUP:
+			# A investida do golpe substitui o movimento (MV07).
+			_velocity_m = _attack.advance_lunge(delta) / delta
+		AttackModel.State.RECOVERY:
+			_velocity_m = Vector2.ZERO
+		AttackModel.State.CHARGING:
+			var limit := tuning.walk_speed * combat.charging_speed_scale
+			_step_movement(wish, minf(MovementMode.speed(mode, tuning), limit), delta)
+		_:
+			_step_movement(wish, MovementMode.speed(mode, tuning), delta)
 	velocity = _velocity_m * GameConfig.PX_PER_M
 	move_and_slide()
 	# A parede pode ter cortado a velocidade; o modelo continua a partir do que sobrou.
 	_velocity_m = velocity / GameConfig.PX_PER_M
-	_check_traversal(wish, delta)
+	_update_attack(delta)
+	if _attack.state == AttackModel.State.IDLE:
+		_check_traversal(wish, delta)
+	else:
+		_push_time = 0.0
+
+
+# A esquiva sai na hora, menos enquanto um golpe está sendo preparado: nesse caso o
+# aperto fica guardado e ela cancela o fim do ataque (MV05 e MV06).
+func _try_dodge(delta: float) -> bool:
+	if not _buffer.has(InputScheme.DODGE, _clock):
+		return false
+	if _attack.state == AttackModel.State.WINDUP or not _dodge.try_start(facing):
+		return false
+	_buffer.clear(InputScheme.DODGE)
+	_attack.cancel()
+	_push_time = 0.0
+	state = State.DODGING
+	# A esquiva passa pelos infectados; as paredes continuam valendo.
+	collision_mask = WORLD_MASK
+	dodge_started.emit(_dodge.direction)
+	_physics_dodge(delta)
+	return true
+
+
+func _step_movement(wish: Vector2, speed: float, delta: float) -> void:
+	if _movement.is_sharp_turn(_velocity_m, wish):
+		turned_sharply.emit()
+	_velocity_m = _movement.step(_velocity_m, wish, speed, delta)
+
+
+func _update_attack(delta: float) -> void:
+	var was_charging := _attack.is_charging()
+	var held := Input.is_action_pressed(InputScheme.ATTACK)
+	var strike := _attack.tick(delta, held, aim_direction)
+	if strike != AttackModel.Strike.NONE:
+		_resolve_strike(strike == AttackModel.Strike.CHARGED)
+	elif was_charging and _attack.state == AttackModel.State.WINDUP:
+		attack_started.emit(_attack.strike_direction, true)
+
+
+# O instante em que o golpe bate: confere quem está no arco e aplica o dano. O(k), com k
+# os infectados perto do personagem, achados pela grade espacial (CD05).
+func _resolve_strike(charged: bool) -> void:
+	_velocity_m = Vector2.ZERO
+	velocity = Vector2.ZERO
+	var hit := HitInfo.new()
+	hit.origin = position_m()
+	hit.direction = _attack.strike_direction
+	hit.reach = weapon.reach
+	hit.arc = deg_to_rad(weapon.arc_degrees)
+	hit.damage = _attack.strike_damage
+	hit.knocks_down = charged
+	hit.knockback = _attack.strike_knockback
+	var hits := 0
+	if enemy_field != null:
+		hits = enemy_field.strike(hit)
+	if hits > 0:
+		_freeze_frames = combat.hit_stop_frames
+	attack_struck.emit(hit, hits, charged)
 
 
 func _physics_dodge(delta: float) -> void:
@@ -159,6 +296,7 @@ func _physics_dodge(delta: float) -> void:
 	# Sai da esquiva já na velocidade do modo atual; o modelo freia se nada for apertado.
 	_velocity_m = _dodge.direction * MovementMode.speed(mode, tuning)
 	state = State.NORMAL
+	collision_mask = WORLD_MASK | ENEMY_MASK
 	dodge_ended.emit()
 
 
@@ -206,8 +344,40 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 	_traversal_to = exit_point
 	_traversal_elapsed = 0.0
 	_traversal_duration = tuning.traversal_duration(obstacle.kind)
+	_attack.interrupt()
 	state = State.TRAVERSING
 	traversal_started.emit(obstacle.kind, _traversal_duration)
+
+
+func _die() -> void:
+	state = State.DEAD
+	_attack.interrupt()
+	_velocity_m = Vector2.ZERO
+	velocity = Vector2.ZERO
+	died.emit()
+	GameLog.info("player", "O protagonista morreu.")
+
+
+func _valid_combat(candidate: CombatTuning) -> CombatTuning:
+	if candidate == null:
+		return CombatTuning.new()
+	var problems := candidate.validate()
+	if problems.is_empty():
+		return candidate
+	GameLog.error(
+		"player", "Ajuste de combate inválido (%s). Usando os valores padrão." % ", ".join(problems)
+	)
+	return CombatTuning.new()
+
+
+func _valid_weapon(candidate: WeaponData) -> WeaponData:
+	if candidate == null:
+		return WeaponData.new()
+	var problems := candidate.validate()
+	if problems.is_empty():
+		return candidate
+	GameLog.error("player", "Arma inválida (%s). Usando a arma padrão." % ", ".join(problems))
+	return WeaponData.new()
 
 
 # Aproxima uma direção para o eixo horizontal ou vertical mais próximo.

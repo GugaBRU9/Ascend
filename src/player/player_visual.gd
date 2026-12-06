@@ -4,7 +4,9 @@ extends Node2D
 ##
 ## Desenha um círculo com um traço na direção do ataque. O círculo estica ao acelerar,
 ## achata ao frear, solta poeira ao inverter a direção e muda de cor agachado ou
-## invulnerável. Só lê o estado do `Player`; nenhuma regra depende deste nó (RV02).
+## invulnerável. No combate, mostra o arco de cada golpe, o anel do golpe carregado e um
+## clarão ao levar dano (CB06). Só lê o estado do `Player`; nenhuma regra depende deste nó
+## (RV02).
 
 const AIM_MARK_WIDTH: float = 3.0
 const STRETCH_LIMIT: float = 0.3
@@ -16,6 +18,10 @@ const STRETCH_SHARPNESS: float = 25.0
 const DODGE_STRETCH: float = 0.35
 const CROUCH_SCALE: float = 0.75
 const DUST_AMOUNT: int = 8
+const SWING_TIME: float = 0.12
+const SWING_POINTS: int = 12
+const HURT_FLASH_TIME: float = 0.15
+const CHARGE_RING_WIDTH: float = 3.0
 
 var _player: Player
 var _dust: CPUParticles2D
@@ -27,6 +33,10 @@ var _stretch_hold: float = 0.0
 var _move_angle: float = 0.0
 var _traversal_scale: float = 1.0
 var _traversal_tween: Tween = null
+var _swing_left: float = 0.0
+var _swing_points: PackedVector2Array = PackedVector2Array()
+var _swing_color: Color = Palette.PLAYER_SWING
+var _hurt_left: float = 0.0
 
 
 func _ready() -> void:
@@ -41,6 +51,8 @@ func _ready() -> void:
 	_player.dodge_started.connect(_on_dodge_started)
 	_player.turned_sharply.connect(_emit_dust)
 	_player.traversal_started.connect(_on_traversal_started)
+	_player.attack_struck.connect(_on_attack_struck)
+	_player.hurt.connect(_on_hurt)
 
 
 ## Mede a mudança de velocidade no ritmo da física. O(1).
@@ -56,8 +68,11 @@ func _physics_process(_delta: float) -> void:
 		_stretch_hold = STRETCH_HOLD
 
 
-## Suaviza o esticamento e pede o redesenho. O(1): quatro comandos de desenho por quadro.
+## Suaviza o esticamento e pede o redesenho. O(1): no máximo seis comandos de desenho por
+## quadro.
 func _process(delta: float) -> void:
+	_swing_left = maxf(_swing_left - delta, 0.0)
+	_hurt_left = maxf(_hurt_left - delta, 0.0)
 	_stretch_hold -= delta
 	if _stretch_hold <= 0.0:
 		_stretch_target = 0.0
@@ -69,6 +84,10 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	if _player == null:
 		return
+	if _swing_left > 0.0:
+		var swing_color := _swing_color
+		swing_color.a *= _swing_left / SWING_TIME
+		draw_colored_polygon(_swing_points, swing_color)
 	var body_scale := Vector2(1.0 + _stretch, 1.0 - _stretch) * _traversal_scale
 	if _player.is_crouching():
 		body_scale *= CROUCH_SCALE
@@ -78,9 +97,25 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	var aim := _player.aim_direction
 	draw_line(aim * _radius * 1.25, aim * _radius * 2.1, Palette.PLAYER_AIM, AIM_MARK_WIDTH)
+	_draw_charge_ring()
+
+
+# O anel do golpe carregado fecha em volta do personagem conforme a carga enche e muda de
+# cor quando o golpe está pronto para ser solto.
+func _draw_charge_ring() -> void:
+	var ratio := _player.charge_ratio()
+	if ratio <= 0.0:
+		return
+	var color := Palette.PLAYER_CHARGE_READY if ratio >= 1.0 else Palette.PLAYER_CHARGE
+	var start := -PI * 0.5
+	draw_arc(Vector2.ZERO, _radius * 1.6, start, start + TAU * ratio, 32, color, CHARGE_RING_WIDTH)
 
 
 func _body_color() -> Color:
+	if _player.is_dead():
+		return Palette.PLAYER_DEAD
+	if _hurt_left > 0.0:
+		return Palette.HIT_FLASH
 	if _player.is_invulnerable():
 		return Palette.PLAYER_INVULNERABLE
 	if _player.is_crouching():
@@ -115,6 +150,22 @@ func _emit_dust() -> void:
 
 func _on_dodge_started(_direction: Vector2) -> void:
 	_emit_dust()
+
+
+# Guarda o setor do golpe para desenhá-lo sumindo aos poucos. O(1): 14 pontos por golpe.
+func _on_attack_struck(hit: HitInfo, hits: int, _charged: bool) -> void:
+	var reach := GameConfig.to_px(hit.reach)
+	var middle := hit.direction.angle()
+	_swing_points = PackedVector2Array([Vector2.ZERO])
+	for index: int in SWING_POINTS + 1:
+		var offset := lerpf(-0.5, 0.5, float(index) / float(SWING_POINTS)) * hit.arc
+		_swing_points.append(Vector2.from_angle(middle + offset) * reach)
+	_swing_color = Palette.PLAYER_SWING_HIT if hits > 0 else Palette.PLAYER_SWING
+	_swing_left = SWING_TIME
+
+
+func _on_hurt(_damage: float) -> void:
+	_hurt_left = HURT_FLASH_TIME
 
 
 # Pular e escalar aumentam o círculo; passar por baixo diminui.

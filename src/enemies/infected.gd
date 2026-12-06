@@ -1,0 +1,161 @@
+class_name Infected
+extends CharacterBody2D
+## Corpo de um infectado no mundo: executa o que o `InfectedBrain` decide.
+##
+## O comportamento fica no modelo puro. Este nó informa a posição e se o alvo está à
+## vista, move o corpo físico e avisa a aparência pelos sinais (RV02). Os nós são criados e
+## reaproveitados pelo `EnemyField` (CD07): `activate` põe um infectado em jogo e
+## `deactivate` o guarda de volta.
+
+signal activated
+signal hit_taken(result: InfectedBrain.HitResult)
+signal attack_telegraphed
+## Emitido no fim do bote. `landed` diz se o ataque tirou vida do alvo.
+signal attack_struck(landed: bool)
+signal got_up
+signal died
+
+## Camadas de colisão: ele está em "infectados" e esbarra no mundo e no protagonista.
+const BODY_LAYER: int = 8
+const BODY_MASK: int = 3
+const WORLD_MASK: int = 1
+## A percepção roda a cada 6 passos de física (10 Hz), e não a cada quadro (CD09).
+const PERCEPTION_INTERVAL: int = 6
+## Quadros de pausa ao levar um golpe (CB06).
+const HIT_STOP_FRAMES: int = 3
+## Tempo que o corpo fica visível depois de morrer, antes de voltar para a reserva.
+const DESPAWN_TIME: float = 0.8
+
+var data: InfectedData
+var brain: InfectedBrain
+var field: EnemyField
+## Índice deste infectado no `EnemyField` e na grade espacial.
+var slot: int = -1
+var active: bool = false
+
+var _circle: CircleShape2D
+var _target_visible: bool = false
+var _frame: int = 0
+var _freeze_frames: int = 0
+var _despawn_left: float = 0.0
+
+
+func _init() -> void:
+	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
+	collision_layer = 0
+	collision_mask = 0
+	_circle = CircleShape2D.new()
+	var collision := CollisionShape2D.new()
+	collision.shape = _circle
+	add_child(collision)
+	add_child(InfectedVisual.new())
+	set_physics_process(false)
+	visible = false
+
+
+## Põe o infectado em jogo com os dados de um tipo, em `position_m` (metros).
+func activate(infected_data: InfectedData, position_m: Vector2, rng: RandomNumberGenerator) -> void:
+	data = infected_data
+	brain = InfectedBrain.new(data, position_m, rng)
+	_circle.radius = GameConfig.to_px(data.body_radius)
+	global_position = position_m * GameConfig.PX_PER_M
+	velocity = Vector2.ZERO
+	collision_layer = BODY_LAYER
+	collision_mask = BODY_MASK
+	_target_visible = false
+	_frame = 0
+	_freeze_frames = 0
+	active = true
+	visible = true
+	set_physics_process(true)
+	reset_physics_interpolation()
+	activated.emit()
+
+
+## Tira o infectado de jogo e o deixa pronto para ser reaproveitado.
+func deactivate() -> void:
+	active = false
+	visible = false
+	collision_layer = 0
+	collision_mask = 0
+	set_physics_process(false)
+
+
+## Posição em metros.
+func position_m() -> Vector2:
+	return global_position / GameConfig.PX_PER_M
+
+
+## Aplica um golpe recebido. Devolve falso se o golpe não teve efeito.
+func take_hit(hit: HitInfo) -> bool:
+	if not active:
+		return false
+	var result := brain.take_hit(hit)
+	if result == InfectedBrain.HitResult.IGNORED:
+		return false
+	_freeze_frames = HIT_STOP_FRAMES
+	if result == InfectedBrain.HitResult.KNOCKED_DOWN:
+		# No chão ele não bloqueia a passagem; a grade espacial ainda o acha para o golpe
+		# que finaliza.
+		collision_layer = 0
+	elif result == InfectedBrain.HitResult.KILLED:
+		collision_layer = 0
+		collision_mask = 0
+		_despawn_left = DESPAWN_TIME
+		field.on_killed(self)
+		died.emit()
+	hit_taken.emit(result)
+	return true
+
+
+## Roda a 60 Hz para cada infectado ativo. O(1) na maior parte dos passos; a cada 6
+## passos faz a percepção, com no máximo uma consulta de raio à física, e a separação dos
+## vizinhos é O(k) nos infectados das células ao redor.
+func _physics_process(delta: float) -> void:
+	if _freeze_frames > 0:
+		_freeze_frames -= 1
+		return
+	if brain.is_dead():
+		_despawn_left -= delta
+		if _despawn_left <= 0.0:
+			field.release(self)
+		return
+	_frame += 1
+	if (_frame + slot) % PERCEPTION_INTERVAL == 0:
+		_perceive()
+	_move(delta)
+	var event := brain.tick(delta, position_m(), field.target_position_m(), _target_visible)
+	match event:
+		InfectedBrain.Event.WINDUP_STARTED:
+			attack_telegraphed.emit()
+		InfectedBrain.Event.STRIKE:
+			attack_struck.emit(field.strike_target(brain.attack_hit(position_m())))
+		InfectedBrain.Event.GOT_UP:
+			collision_layer = BODY_LAYER
+			got_up.emit()
+
+
+func _move(delta: float) -> void:
+	match brain.state:
+		InfectedBrain.State.LUNGE, InfectedBrain.State.DOWNED:
+			velocity = brain.advance_slide(delta) / delta * GameConfig.PX_PER_M
+		InfectedBrain.State.WANDER, InfectedBrain.State.CHASE:
+			velocity = (brain.wish_velocity + field.separation(self)) * GameConfig.PX_PER_M
+		_:
+			velocity = Vector2.ZERO
+	move_and_slide()
+
+
+# Confere se o alvo está à vista. A consulta de raio só é feita quando o alvo já está
+# dentro do alcance dos sentidos.
+func _perceive() -> void:
+	_target_visible = false
+	if not field.has_live_target():
+		return
+	var target_m := field.target_position_m()
+	if not brain.notices(position_m(), target_m):
+		return
+	var query := PhysicsRayQueryParameters2D.create(
+		global_position, target_m * GameConfig.PX_PER_M, WORLD_MASK
+	)
+	_target_visible = get_world_2d().direct_space_state.intersect_ray(query).is_empty()

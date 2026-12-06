@@ -28,6 +28,7 @@ func begin_flow(scene_tree: SceneTree) -> void:
 ## Chamado pelo executor depois de cada teste.
 func end_flow() -> void:
 	release_all()
+	InputDevice.current = InputDevice.Device.KEYBOARD_MOUSE
 	world.queue_free()
 	world = null
 	await tree.physics_frame
@@ -67,6 +68,23 @@ func spawn_player(position_m: Vector2) -> Player:
 	player.position = position_m * GameConfig.PX_PER_M
 	world.add_child(player)
 	return player
+
+
+## Cria o campo de infectados da área de teste, já ligado ao protagonista.
+func spawn_field(player: Player) -> EnemyField:
+	var field := EnemyField.new()
+	field.set_seed(1)
+	field.target = player
+	player.enemy_field = field
+	world.add_child(field)
+	return field
+
+
+## Faz o teste mirar como no controle: a mira segue a direção de movimento e, com o
+## analógico solto, fica em `direction`. (Sem janela, não há cursor de mouse para mirar.)
+func aim_with_stick(player: Player, direction: Vector2) -> void:
+	InputDevice.current = InputDevice.Device.GAMEPAD
+	player.aim_direction = direction.normalized()
 
 
 func add_wall(center_m: Vector2, size_m: Vector2) -> StaticBody2D:

@@ -57,4 +57,4 @@ jobs:
         run: |
           godot --headless --path . --quit-after 180 > "$RUNNER_TEMP/cena.log" 2>&1 || true
           cat "$RUNNER_TEMP/cena.log"
-          tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Sala de testes da etapa 1 carregada."
+          tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Sala de testes carregada."

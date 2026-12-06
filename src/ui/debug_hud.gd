@@ -1,15 +1,19 @@
 class_name DebugHud
 extends CanvasLayer
-## Painel de depuração da sala de testes: mostra o estado do movimento em texto.
+## Painel de depuração da sala de testes: mostra o estado do movimento e do combate em
+## texto.
 ##
 ## Não é o HUD do jogo (UI01), que chega na etapa 5. Serve para conferir a olho os valores
-## da etapa 1. F3 mostra e esconde.
+## das etapas já feitas. F3 mostra e esconde.
 
 const REFRESH_INTERVAL: float = 0.1
 const KEYBOARD_HELP := "[WASD] mover  [Alt] andar  [C] agachar  [Espaço] esquiva  [F3] painel"
+const KEYBOARD_COMBAT_HELP := "[Mouse esq.] golpe (3 em sequência)  segure para o golpe carregado"
 const GAMEPAD_HELP := "[Analógico] mover (pouco = andar)  [B] agachar  [A] esquiva"
+const GAMEPAD_COMBAT_HELP := "[X] golpe (3 em sequência)  segure para o golpe carregado"
 
 @export var player: Player
+@export var enemy_field: EnemyField
 
 var _label: Label
 var _since_refresh: float = REFRESH_INTERVAL
@@ -44,7 +48,7 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_text() -> String:
 	var lines := PackedStringArray()
-	lines.append("Fragmentos · sala de testes da etapa 1")
+	lines.append("Fragmentos · sala de testes")
 	lines.append(
 		"Modo: %s   Velocidade: %.1f m/s" % [MovementMode.label(player.mode), player.speed_m()]
 	)
@@ -67,8 +71,27 @@ func _build_text() -> String:
 			% [_state_label(player.state), InputDevice.label(InputDevice.current)]
 		)
 	)
+	lines.append(
+		(
+			"Vida: %d de %d   Ataque: %s"
+			% [roundi(player.health.current), roundi(player.health.max_health()), _attack_label()]
+		)
+	)
+	if enemy_field != null:
+		lines.append("Infectados vivos: %d" % enemy_field.alive_count())
 	lines.append(GAMEPAD_HELP if InputDevice.is_gamepad() else KEYBOARD_HELP)
+	lines.append(GAMEPAD_COMBAT_HELP if InputDevice.is_gamepad() else KEYBOARD_COMBAT_HELP)
 	return "\n".join(lines)
+
+
+func _attack_label() -> String:
+	match player.attack_state():
+		AttackModel.State.WINDUP, AttackModel.State.RECOVERY:
+			return "golpe %d" % (player.combo_index() + 1)
+		AttackModel.State.CHARGING:
+			return "carregando %d%%" % roundi(player.charge_ratio() * 100.0)
+		_:
+			return "pronto"
 
 
 func _state_label(state: Player.State) -> String:
@@ -77,5 +100,7 @@ func _state_label(state: Player.State) -> String:
 			return "esquivando"
 		Player.State.TRAVERSING:
 			return "atravessando"
+		Player.State.DEAD:
+			return "morto"
 		_:
 			return "normal"

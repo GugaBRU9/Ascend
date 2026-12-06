@@ -1,0 +1,22 @@
+[gd_resource type="Resource" script_class="InfectedData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/enemies/infected_data.gd" id="1_infected"]
+
+[resource]
+script = ExtResource("1_infected")
+display_name = "Cão infectado"
+silhouette = 1
+body_radius = 0.28
+max_health = 30.0
+wander_speed = 1.8
+chase_speed = 7.5
+wander_radius = 4.0
+sense_radius = 2.5
+attack_range = 3.0
+attack_windup = 0.3
+lunge_distance = 2.6
+lunge_time = 0.2
+attack_reach = 0.9
+attack_arc_degrees = 140.0
+attack_damage = 15.0
+attack_recovery = 0.5

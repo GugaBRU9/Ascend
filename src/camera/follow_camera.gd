@@ -3,7 +3,13 @@ extends Camera2D
 ## Câmera 3/4 que segue o personagem (MV11).
 ##
 ## O zoom é fixo durante o jogo. A câmera segue o alvo com suavidade, se adianta na direção
-## do movimento e se aproxima um pouco nos diálogos.
+## do movimento e se aproxima um pouco nos diálogos. Ela também treme de leve quando um
+## golpe acerta (CB06).
+
+## Rapidez com que o tremor some: com 14, ele cai à metade a cada 3 quadros.
+const SHAKE_DECAY: float = 14.0
+## Tremor abaixo disto, em pixels, é desligado.
+const SHAKE_MINIMUM: float = 0.2
 
 @export var target: CharacterBody2D
 @export var base_zoom: float = 1.5
@@ -23,6 +29,7 @@ extends Camera2D
 
 var _lookahead: Vector2 = Vector2.ZERO
 var _zoom_tween: Tween = null
+var _shake_px: float = 0.0
 
 
 func _init() -> void:
@@ -40,8 +47,9 @@ func _ready() -> void:
 	make_current()
 
 
-## O(1): duas interpolações de vetor por passo de física.
+## O(1): duas interpolações de vetor por passo de física, mais o tremor.
 func _physics_process(delta: float) -> void:
+	_update_shake(delta)
 	if target == null:
 		return
 	var full_speed_px := GameConfig.to_px(full_lookahead_speed_m)
@@ -54,6 +62,12 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(wanted_position, _blend(follow_sharpness, delta))
 
 
+## Faz a câmera tremer com a força dada, em metros. O tremor some sozinho em poucos
+## quadros; um tremor mais fraco não substitui um mais forte em curso.
+func shake(strength_m: float) -> void:
+	_shake_px = maxf(_shake_px, GameConfig.to_px(maxf(strength_m, 0.0)))
+
+
 ## Aproxima a câmera ao entrar num diálogo e volta ao zoom fixo ao sair.
 func set_dialogue_focus(active: bool) -> void:
 	var wanted := base_zoom * dialogue_zoom_factor if active else base_zoom
@@ -64,6 +78,15 @@ func set_dialogue_focus(active: bool) -> void:
 	_zoom_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_zoom_tween.set_trans(Tween.TRANS_SINE)
 	_zoom_tween.tween_property(self, "zoom", Vector2.ONE * wanted, zoom_time)
+
+
+func _update_shake(delta: float) -> void:
+	if _shake_px < SHAKE_MINIMUM:
+		_shake_px = 0.0
+		offset = Vector2.ZERO
+		return
+	offset = Vector2.from_angle(randf() * TAU) * _shake_px
+	_shake_px *= exp(-SHAKE_DECAY * delta)
 
 
 # Fração da distância percorrida em `delta`, igual em qualquer taxa de quadros.
