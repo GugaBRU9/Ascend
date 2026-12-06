@@ -23,6 +23,10 @@ func _init() -> void:
 
 func _ready() -> void:
 	InputDevice.device_changed.connect(_on_device_changed)
+	# A engine liga o `_process` sozinha ao aprontar quem o define, por cima do
+	# `set_process(false)` de `_init`. Fechado, o menu não pode ler os botões: andar para
+	# baixo e esquivar mexeria num menu que ninguém vê.
+	set_process(visible or _closing)
 
 
 # Sair de cena com o menu aberto não deixa o jogo pausado.
@@ -66,6 +70,9 @@ func is_armed() -> bool:
 
 ## O(1) por quadro, mais o que o menu aberto fizer com os botões.
 func _process(_delta: float) -> void:
+	if not visible and not _closing:
+		set_process(false)
+		return
 	if _closing:
 		if MenuInput.can_resume():
 			_closing = false

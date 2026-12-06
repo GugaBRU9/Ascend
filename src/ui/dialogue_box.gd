@@ -54,6 +54,8 @@ func _init() -> void:
 
 func _ready() -> void:
 	InputDevice.device_changed.connect(_on_device_changed)
+	# A engine liga o `_process` sozinha ao aprontar; fechada, a caixa não lê os botões.
+	set_process(visible or _closing)
 
 
 # Sair de cena no meio de uma conversa não deixa o jogo pausado.

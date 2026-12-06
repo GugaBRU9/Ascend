@@ -271,6 +271,25 @@ func test_main_menu_lists_what_works_and_asks_for_a_new_game() -> void:
 	assert_false(tree.paused, "o menu principal não pausa nada")
 
 
+func test_closed_menus_do_not_read_the_buttons() -> void:
+	await frames(5)
+	# Andar para baixo duas vezes e esquivar: no teclado, Espaço também é Confirmar.
+	for _step: int in 2:
+		await tap(InputScheme.MOVE_DOWN)
+		await frames(2)
+	await tap(MenuInput.ACCEPT)
+	await frames(3)
+	assert_false(_menus.pause.is_processing(), "a Pausa fechada não lê os botões")
+	assert_false(_menus.character.is_processing(), "nem o Personagem")
+	assert_true(_events.is_empty(), "nada foi escolhido num menu que ninguém vê")
+	await _tap_character()
+	var cursor := _menus.character.backpack_tab().cursor
+	assert_eq(cursor.slot, 0, "o Personagem abre com a marca no primeiro espaço")
+	await _tap_character()
+	await frames(3)
+	assert_false(_menus.character.is_open(), "e fecha com o mesmo botão")
+
+
 func test_the_mouse_only_counts_after_the_list_is_laid_out() -> void:
 	var list := MenuList.new()
 	list.add(&"um", "Um")
