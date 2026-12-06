@@ -35,6 +35,9 @@ const TREATMENT_TEXTS: Array[String] = [
 	"pomada para queimadura",
 	"soro e atadura",
 ]
+const TREATED_TEXTS: Array[String] = [
+	"costas distendidas tratadas", "corte tratado", "queimadura tratada", "arranhão tratado"
+]
 
 
 static func display_name(kind: Kind) -> String:
@@ -49,6 +52,11 @@ static func effect_text(kind: Kind) -> String:
 ## O tratamento do ferimento, em poucas palavras.
 static func treatment_text(kind: Kind) -> String:
 	return TREATMENT_TEXTS[kind]
+
+
+## O aviso de que o ferimento foi tratado, em poucas palavras.
+static func treated_text(kind: Kind) -> String:
+	return TREATED_TEXTS[kind]
 
 
 ## Aviso curto de que alguém se feriu, com o efeito.

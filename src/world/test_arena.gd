@@ -364,7 +364,7 @@ func _build_supplies() -> void:
 		REST_CENTER + Vector2(-REST_SIZE.x * 0.5, REST_SIZE.y * 0.5 + 0.2)
 	)
 	_add_station(TAP_CENTER, TAP_SIZE, "Encher recipientes", 0.0, _on_tap_used)
-	_add_label("Torneira", TAP_CENTER + Vector2(-TAP_SIZE.x * 0.5, TAP_SIZE.y * 0.5 + 0.2))
+	_add_label("Torneira", TAP_CENTER + Vector2(-TAP_SIZE.x * 0.5, -TAP_SIZE.y * 0.5 - 0.7))
 
 
 # Um ponto do cenário com uma interação só.

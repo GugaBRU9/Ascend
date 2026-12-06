@@ -38,6 +38,18 @@ func test_waiting_notices_take_the_free_place() -> void:
 	assert_eq(_queue.waiting_count(), 0, "e a espera esvazia")
 
 
+func test_a_waiting_notice_hurries_the_oldest_one() -> void:
+	for text: String in ["um", "dois", "três", "quatro"]:
+		_queue.push(text)
+	for _tick: int in 54:
+		_queue.tick(TICK)
+	assert_eq(_queue.shown(), PackedStringArray(["dois", "três", "quatro"]), "o mais antigo sai")
+	assert_eq(_queue.waiting_count(), 0, "e quem esperava entra em menos de 1 s")
+	for _tick: int in 100:
+		_queue.tick(TICK)
+	assert_eq(_queue.shown().size(), 3, "sem ninguém esperando, os outros ficam os 3 s")
+
+
 func test_repeated_and_empty_notices() -> void:
 	_queue.push("um")
 	for _tick: int in 120:

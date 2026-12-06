@@ -73,7 +73,7 @@ static func apply(
 static func summary(result: Plan, target: Survivor) -> String:
 	match result.effect:
 		Effect.TREAT:
-			return "%s: %s tratado" % [target.display_name, _lower(result.injury)]
+			return "%s: %s" % [target.display_name, Injury.treated_text(result.injury)]
 		Effect.HEAL:
 			return "%s: +%d de vida" % [target.display_name, roundi(result.heal)]
 		_:

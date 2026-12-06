@@ -353,6 +353,11 @@ func _play_supplies(caio: Companion) -> void:
 	var tab := _menus.character.backpack_tab()
 	await _tap(InputScheme.CHARACTER)
 	await _frames(3)
+	# O menu abre na última aba usada (UI07), que a cena dos menus deixou no Diário.
+	for _try: int in CharacterMenu.Tab.size():
+		if _menus.character.current_tab() == CharacterMenu.Tab.BACKPACK:
+			break
+		await _tap_menu(InputScheme.MENU_TAB_NEXT)
 	await _capture("mochila_com_itens")
 	await _tap_menu(MenuInput.ACCEPT)
 	await _capture("mochila_acoes_do_item")

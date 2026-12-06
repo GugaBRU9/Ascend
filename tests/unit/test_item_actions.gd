@@ -48,7 +48,7 @@ func test_using_treats_and_spends_the_item() -> void:
 	_caio.injuries.add(Injury.Kind.BURN)
 	_you.backpack.add(ItemCatalog.find(&"pomada_queimadura"))
 	var text := _actions.run(&"usar_1", 0, 0)
-	assert_eq(text, "Caio: queimadura tratado", "o resultado vira um aviso")
+	assert_eq(text, "Caio: queimadura tratada", "o resultado vira um aviso")
 	assert_true(_caio.injuries.is_empty(), "o ferimento sai (CP06)")
 	assert_true(_you.backpack.is_empty(), "e o item é gasto")
 	assert_eq(_actions.run(&"usar_1", 0, 0), "", "sem item no espaço, nada acontece")

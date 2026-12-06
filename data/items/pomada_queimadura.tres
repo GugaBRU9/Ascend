@@ -7,5 +7,6 @@ script = ExtResource("1_item")
 id = &"pomada_queimadura"
 display_name = "Pomada para queimadura"
 description = "Trata uma queimadura."
+category = 0
 tint = Color(0.84, 0.37, 0.0, 1)
 glyph = "Po"
