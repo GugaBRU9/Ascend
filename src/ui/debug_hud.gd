@@ -96,6 +96,8 @@ func _build_text() -> String:
 
 
 func _attack_label() -> String:
+	if player.is_charged_strike():
+		return "golpe carregado"
 	match player.attack_state():
 		AttackModel.State.WINDUP, AttackModel.State.RECOVERY:
 			return "golpe %d" % (player.combo_index() + 1)

@@ -155,6 +155,11 @@ func combo_index() -> int:
 	return _attack.hit_index
 
 
+## Verdadeiro enquanto o golpe em curso é o carregado.
+func is_charged_strike() -> bool:
+	return _attack.is_charged_strike()
+
+
 ## Quanto do golpe carregado está pronto, de 0 a 1.
 func charge_ratio() -> float:
 	return _attack.charge_ratio()

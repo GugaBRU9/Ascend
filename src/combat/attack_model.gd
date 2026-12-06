@@ -53,6 +53,11 @@ func is_charging() -> bool:
 	return state == State.CHARGING
 
 
+## Verdadeiro enquanto o golpe em curso é o carregado.
+func is_charged_strike() -> bool:
+	return _charged and is_committed()
+
+
 ## Quanto da carga está pronta, de 0 a 1.
 func charge_ratio() -> float:
 	if state != State.CHARGING:
