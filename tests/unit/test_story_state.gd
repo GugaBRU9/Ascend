@@ -1,0 +1,113 @@
+extends TestCase
+## RF14.4, RF02.1 e CP05: a história guarda os marcos, as escolhas e a confiança.
+
+var _state: StoryState
+
+
+func before_each() -> void:
+	_state = StoryState.new()
+
+
+func test_flags_are_set_and_cleared() -> void:
+	assert_false(_state.has_flag(&"professor_resgatado"), "começa sem marcos")
+	_state.set_flag(&"professor_resgatado")
+	assert_true(_state.has_flag(&"professor_resgatado"), "o marco fica guardado")
+	_state.clear_flag(&"professor_resgatado")
+	assert_false(_state.has_flag(&"professor_resgatado"), "e pode ser desligado")
+
+
+func test_trust_is_clamped() -> void:
+	assert_eq(_state.trust_of(&"caio"), 0, "a confiança começa em zero")
+	_state.add_trust(&"caio", 3)
+	assert_eq(_state.trust_of(&"caio"), 3, "soma")
+	_state.add_trust(&"caio", 10)
+	assert_eq(_state.trust_of(&"caio"), 5, "não passa de 5")
+	_state.add_trust(&"caio", -30)
+	assert_eq(_state.trust_of(&"caio"), -5, "nem fica abaixo de -5")
+	assert_eq(_state.trust_of(&"lia"), 0, "a de cada companheiro é separada")
+
+
+func test_trust_levels() -> void:
+	assert_eq(_state.trust_level(&"lia"), StoryState.TrustLevel.NEUTRAL, "em zero, neutra")
+	_state.add_trust(&"lia", 1)
+	assert_eq(_state.trust_level(&"lia"), StoryState.TrustLevel.NEUTRAL, "em 1, ainda neutra")
+	_state.add_trust(&"lia", 1)
+	assert_eq(_state.trust_level(&"lia"), StoryState.TrustLevel.HIGH, "a partir de 2, alta")
+	_state.add_trust(&"lia", -3)
+	assert_eq(_state.trust_level(&"lia"), StoryState.TrustLevel.NEUTRAL, "em -1, neutra")
+	_state.add_trust(&"lia", -1)
+	assert_eq(_state.trust_level(&"lia"), StoryState.TrustLevel.LOW, "até -2, baixa")
+
+
+func test_choices_are_recorded_in_order() -> void:
+	assert_false(_state.chose(&"cena_1", &"lutar"), "começa sem escolhas")
+	_state.record_choice(&"cena_1", &"lutar")
+	_state.record_choice(&"cena_3", &"direto")
+	assert_eq(_state.choice_count(), 2, "as duas ficam guardadas")
+	assert_true(_state.chose(&"cena_1", &"lutar"), "a primeira foi feita")
+	assert_true(_state.chose(&"cena_3", &"direto"), "a segunda também")
+	assert_false(_state.chose(&"cena_1", &"esperar"), "a outra opção da cena não")
+	assert_false(_state.chose(&"cena_3", &"lutar"), "nem a mesma opção em outra cena")
+	var saved: Array = _state.to_dict()["choices"]
+	assert_eq(saved[0]["dialogue"], "cena_1", "na ordem em que foram feitas")
+	assert_eq(saved[1]["choice"], "direto", "com o nome da opção")
+
+
+func test_changed_fires_only_when_something_changes() -> void:
+	var count: Array[int] = [0]
+	_state.changed.connect(func() -> void: count[0] += 1)
+	_state.set_flag(&"a")
+	_state.set_flag(&"a")
+	assert_eq(count[0], 1, "ligar um marco já ligado não avisa de novo")
+	_state.clear_flag(&"nao_existe")
+	assert_eq(count[0], 1, "desligar um marco que não existe não avisa")
+	_state.add_trust(&"caio", 5)
+	_state.add_trust(&"caio", 1)
+	assert_eq(count[0], 2, "confiança no limite não muda nem avisa")
+	_state.record_choice(&"cena", &"opcao")
+	assert_eq(count[0], 3, "uma escolha avisa")
+
+
+func test_survives_a_trip_through_json() -> void:
+	_state.set_flag(&"cruzamento_atravessado")
+	_state.set_flag(&"alarme_ligado")
+	_state.add_trust(&"caio", 2)
+	_state.add_trust(&"lia", -3)
+	_state.record_choice(&"cena_7", &"levar_a_mochila")
+	var text := JSON.stringify(_state.to_dict())
+	var problems := PackedStringArray()
+	var loaded := StoryState.from_dict(JSON.parse_string(text) as Dictionary, problems)
+	assert_eq(problems.size(), 0, "nada é recusado ao ler de volta")
+	assert_true(loaded.has_flag(&"cruzamento_atravessado"), "um marco volta")
+	assert_true(loaded.has_flag(&"alarme_ligado"), "o outro também")
+	assert_eq(loaded.trust_of(&"caio"), 2, "a confiança do Caio volta")
+	assert_eq(loaded.trust_of(&"lia"), -3, "a da Lia também")
+	assert_eq(loaded.trust_level(&"lia"), StoryState.TrustLevel.LOW, "com o mesmo nível")
+	assert_true(loaded.chose(&"cena_7", &"levar_a_mochila"), "a escolha volta")
+	assert_eq(loaded.choice_count(), 1, "e só ela")
+	assert_eq(JSON.stringify(loaded.to_dict()), text, "gravar de novo dá o mesmo texto")
+
+
+func test_bad_saved_entries_are_skipped_and_reported() -> void:
+	var data := {
+		"flags": ["bom", 7, ""],
+		"trust": {"caio": 99, "lia": "muita"},
+		"choices": [{"dialogue": "cena", "choice": "a"}, {"dialogue": "cena"}, "texto"],
+	}
+	var problems := PackedStringArray()
+	var loaded := StoryState.from_dict(data, problems)
+	assert_true(loaded.has_flag(&"bom"), "o marco válido é mantido")
+	assert_eq(loaded.trust_of(&"caio"), 5, "a confiança fora do limite é trazida para dentro")
+	assert_eq(loaded.trust_of(&"lia"), 0, "a confiança que não é número é ignorada")
+	assert_eq(loaded.choice_count(), 1, "só a escolha completa é mantida")
+	assert_eq(problems.size(), 5, "cada entrada ignorada vira um problema")
+
+
+func test_wrong_shapes_do_not_break_loading() -> void:
+	var problems := PackedStringArray()
+	var loaded := StoryState.from_dict({"flags": "x", "trust": [], "choices": 3}, problems)
+	assert_eq(problems.size(), 3, "os três campos com o tipo errado são apontados")
+	assert_eq(loaded.choice_count(), 0, "e o estado vem vazio")
+	var empty := StoryState.from_dict({})
+	assert_eq(empty.choice_count(), 0, "um dicionário vazio dá uma história em branco")
+	assert_eq(empty.trust_of(&"caio"), 0, "sem confiança guardada")

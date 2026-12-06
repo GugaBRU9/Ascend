@@ -18,6 +18,8 @@ signal finished
 ## Intervalo entre dois pulsos de barulho, em segundos.
 @export var pulse_interval: float = 0.5
 @export var prompt: String = "Ligar o alarme"
+## Distância do centro, em metros, até onde dá para ligar.
+@export var reach_m: float = 1.8
 
 ## Por onde o barulho é avisado. Sem ele, o objeto não faz nada.
 var bus: NoiseBus
@@ -29,6 +31,7 @@ var _pulse_left: float = 0.0
 func _ready() -> void:
 	var interactable := Interactable.new()
 	interactable.prompt = prompt
+	interactable.reach_m = reach_m
 	interactable.interacted.connect(_on_interacted)
 	add_child(interactable)
 	set_physics_process(false)

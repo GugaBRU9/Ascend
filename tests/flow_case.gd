@@ -11,6 +11,10 @@ extends TestCase
 ## física em que a ação acabou de ser apertada.
 
 const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
+const CAIO_PATH: String = "res://data/companions/caio.tres"
+const LIA_PATH: String = "res://data/companions/lia.tres"
+## Ações de menu da engine que os testes de diálogo apertam.
+const UI_ACTIONS: Array[StringName] = [&"ui_accept", &"ui_up", &"ui_down"]
 
 var tree: SceneTree
 var world: Node2D
@@ -29,6 +33,9 @@ func begin_flow(scene_tree: SceneTree) -> void:
 func end_flow() -> void:
 	release_all()
 	InputDevice.current = InputDevice.Device.KEYBOARD_MOUSE
+	# Um teste que parou no meio de um diálogo não deixa o jogo pausado para o seguinte.
+	tree.paused = false
+	Story.reset()
 	world.queue_free()
 	world = null
 	await tree.physics_frame
@@ -61,6 +68,8 @@ func tap(action: StringName) -> void:
 func release_all() -> void:
 	for action: StringName in InputScheme.build():
 		Input.action_release(action)
+	for action: StringName in UI_ACTIONS:
+		Input.action_release(action)
 
 
 func spawn_player(position_m: Vector2) -> Player:
@@ -74,7 +83,7 @@ func spawn_player(position_m: Vector2) -> Player:
 func spawn_field(player: Player) -> EnemyField:
 	var field := EnemyField.new()
 	field.set_seed(1)
-	field.target = player
+	field.add_target(player)
 	player.enemy_field = field
 	world.add_child(field)
 	return field
@@ -100,6 +109,30 @@ func spawn_navigator(field: EnemyField, area_m: Rect2) -> Navigator:
 	world.add_child(navigator)
 	field.navigator = navigator
 	return navigator
+
+
+## Cria o grupo do protagonista, sem ninguém. O campo de infectados e o mapa de caminhos
+## são opcionais.
+func spawn_party(player: Player, field: EnemyField = null, navigator: Navigator = null) -> Party:
+	var party := Party.new()
+	party.leader = player
+	party.enemy_field = field
+	party.navigator = navigator
+	world.add_child(party)
+	return party
+
+
+## Os dados de um companheiro do jogo, numa cópia que o teste pode mudar.
+func companion_data(path: String) -> CompanionData:
+	return (load(path) as CompanionData).duplicate() as CompanionData
+
+
+## Um golpe de um inimigo, vindo de `origin_m`, que tira `damage` de vida.
+func enemy_hit(damage: float, origin_m: Vector2 = Vector2.ZERO) -> HitInfo:
+	var hit := HitInfo.new()
+	hit.origin = origin_m
+	hit.damage = damage
+	return hit
 
 
 ## Faz o teste mirar como no controle: a mira segue a direção de movimento e, com o

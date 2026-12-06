@@ -1,5 +1,5 @@
 class_name Player
-extends CharacterBody2D
+extends Combatant
 ## Protagonista: lê a entrada e aplica as regras de movimento (MV01 a MV12) e de combate
 ## (CB01, CB06 e CB09).
 ##
@@ -22,6 +22,8 @@ signal died
 ## Emitido a cada barulho do protagonista (SB01): passos, esquiva e golpes.
 signal noise_made(origin_m: Vector2, radius_m: float)
 signal interacted(with: Interactable)
+## Emitido quando muda a interação ao alcance; `null` quando não há nenhuma (RF14.1).
+signal focus_changed(interactable: Interactable)
 
 enum State { NORMAL, DODGING, TRAVERSING, DEAD }
 
@@ -32,6 +34,8 @@ const NORMAL_MASK: int = PhysicsLayers.WORLD | PhysicsLayers.ENEMIES
 const DODGE_MASK: int = PhysicsLayers.WORLD
 ## Quantas áreas de interação são consideradas de uma vez ao apertar Interagir.
 const INTERACT_CANDIDATES: int = 8
+## A interação ao alcance é procurada a cada 6 passos de física (10 Hz).
+const FOCUS_INTERVAL: int = 6
 
 @export var tuning: MovementTuning
 @export var combat: CombatTuning
@@ -47,6 +51,8 @@ var aim_direction: Vector2 = Vector2.DOWN
 var health: HealthModel
 ## Quem guarda os infectados da área. Sem ele, os golpes não acertam ninguém.
 var enemy_field: EnemyField
+## A interação ao alcance agora, ou `null`.
+var focus: Interactable
 
 var _movement: MovementModel
 var _dodge: DodgeModel
@@ -64,6 +70,10 @@ var _traversal_duration: float = 0.0
 var _freeze_frames: int = 0
 var _grace_left: float = 0.0
 var _step_noise_left: float = 0.0
+var _hold: InteractionHold = InteractionHold.new()
+var _hold_target: Interactable
+var _focus_countdown: int = 0
+var _interact_query: PhysicsPointQueryParameters2D
 
 @onready var _shape: CollisionShape2D = $CollisionShape2D
 
@@ -93,6 +103,10 @@ func _ready() -> void:
 		deg_to_rad(tuning.aim_assist_cone_degrees),
 		deg_to_rad(tuning.aim_assist_max_correction_degrees)
 	)
+	_interact_query = PhysicsPointQueryParameters2D.new()
+	_interact_query.collision_mask = PhysicsLayers.INTERACTIONS
+	_interact_query.collide_with_areas = true
+	_interact_query.collide_with_bodies = false
 
 
 ## Roda a 60 Hz. O(1), fora dois pontos que dependem dos infectados próximos (k), achados
@@ -145,13 +159,17 @@ func is_dead() -> bool:
 	return state == State.DEAD
 
 
-## Posição em metros.
-func position_m() -> Vector2:
-	return global_position / GameConfig.PX_PER_M
+func can_be_targeted() -> bool:
+	return state != State.DEAD
 
 
 func body_radius_m() -> float:
 	return GameConfig.to_m(_body_radius())
+
+
+## Quanto falta de uma interação que pede para segurar o botão, de 0 a 1 (CB08).
+func interact_progress() -> float:
+	return _hold.progress()
 
 
 func attack_state() -> AttackModel.State:
@@ -243,15 +261,15 @@ func _physics_normal(wish: Vector2, delta: float) -> void:
 	_update_attack(delta)
 	if _attack.is_committed():
 		_push_time = 0.0
+		_hold.cancel()
 		return
 	_update_step_noise(delta)
 	if _attack.state == AttackModel.State.IDLE:
 		_check_traversal(wish, delta)
-		if _buffer.has(InputScheme.INTERACT, _clock):
-			_buffer.clear(InputScheme.INTERACT)
-			_try_interact()
+		_update_interaction(delta)
 	else:
 		_push_time = 0.0
+		_hold.cancel()
 
 
 # A esquiva sai na hora, menos enquanto um golpe está sendo preparado: nesse caso o
@@ -263,6 +281,7 @@ func _try_dodge(delta: float) -> bool:
 		return false
 	_buffer.clear(InputScheme.DODGE)
 	_attack.cancel()
+	_hold.cancel()
 	_push_time = 0.0
 	state = State.DODGING
 	# A esquiva passa pelos infectados; as paredes continuam valendo.
@@ -324,31 +343,67 @@ func _update_step_noise(delta: float) -> void:
 	_make_noise(noise.movement_radius(mode))
 
 
-# Interage com a área de interação mais próxima que encosta no personagem. Uma consulta
-# de forma à física, só no passo em que o botão é apertado. O(c), com c limitado a 8.
-func _try_interact() -> bool:
-	var query := PhysicsShapeQueryParameters2D.new()
-	query.shape = _shape.shape
-	query.transform = Transform2D(0.0, global_position)
-	query.collision_mask = PhysicsLayers.INTERACTIONS
-	query.collide_with_areas = true
-	query.collide_with_bodies = false
-	var found := get_world_2d().direct_space_state.intersect_shape(query, INTERACT_CANDIDATES)
+# Interação com o cenário (RF14.1): acha o que está ao alcance, a 10 Hz e no passo de um
+# aperto; um toque aciona na hora, e as interações que pedem para segurar contam o tempo
+# enquanto o botão fica apertado e o alvo continua ao alcance (CB08). O(c), com c limitado
+# a 8, só nos passos em que a consulta é feita.
+func _update_interaction(delta: float) -> void:
+	var pressed := _buffer.has(InputScheme.INTERACT, _clock)
+	_focus_countdown -= 1
+	if _focus_countdown <= 0 or pressed:
+		_focus_countdown = FOCUS_INTERVAL
+		_set_focus(_find_interactable())
+	if _hold.is_active():
+		var still_valid := (
+			Input.is_action_pressed(InputScheme.INTERACT)
+			and is_instance_valid(_hold_target)
+			and _hold_target.contains(global_position)
+		)
+		if _hold.tick(delta, still_valid) == InteractionHold.Result.DONE:
+			_interact_with(_hold_target)
+		return
+	if not pressed:
+		return
+	_buffer.clear(InputScheme.INTERACT)
+	if focus == null:
+		return
+	if focus.hold_time <= 0.0:
+		_interact_with(focus)
+		return
+	_hold_target = focus
+	_hold.begin(focus.hold_time)
+
+
+func _interact_with(target: Interactable) -> void:
+	target.interact(self)
+	interacted.emit(target)
+
+
+func _set_focus(candidate: Interactable) -> void:
+	if candidate == focus:
+		return
+	focus = candidate
+	focus_changed.emit(focus)
+
+
+# A área de interação mais próxima que contém o centro do personagem. Uma consulta de
+# ponto à física.
+func _find_interactable() -> Interactable:
+	_interact_query.position = global_position
+	var found := get_world_2d().direct_space_state.intersect_point(
+		_interact_query, INTERACT_CANDIDATES
+	)
 	var nearest: Interactable = null
 	var nearest_distance := INF
 	for entry: Dictionary in found:
 		var candidate := entry["collider"] as Interactable
-		if candidate == null:
+		if candidate == null or not candidate.enabled:
 			continue
 		var distance := candidate.global_position.distance_squared_to(global_position)
 		if distance < nearest_distance:
 			nearest = candidate
 			nearest_distance = distance
-	if nearest == null:
-		return false
-	nearest.interact(self)
-	interacted.emit(nearest)
-	return true
+	return nearest
 
 
 func _make_noise(radius_m: float) -> void:
@@ -414,6 +469,7 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 	_traversal_elapsed = 0.0
 	_traversal_duration = tuning.traversal_duration(obstacle.kind)
 	_attack.interrupt()
+	_hold.cancel()
 	state = State.TRAVERSING
 	traversal_started.emit(obstacle.kind, _traversal_duration)
 
@@ -421,6 +477,8 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 func _die() -> void:
 	state = State.DEAD
 	_attack.interrupt()
+	_hold.cancel()
+	_set_focus(null)
 	_velocity_m = Vector2.ZERO
 	velocity = Vector2.ZERO
 	died.emit()

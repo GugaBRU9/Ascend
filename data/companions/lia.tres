@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="CompanionData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/companions/companion_data.gd" id="1_companion"]
+
+[resource]
+script = ExtResource("1_companion")
+id = &"lia"
+display_name = "Lia"
+silhouette = 1
+body_radius = 0.3
+max_health = 70.0
+follow_distance = 2.0
+attack_damage = 10.0
+attack_recovery = 0.5

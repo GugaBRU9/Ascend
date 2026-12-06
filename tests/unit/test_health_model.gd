@@ -52,3 +52,13 @@ func test_wound_lowers_the_maximum() -> void:
 	assert_almost(_health.current, 90.0, "tratar o ferimento não cura sozinho")
 	_health.restore_full()
 	assert_almost(_health.current, 100.0, "descansar devolve a vida cheia")
+
+
+func test_revive_brings_back_with_part_of_the_health() -> void:
+	assert_false(_health.revive(0.5), "quem ainda tem vida não é levantado")
+	assert_almost(_health.current, 100.0, "e a vida não muda")
+	_health.damage(100.0)
+	assert_true(_health.revive(0.5), "sem vida, é levantado (CB08)")
+	assert_almost(_health.current, 50.0, "volta com a parte pedida da vida máxima")
+	assert_false(_health.is_dead(), "e está vivo de novo")
+	assert_almost(_health.damage(10.0), 10.0, "depois de levantado, volta a receber dano")

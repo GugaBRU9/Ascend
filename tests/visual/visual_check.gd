@@ -25,6 +25,17 @@ const HORDE_SIZE: int = 12
 const HORDE_SPREAD: float = 3.0
 ## Onde fica o carro com alarme da sala de testes, em metros.
 const CAR_CENTER := Vector2(20.0, 21.0)
+## Onde o protagonista começa e onde fica o quadro de avisos da sala, em metros.
+const ROOM_CENTER := Vector2(20.0, 12.0)
+const BOARD_CENTER := Vector2(15.0, 16.5)
+## Um ponto livre da sala, para a cena da luta em grupo.
+const FIGHT_SPOT := Vector2(18.0, 9.0)
+## Distância do alvo em que o roteiro para de andar, em metros.
+const WALK_TOLERANCE: float = 0.9
+const WALK_DEADBAND: float = 0.25
+const MOVE_ACTIONS: Array[StringName] = [
+	InputScheme.MOVE_LEFT, InputScheme.MOVE_RIGHT, InputScheme.MOVE_UP, InputScheme.MOVE_DOWN
+]
 ## Quantos infectados da horda perto do carro contam como "a horda chegou".
 const HORDE_ARRIVED: int = 6
 const NEAR_CAR_M: float = 2.5
@@ -34,6 +45,8 @@ var _player: Player
 var _field: EnemyField
 var _camera: FollowCamera
 var _car: NoiseSource
+var _party: Party
+var _dialogue_box: DialogueBox
 var _count: int = 0
 
 
@@ -57,6 +70,10 @@ func _ready() -> void:
 			_camera = child as FollowCamera
 		elif child is NoiseSource:
 			_car = child as NoiseSource
+		elif child is Party:
+			_party = child as Party
+		elif child is DialogueBox:
+			_dialogue_box = child as DialogueBox
 	if _player == null or _field == null:
 		GameLog.error("capturas", "A sala de testes não tem protagonista ou campo de infectados.")
 		get_tree().quit(1)
@@ -66,14 +83,16 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
-# O roteiro: movimento, esquiva, golpe, aviso de ataque, golpe carregado, o cão, o barulho
-# dos passos e a horda distraída pelo alarme do carro.
+# O roteiro: o grupo e os diálogos; depois, sozinho, movimento, esquiva, golpe, aviso de
+# ataque, golpe carregado, o cão, o barulho dos passos e a horda distraída pelo alarme do
+# carro.
 func _play() -> void:
 	await _frames(30)
 	await _capture("inicio")
 	# Daqui em diante o roteiro põe em jogo só os infectados de cada cena, para a leva da
 	# sala não interferir.
 	_clear_field()
+	await _play_party()
 	# Para a esquerda, onde há espaço livre para a luta que vem depois.
 	Input.action_press(InputScheme.MOVE_LEFT)
 	await _frames(4)
@@ -120,6 +139,110 @@ func _play() -> void:
 	await _frames(2)
 	await _capture("depois_do_bote")
 	await _play_noise()
+
+
+# Companheiros e diálogos (CP01 a CP05, CB08 e RF14): falar com o Caio e escolher,
+# examinar o quadro de avisos, levantar a Lia caída e lutar em grupo. No fim, os
+# companheiros saem de cena e o protagonista volta ao centro, para as cenas seguintes
+# serem as mesmas de antes.
+func _play_party() -> void:
+	if _party == null or _dialogue_box == null or _party.members().size() < 2:
+		GameLog.warning("capturas", "Sem grupo ou sem caixa de diálogo: as cenas ficaram de fora.")
+		return
+	var caio := _party.member(&"caio")
+	var lia := _party.member(&"lia")
+	if caio == null or lia == null:
+		GameLog.warning("capturas", "Caio ou Lia não está no grupo: as cenas ficaram de fora.")
+		return
+	await _walk_to(caio.position_m(), WALK_TOLERANCE)
+	await _frames(10)
+	await _capture("aviso_de_falar")
+	await _tap(InputScheme.INTERACT)
+	await _frames(30)
+	await _capture("dialogo_primeira_fala")
+	await _tap(InputScheme.INTERACT)
+	await _frames(2)
+	await _tap(InputScheme.INTERACT)
+	await _frames(2)
+	await _tap(InputScheme.MOVE_DOWN)
+	await _frames(4)
+	await _capture("dialogo_escolhas")
+	await _tap(InputScheme.MOVE_UP)
+	await _frames(2)
+	await _tap(InputScheme.INTERACT)
+	await _frames(4)
+	await _capture("dialogo_resposta")
+	await _tap(InputScheme.INTERACT)
+	await _frames(30)
+
+	await _walk_to(BOARD_CENTER + Vector2(0.0, -1.0), 0.5)
+	await _frames(10)
+	await _tap(InputScheme.INTERACT)
+	await _frames(20)
+	await _capture("comentario_do_protagonista")
+	await _frames(100)
+	await _capture("comentario_do_companheiro")
+
+	await _walk_to(FIGHT_SPOT, WALK_TOLERANCE)
+	await _frames(40)
+	var knockout := HitInfo.new()
+	knockout.damage = 9999.0
+	lia.take_hit(knockout)
+	await _frames(20)
+	await _capture("companheira_caida")
+	await _walk_to(lia.position_m(), WALK_TOLERANCE)
+	await _frames(8)
+	Input.action_press(InputScheme.INTERACT)
+	await _wait_for(func() -> bool: return _player.interact_progress() >= 0.5)
+	await _capture("levantando_a_companheira")
+	await _wait_for(func() -> bool: return not lia.is_downed())
+	Input.action_release(InputScheme.INTERACT)
+	await _frames(20)
+	await _capture("companheira_de_pe")
+
+	# Dois infectados acima do grupo: nascem virados para baixo e já o veem. Batem fraco,
+	# para a cena não acabar com o protagonista parado no chão.
+	var weak := (load(COMMON_PATH) as InfectedData).duplicate() as InfectedData
+	weak.attack_damage = 5.0
+	_field.spawn(weak, _player.position_m() + Vector2(-1.5, -5.0))
+	_field.spawn(weak, _player.position_m() + Vector2(1.5, -5.0))
+	await _wait_for(
+		func() -> bool: return caio.brain.windup_ratio() > 0.3 or lia.brain.windup_ratio() > 0.3
+	)
+	await _capture("grupo_em_luta")
+	await _frames(40)
+	await _capture("grupo_em_luta_depois")
+
+	_clear_field()
+	_party.remove_companion(&"caio")
+	_party.remove_companion(&"lia")
+	_player.global_position = ROOM_CENTER * GameConfig.PX_PER_M
+	_player.reset_physics_interpolation()
+	_player.health.restore_full()
+	await _frames(30)
+
+
+# Anda até um ponto da sala, em linha reta, apertando as direções. Para a `tolerance_m`
+# do ponto, ou no limite de espera.
+func _walk_to(point_m: Vector2, tolerance_m: float) -> void:
+	for _frame: int in WAIT_LIMIT:
+		var offset := point_m - _player.position_m()
+		if offset.length() <= tolerance_m:
+			break
+		_hold(InputScheme.MOVE_LEFT, offset.x < -WALK_DEADBAND)
+		_hold(InputScheme.MOVE_RIGHT, offset.x > WALK_DEADBAND)
+		_hold(InputScheme.MOVE_UP, offset.y < -WALK_DEADBAND)
+		_hold(InputScheme.MOVE_DOWN, offset.y > WALK_DEADBAND)
+		await _frames(1)
+	for action: StringName in MOVE_ACTIONS:
+		Input.action_release(action)
+
+
+func _hold(action: StringName, pressed: bool) -> void:
+	if pressed:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
 
 
 # Barulho (SB01 a SB03): os passos abrem anéis, o alarme do carro chama a horda, e o

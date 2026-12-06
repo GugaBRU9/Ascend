@@ -21,6 +21,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 GameLog="*res://src/core/game_log.gd"
 InputSetup="*res://src/input/input_setup.gd"
 InputDevice="*res://src/input/input_device.gd"
+Story="*res://src/story/story.gd"
 
 [debug]
 

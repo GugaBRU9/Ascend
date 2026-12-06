@@ -24,8 +24,6 @@ const ROAM_INTERVAL_MAX: float = 10.0
 const ROAM_STEP: float = 5.0
 const SPAWN_TRIES: int = 8
 
-## Quem os infectados perseguem. Na etapa 4, os companheiros também entram como alvo.
-var target: Player
 ## Quem calcula os caminhos em volta dos obstáculos. Sem ele, os infectados vão em linha
 ## reta.
 var navigator: Navigator
@@ -39,6 +37,7 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _hordes: Dictionary = {}
 var _next_horde_id: int = 0
 var _heard_hordes: Dictionary = {}
+var _targets: Array[Combatant] = []
 
 
 ## Define a semente dos sorteios do comportamento, para resultados repetíveis nos testes.
@@ -58,6 +57,24 @@ func hunting_count() -> int:
 		if _grid.has(infected.slot) and infected.brain.is_hunting():
 			count += 1
 	return count
+
+
+## Põe alguém na lista de quem os infectados perseguem: o protagonista e os companheiros.
+## Quem sai de cena sai da lista sozinho. O(n) na lista, que tem no máximo 4 nomes.
+func add_target(combatant: Combatant) -> void:
+	if combatant == null or _targets.has(combatant):
+		return
+	_targets.append(combatant)
+	combatant.tree_exiting.connect(remove_target.bind(combatant), CONNECT_ONE_SHOT)
+
+
+func remove_target(combatant: Combatant) -> void:
+	_targets.erase(combatant)
+
+
+## Quem os infectados podem perseguir. A lista é a do próprio campo: não a altere.
+func targets() -> Array[Combatant]:
+	return _targets
 
 
 ## Passa a ouvir os barulhos de `bus` (SB01).
@@ -198,25 +215,38 @@ func strike(hit: HitInfo) -> int:
 	return hits
 
 
-## Aplica o ataque de um infectado ao alvo. Devolve verdadeiro se tirou vida. O(1).
-func strike_target(hit: HitInfo) -> bool:
-	if not has_live_target():
-		return false
-	if not hit.covers(target.position_m(), target.body_radius_m()):
-		return false
-	return target.take_hit(hit)
+## Aplica o ataque de um infectado a todos os alvos dentro do arco. Devolve verdadeiro se
+## tirou vida de alguém. O(n) nos alvos, que são no máximo 4.
+func strike_targets(hit: HitInfo) -> bool:
+	var landed := false
+	for combatant: Combatant in _targets:
+		if not is_instance_valid(combatant) or not combatant.can_be_targeted():
+			continue
+		if not hit.covers(combatant.position_m(), combatant.body_radius_m()):
+			continue
+		if combatant.take_hit(hit):
+			landed = true
+	return landed
 
 
-## Falso também quando o alvo já foi liberado da memória (troca de cena).
-func has_live_target() -> bool:
-	return is_instance_valid(target) and not target.is_dead()
-
-
-## Posição do alvo em metros, ou zero se não há alvo.
-func target_position_m() -> Vector2:
-	if not is_instance_valid(target):
-		return Vector2.ZERO
-	return target.position_m()
+## O infectado mais próximo de `center_m`, a até `radius_m`, que é uma ameaça para o
+## grupo: está atrás de alguém ou está derrubado, esperando o golpe que finaliza. Os
+## companheiros escolhem assim quem atacar (CP01). Devolve `null` se não há nenhum.
+## O(c + k).
+func nearest_threat(center_m: Vector2, radius_m: float) -> Infected:
+	_query.clear()
+	_grid.query_circle(center_m, radius_m + MAX_BODY_RADIUS_M, _query)
+	var best: Infected = null
+	var best_distance := INF
+	for slot: int in _query:
+		var infected := _slots[slot]
+		if not (infected.brain.is_hunting() or infected.brain.is_downed()):
+			continue
+		var distance := _grid.position_of(slot).distance_to(center_m) - infected.data.body_radius
+		if distance <= radius_m and distance < best_distance:
+			best = infected
+			best_distance = distance
+	return best
 
 
 ## Posições dos infectados vivos a até `radius_m` de `center_m`, para a assistência de

@@ -9,11 +9,14 @@ extends CanvasLayer
 const REFRESH_INTERVAL: float = 0.1
 const KEYBOARD_HELP := "[WASD] mover  [Alt] andar  [C] agachar  [Espaço] esquiva  [F3] painel"
 const KEYBOARD_COMBAT_HELP := "[Mouse esq.] golpe (até 3)  segure: carregado  [E] interagir"
+const KEYBOARD_PARTY_HELP := "[E] perto de alguém: falar  segure [E]: levantar quem caiu"
 const GAMEPAD_HELP := "[Analógico] mover (pouco = andar)  [B] agachar  [A] esquiva"
 const GAMEPAD_COMBAT_HELP := "[X] golpe (até 3)  segure: carregado  [Y] interagir"
+const GAMEPAD_PARTY_HELP := "[Y] perto de alguém: falar  segure [Y]: levantar quem caiu"
 
 @export var player: Player
 @export var enemy_field: EnemyField
+@export var party: Party
 
 var _label: Label
 var _panel: PanelContainer
@@ -96,9 +99,30 @@ func _build_text() -> String:
 			)
 		)
 	lines.append("Barulho dos passos: %s" % _noise_label())
+	if party != null and not party.members().is_empty():
+		lines.append("Grupo: %s" % _party_label())
 	lines.append(GAMEPAD_HELP if InputDevice.is_gamepad() else KEYBOARD_HELP)
 	lines.append(GAMEPAD_COMBAT_HELP if InputDevice.is_gamepad() else KEYBOARD_COMBAT_HELP)
+	if party != null:
+		lines.append(GAMEPAD_PARTY_HELP if InputDevice.is_gamepad() else KEYBOARD_PARTY_HELP)
 	return "\n".join(lines)
+
+
+# Vida de cada companheiro, ou "caído". O(n), com n no máximo 3.
+func _party_label() -> String:
+	var parts := PackedStringArray()
+	for companion: Companion in party.members():
+		if companion.is_downed():
+			parts.append("%s caído" % companion.data.display_name)
+			continue
+		var health := companion.brain.health
+		parts.append(
+			(
+				"%s %d de %d"
+				% [companion.data.display_name, roundi(health.current), roundi(health.max_health())]
+			)
+		)
+	return "   ".join(parts)
 
 
 func _noise_label() -> String:

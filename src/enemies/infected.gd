@@ -15,9 +15,10 @@ signal attack_struck(landed: bool)
 signal got_up
 signal died
 
-## Ele está na camada dos infectados e esbarra no mundo e no protagonista.
+## Ele está na camada dos infectados e esbarra no mundo, no protagonista e nos
+## companheiros.
 const BODY_LAYER: int = PhysicsLayers.ENEMIES
-const BODY_MASK: int = PhysicsLayers.WORLD | PhysicsLayers.PLAYER
+const BODY_MASK: int = PhysicsLayers.WORLD | PhysicsLayers.PLAYER | PhysicsLayers.ALLIES
 ## A percepção roda a cada 6 passos de física (10 Hz), e não a cada quadro (CD09).
 const PERCEPTION_INTERVAL: int = 6
 ## Quadros de pausa ao levar um golpe (CB06).
@@ -35,6 +36,8 @@ var horde_id: int = -1
 var active: bool = false
 
 var _circle: CircleShape2D
+## Quem ele está vendo agora: o mais próximo do grupo que está à vista.
+var _target: Combatant
 var _target_visible: bool = false
 var _direct_path: bool = true
 var _frame: int = 0
@@ -64,6 +67,7 @@ func activate(infected_data: InfectedData, spawn_m: Vector2, rng: RandomNumberGe
 	velocity = Vector2.ZERO
 	collision_layer = BODY_LAYER
 	collision_mask = BODY_MASK
+	_target = null
 	_target_visible = false
 	_direct_path = true
 	_frame = 0
@@ -131,14 +135,14 @@ func _physics_process(delta: float) -> void:
 		_perceive()
 	_move(delta)
 	var was_hunting := brain.is_hunting()
-	var target_m := field.target_position_m()
+	var target_m := _seen_target_m()
 	var event := brain.tick(delta, position_m(), target_m, _target_visible)
 	_alert_horde_if_started(was_hunting, target_m)
 	match event:
 		InfectedBrain.Event.WINDUP_STARTED:
 			attack_telegraphed.emit()
 		InfectedBrain.Event.STRIKE:
-			attack_struck.emit(field.strike_target(brain.attack_hit(position_m())))
+			attack_struck.emit(field.strike_targets(brain.attack_hit(position_m())))
 		InfectedBrain.Event.GOT_UP:
 			collision_layer = BODY_LAYER
 			got_up.emit()
@@ -176,8 +180,22 @@ func _alert_horde_if_started(was_hunting: bool, origin_m: Vector2) -> void:
 		field.alert_horde(horde_id, origin_m)
 
 
-# Confere se o alvo está à vista e se o caminho até o destino está livre. A consulta de
-# raio só é feita quando o alvo já está dentro do alcance dos sentidos.
+# Posição de quem ele está vendo, em metros. Entre duas percepções o alvo pode cair ou
+# sair de cena; nesse caso ele deixa de ser visto na hora.
+func _seen_target_m() -> Vector2:
+	if not _target_visible:
+		return Vector2.ZERO
+	if not is_instance_valid(_target) or not _target.can_be_targeted():
+		_target = null
+		_target_visible = false
+		return Vector2.ZERO
+	return _target.position_m()
+
+
+# Confere se o caminho até o destino está livre e escolhe quem ele vê: o mais próximo do
+# grupo que está dentro do alcance dos sentidos e à vista. A consulta de raio só é feita
+# para quem já está dentro do alcance e mais perto que o melhor até ali; o grupo tem no
+# máximo 4.
 func _perceive() -> void:
 	_direct_path = true
 	var travelling := (
@@ -185,13 +203,25 @@ func _perceive() -> void:
 	)
 	if travelling and not brain.wish_velocity.is_zero_approx():
 		_direct_path = field.path_is_clear(self, brain.destination)
-	_target_visible = false
-	if not field.has_live_target():
-		return
-	var target_m := field.target_position_m()
-	if not brain.notices(position_m(), target_m):
-		return
+	var own_m := position_m()
+	var best: Combatant = null
+	var best_distance := INF
+	for candidate: Combatant in field.targets():
+		if not is_instance_valid(candidate) or not candidate.can_be_targeted():
+			continue
+		var candidate_m := candidate.position_m()
+		var distance := own_m.distance_squared_to(candidate_m)
+		if distance >= best_distance or not brain.notices(own_m, candidate_m):
+			continue
+		if _has_line_of_sight(candidate_m):
+			best = candidate
+			best_distance = distance
+	_target = best
+	_target_visible = best != null
+
+
+func _has_line_of_sight(point_m: Vector2) -> bool:
 	var query := PhysicsRayQueryParameters2D.create(
-		global_position, target_m * GameConfig.PX_PER_M, PhysicsLayers.SIGHT
+		global_position, point_m * GameConfig.PX_PER_M, PhysicsLayers.SIGHT
 	)
-	_target_visible = get_world_2d().direct_space_state.intersect_ray(query).is_empty()
+	return get_world_2d().direct_space_state.intersect_ray(query).is_empty()

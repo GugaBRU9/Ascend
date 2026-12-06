@@ -1,6 +1,6 @@
 extends Node2D
 ## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
-## combate, barulho e hordas.
+## combate, barulho, hordas, companheiros e diálogos.
 ##
 ## Não faz parte do mundo do jogo, que será montado à mão no editor (RF03.5). Aqui a sala é
 ## montada por código para ser fácil de mudar durante o ajuste. O chão tem uma grade de
@@ -27,6 +27,26 @@ const HORDE_SPREAD: float = 3.0
 ## O carro com alarme, para distrair os infectados (SB03).
 const CAR_CENTER := Vector2(20.0, 21.0)
 const CAR_SIZE := Vector2(2.2, 1.2)
+## Os companheiros da sala: os dados de cada um, onde começa em relação ao protagonista
+## (em metros) e o diálogo que abre ao falar com ele.
+const COMPANIONS: Array[Dictionary] = [
+	{
+		"path": "res://data/companions/caio.tres",
+		"offset": Vector2(-1.6, 0.8),
+		"dialogue": "sala_caio",
+	},
+	{
+		"path": "res://data/companions/lia.tres",
+		"offset": Vector2(1.6, 1.0),
+		"dialogue": "sala_lia",
+	},
+]
+## Marco da história ligado quando a Lia é levantada; muda o que ela diz depois.
+const LIA_ID: StringName = &"lia"
+const LIA_REVIVED_FLAG: StringName = &"lia_ja_caiu"
+## O quadro de avisos, um ponto de interesse para examinar (RF14.2).
+const BOARD_CENTER := Vector2(15.0, 16.5)
+const BOARD_SIZE := Vector2(1.6, 0.4)
 const NEXT_WAVE_DELAY: float = 4.0
 const RESTART_DELAY: float = 2.0
 
@@ -34,11 +54,17 @@ var _player: Player
 var _camera: FollowCamera
 var _enemies: EnemyField
 var _noise: NoiseBus
+var _party: Party
+var _dialogue_box: DialogueBox
+# Diálogos já lidos, por nome, para cada arquivo ser conferido uma vez só.
+var _dialogues: Dictionary = {}
 var _common_infected: InfectedData
 var _infected_dog: InfectedData
 
 
 func _ready() -> void:
+	# A sala sempre começa com a história em branco.
+	Story.reset()
 	_build_walls()
 	_build_obstacles()
 	_common_infected = _load_infected(COMMON_INFECTED_PATH)
@@ -60,14 +86,24 @@ func _ready() -> void:
 	_player.position = SIZE_M * 0.5 * GameConfig.PX_PER_M
 	_player.enemy_field = _enemies
 	add_child(_player)
-	_enemies.target = _player
+	_enemies.add_target(_player)
+	_build_party(navigator)
+	_build_board()
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	add_child(prompt)
 	_camera = FollowCamera.new()
 	_camera.target = _player
 	add_child(_camera)
 	var hud := DebugHud.new()
 	hud.player = _player
 	hud.enemy_field = _enemies
+	hud.party = _party
 	add_child(hud)
+	_dialogue_box = DialogueBox.new()
+	add_child(_dialogue_box)
+	_dialogue_box.opened.connect(_on_dialogue_opened)
+	_dialogue_box.closed.connect(_on_dialogue_closed)
 	_player.attack_struck.connect(_on_attack_struck)
 	_player.hurt.connect(_on_player_hurt)
 	_player.died.connect(_on_player_died)
@@ -126,6 +162,31 @@ func _on_enemies_cleared() -> void:
 		_spawn_wave()
 
 
+# Falar com um companheiro abre o diálogo dele. Um arquivo com problema não abre nada: os
+# problemas ficam registrados.
+func _on_talk_requested(_by: Player, dialogue_name: String) -> void:
+	if not _dialogues.has(dialogue_name):
+		var problems := PackedStringArray()
+		var loaded := DialogueLoader.load_named(dialogue_name, problems)
+		if loaded == null:
+			GameLog.error(
+				"arena", "Diálogo '%s' recusado: %s." % [dialogue_name, "; ".join(problems)]
+			)
+		_dialogues[dialogue_name] = loaded
+	var dialogue := _dialogues[dialogue_name] as DialogueScript
+	if dialogue != null:
+		_dialogue_box.open(dialogue, Story.state)
+
+
+# A câmera se aproxima um pouco durante a conversa (MV11).
+func _on_dialogue_opened(_dialogue_id: StringName) -> void:
+	_camera.set_dialogue_focus(true)
+
+
+func _on_dialogue_closed(_dialogue_id: StringName) -> void:
+	_camera.set_dialogue_focus(false)
+
+
 func _on_player_died() -> void:
 	await get_tree().create_timer(RESTART_DELAY).timeout
 	if is_inside_tree():
@@ -168,6 +229,44 @@ func _build_obstacles() -> void:
 		Vector2(0.8, 5.0),
 		Palette.OBSTACLE_CLIMB,
 		"Borda\nsegure a direção\npara escalar"
+	)
+
+
+# O grupo: Caio e Lia começam ao lado do protagonista.
+func _build_party(navigator: Navigator) -> void:
+	_party = Party.new()
+	_party.leader = _player
+	_party.enemy_field = _enemies
+	_party.navigator = navigator
+	add_child(_party)
+	for entry: Dictionary in COMPANIONS:
+		var path := entry["path"] as String
+		var data := load(path) as CompanionData
+		if data == null:
+			GameLog.error("arena", "Não foi possível ler os dados de companheiro em %s." % path)
+			continue
+		var companion := _party.add_companion(
+			data, _player.position_m() + (entry["offset"] as Vector2)
+		)
+		if companion == null:
+			continue
+		companion.talk_requested.connect(_on_talk_requested.bind(entry["dialogue"] as String))
+		if data.id == LIA_ID:
+			companion.revived.connect(Story.state.set_flag.bind(LIA_REVIVED_FLAG))
+
+
+func _build_board() -> void:
+	var board := PointOfInterest.new()
+	board.party = _party
+	board.comment = "Um quadro de avisos. Todos os recados são de antes."
+	board.companion_id = &"caio"
+	board.companion_comment = "Ninguém vai voltar pra buscar esses recados."
+	board.position = BOARD_CENTER * GameConfig.PX_PER_M
+	board.add_child(_rect_visual(BOARD_SIZE, Palette.INTERACTABLE, Palette.TEXT))
+	add_child(board)
+	_add_label(
+		"Quadro de avisos: chegue perto e aperte Interagir",
+		BOARD_CENTER + Vector2(-BOARD_SIZE.x * 0.5, BOARD_SIZE.y * 0.5 + 0.2)
 	)
 
 

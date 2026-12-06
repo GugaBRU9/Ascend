@@ -51,6 +51,16 @@ func heal(amount: float) -> float:
 	return applied
 
 
+## Traz de volta quem estava sem vida, com uma parte da vida máxima (`health_ratio`, de 0
+## a 1). É assim que um companheiro caído é levantado (CB08). Devolve falso, sem mudar
+## nada, se ainda havia vida.
+func revive(health_ratio: float) -> bool:
+	if not is_dead():
+		return false
+	current = max_health() * clampf(health_ratio, 0.01, 1.0)
+	return true
+
+
 ## Volta à vida cheia, ao descansar ou ao recarregar o jogo.
 func restore_full() -> void:
 	current = max_health()
