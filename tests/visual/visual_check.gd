@@ -17,6 +17,17 @@ const THUMBNAIL_SIZE := Vector2i(640, 360)
 const THUMBNAIL_QUALITY: float = 0.6
 ## Limite de espera, em passos de física, por um acontecimento do roteiro.
 const WAIT_LIMIT: int = 400
+## Espera mais longa, para a horda atravessar a sala até o alarme.
+const HORDE_WAIT_LIMIT: int = 720
+## A horda do roteiro: onde nasce, quantos são e o quanto se espalham, em metros.
+const HORDE_CENTER := Vector2(33.0, 5.5)
+const HORDE_SIZE: int = 12
+const HORDE_SPREAD: float = 3.0
+## Onde fica o carro com alarme da sala de testes, em metros.
+const CAR_CENTER := Vector2(20.0, 21.0)
+## Quantos infectados da horda perto do carro contam como "a horda chegou".
+const HORDE_ARRIVED: int = 6
+const NEAR_CAR_M: float = 2.5
 
 var _out_dir: String = DEFAULT_OUT_DIR
 var _player: Player
@@ -49,10 +60,14 @@ func _ready() -> void:
 	get_tree().quit(0)
 
 
-# O roteiro: movimento, esquiva, golpe, aviso de ataque, golpe carregado e o cão.
+# O roteiro: movimento, esquiva, golpe, aviso de ataque, golpe carregado, o cão, o barulho
+# dos passos e a horda distraída pelo alarme do carro.
 func _play() -> void:
 	await _frames(30)
 	await _capture("inicio")
+	# Daqui em diante o roteiro põe em jogo só os infectados de cada cena, para a leva da
+	# sala não interferir.
+	_clear_field()
 	# Para a esquerda, onde há espaço livre para a luta que vem depois.
 	Input.action_press(InputScheme.MOVE_LEFT)
 	await _frames(4)
@@ -98,6 +113,53 @@ func _play() -> void:
 	await _wait_for(func() -> bool: return dog.brain.state == InfectedBrain.State.RECOVER)
 	await _frames(2)
 	await _capture("depois_do_bote")
+	await _play_noise()
+
+
+# Barulho (SB01 a SB03): os passos abrem anéis, o alarme do carro chama a horda, e o
+# protagonista se afasta agachado, em silêncio.
+func _play_noise() -> void:
+	_clear_field()
+	var common := load(COMMON_PATH) as InfectedData
+	_field.spawn_horde(common, HORDE_CENTER, HORDE_SIZE, HORDE_SPREAD)
+	Input.action_press(InputScheme.MOVE_DOWN)
+	await _frames(30)
+	await _capture("passos_fazem_barulho")
+	await _wait_for(func() -> bool: return _player.position_m().y >= CAR_CENTER.y)
+	Input.action_release(InputScheme.MOVE_DOWN)
+	Input.action_press(InputScheme.MOVE_RIGHT)
+	await _wait_for(func() -> bool: return _player.position_m().x >= CAR_CENTER.x - 1.5)
+	Input.action_release(InputScheme.MOVE_RIGHT)
+	await _frames(10)
+	await _tap(InputScheme.INTERACT)
+	await _frames(8)
+	await _capture("alarme_do_carro")
+	# Longe o bastante para a horda, ao chegar no carro, não ver o protagonista.
+	Input.action_press(InputScheme.MOVE_LEFT)
+	await _frames(140)
+	Input.action_release(InputScheme.MOVE_LEFT)
+	await _tap(InputScheme.CROUCH)
+	await _wait_for(func() -> bool: return _horde_near_car() >= HORDE_ARRIVED, HORDE_WAIT_LIMIT)
+	await _capture("horda_distraida_pelo_alarme")
+
+
+# Tira de jogo todos os infectados da sala.
+func _clear_field() -> void:
+	for child: Node in _field.get_children():
+		var infected := child as Infected
+		if infected != null and infected.active:
+			_field.release(infected)
+
+
+func _horde_near_car() -> int:
+	var count := 0
+	for child: Node in _field.get_children():
+		var infected := child as Infected
+		if infected == null or not infected.active or infected.horde_id < 0:
+			continue
+		if infected.position_m().distance_to(CAR_CENTER) <= NEAR_CAR_M:
+			count += 1
+	return count
 
 
 func _frames(count: int) -> void:
@@ -114,8 +176,8 @@ func _tap(action: StringName) -> void:
 
 # Espera a condição valer, até o limite. Se não valer, o roteiro segue assim mesmo, e a
 # captura mostra o que houve.
-func _wait_for(condition: Callable) -> void:
-	for _frame: int in WAIT_LIMIT:
+func _wait_for(condition: Callable, limit: int = WAIT_LIMIT) -> void:
+	for _frame: int in limit:
 		if condition.call():
 			return
 		await _frames(1)

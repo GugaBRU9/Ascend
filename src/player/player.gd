@@ -19,18 +19,24 @@ signal attack_started(direction: Vector2, charged: bool)
 signal attack_struck(hit: HitInfo, hits: int, charged: bool)
 signal hurt(damage: float)
 signal died
+## Emitido a cada barulho do protagonista (SB01): passos, esquiva e golpes.
+signal noise_made(origin_m: Vector2, radius_m: float)
+signal interacted(with: Interactable)
 
 enum State { NORMAL, DODGING, TRAVERSING, DEAD }
 
 ## Folga, em pixels, entre o personagem e o obstáculo ao terminar uma travessia.
 const TRAVERSAL_CLEARANCE: float = 2.0
-## Camadas de colisão: o mundo e os infectados (ver `project.godot`).
-const WORLD_MASK: int = 1
-const ENEMY_MASK: int = 8
+## O protagonista esbarra no mundo e nos infectados; na esquiva, só no mundo.
+const NORMAL_MASK: int = PhysicsLayers.WORLD | PhysicsLayers.ENEMIES
+const DODGE_MASK: int = PhysicsLayers.WORLD
+## Quantas áreas de interação são consideradas de uma vez ao apertar Interagir.
+const INTERACT_CANDIDATES: int = 8
 
 @export var tuning: MovementTuning
 @export var combat: CombatTuning
 @export var weapon: WeaponData
+@export var noise: NoiseTuning
 
 var state: State = State.NORMAL
 var mode: MovementMode.Mode = MovementMode.Mode.RUN
@@ -57,6 +63,7 @@ var _traversal_elapsed: float = 0.0
 var _traversal_duration: float = 0.0
 var _freeze_frames: int = 0
 var _grace_left: float = 0.0
+var _step_noise_left: float = 0.0
 
 @onready var _shape: CollisionShape2D = $CollisionShape2D
 
@@ -73,8 +80,9 @@ func _ready() -> void:
 		tuning = MovementTuning.new()
 	combat = _valid_combat(combat)
 	weapon = _valid_weapon(weapon)
+	noise = _valid_noise(noise)
 	motion_mode = CharacterBody2D.MOTION_MODE_FLOATING
-	collision_mask = WORLD_MASK | ENEMY_MASK
+	collision_mask = NORMAL_MASK
 	_movement = MovementModel.new(tuning)
 	_dodge = DodgeModel.new(tuning)
 	_attack = AttackModel.new(weapon)
@@ -192,6 +200,8 @@ func _capture_presses() -> void:
 		_buffer.press(InputScheme.DODGE, _clock)
 	if Input.is_action_just_pressed(InputScheme.ATTACK):
 		_buffer.press(InputScheme.ATTACK, _clock)
+	if Input.is_action_just_pressed(InputScheme.INTERACT):
+		_buffer.press(InputScheme.INTERACT, _clock)
 	if Input.is_action_just_pressed(InputScheme.CROUCH):
 		_crouching = not _crouching
 
@@ -231,8 +241,15 @@ func _physics_normal(wish: Vector2, delta: float) -> void:
 	# A parede pode ter cortado a velocidade; o modelo continua a partir do que sobrou.
 	_velocity_m = velocity / GameConfig.PX_PER_M
 	_update_attack(delta)
+	if _attack.is_committed():
+		_push_time = 0.0
+		return
+	_update_step_noise(delta)
 	if _attack.state == AttackModel.State.IDLE:
 		_check_traversal(wish, delta)
+		if _buffer.has(InputScheme.INTERACT, _clock):
+			_buffer.clear(InputScheme.INTERACT)
+			_try_interact()
 	else:
 		_push_time = 0.0
 
@@ -249,8 +266,9 @@ func _try_dodge(delta: float) -> bool:
 	_push_time = 0.0
 	state = State.DODGING
 	# A esquiva passa pelos infectados; as paredes continuam valendo.
-	collision_mask = WORLD_MASK
+	collision_mask = DODGE_MASK
 	dodge_started.emit(_dodge.direction)
+	_make_noise(noise.dodge_radius)
 	_physics_dodge(delta)
 	return true
 
@@ -290,6 +308,52 @@ func _resolve_strike(charged: bool) -> void:
 	if hits > 0:
 		_freeze_frames = combat.hit_stop_frames
 	attack_struck.emit(hit, hits, charged)
+	_make_noise(weapon.noise_radius)
+
+
+# Passos: um barulho a cada intervalo enquanto o personagem se move, com o raio do modo
+# de movimento (MV02). Agachado, o raio é zero e nada é avisado. O(1).
+func _update_step_noise(delta: float) -> void:
+	if _velocity_m.length() < noise.step_min_speed:
+		_step_noise_left = 0.0
+		return
+	_step_noise_left -= delta
+	if _step_noise_left > 0.0:
+		return
+	_step_noise_left = noise.step_interval
+	_make_noise(noise.movement_radius(mode))
+
+
+# Interage com a área de interação mais próxima que encosta no personagem. Uma consulta
+# de forma à física, só no passo em que o botão é apertado. O(c), com c limitado a 8.
+func _try_interact() -> bool:
+	var query := PhysicsShapeQueryParameters2D.new()
+	query.shape = _shape.shape
+	query.transform = Transform2D(0.0, global_position)
+	query.collision_mask = PhysicsLayers.INTERACTIONS
+	query.collide_with_areas = true
+	query.collide_with_bodies = false
+	var found := get_world_2d().direct_space_state.intersect_shape(query, INTERACT_CANDIDATES)
+	var nearest: Interactable = null
+	var nearest_distance := INF
+	for entry: Dictionary in found:
+		var candidate := entry["collider"] as Interactable
+		if candidate == null:
+			continue
+		var distance := candidate.global_position.distance_squared_to(global_position)
+		if distance < nearest_distance:
+			nearest = candidate
+			nearest_distance = distance
+	if nearest == null:
+		return false
+	nearest.interact(self)
+	interacted.emit(nearest)
+	return true
+
+
+func _make_noise(radius_m: float) -> void:
+	if radius_m > 0.0:
+		noise_made.emit(position_m(), radius_m)
 
 
 func _physics_dodge(delta: float) -> void:
@@ -301,7 +365,7 @@ func _physics_dodge(delta: float) -> void:
 	# Sai da esquiva já na velocidade do modo atual; o modelo freia se nada for apertado.
 	_velocity_m = _dodge.direction * MovementMode.speed(mode, tuning)
 	state = State.NORMAL
-	collision_mask = WORLD_MASK | ENEMY_MASK
+	collision_mask = NORMAL_MASK
 	dodge_ended.emit()
 
 
@@ -373,6 +437,18 @@ func _valid_combat(candidate: CombatTuning) -> CombatTuning:
 		"player", "Ajuste de combate inválido (%s). Usando os valores padrão." % ", ".join(problems)
 	)
 	return CombatTuning.new()
+
+
+func _valid_noise(candidate: NoiseTuning) -> NoiseTuning:
+	if candidate == null:
+		return NoiseTuning.new()
+	var problems := candidate.validate()
+	if problems.is_empty():
+		return candidate
+	GameLog.error(
+		"player", "Ajuste de barulho inválido (%s). Usando os valores padrão." % ", ".join(problems)
+	)
+	return NoiseTuning.new()
 
 
 func _valid_weapon(candidate: WeaponData) -> WeaponData:

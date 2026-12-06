@@ -16,6 +16,10 @@ enum Silhouette { ROUND, POINTED }
 @export_group("Movimento")
 @export var wander_speed: float = 1.2
 @export var chase_speed: float = 5.5
+## Velocidade ao ir até a origem de um barulho (SB01).
+@export var investigate_speed: float = 3.0
+## Tempo parado no lugar do barulho, procurando, antes de voltar a vagar.
+@export var investigate_time: float = 3.0
 ## Distância máxima que ele se afasta do ponto onde está vagando.
 @export var wander_radius: float = 3.0
 
@@ -58,6 +62,7 @@ func validate() -> PackedStringArray:
 		"body_radius": body_radius,
 		"max_health": max_health,
 		"chase_speed": chase_speed,
+		"investigate_speed": investigate_speed,
 		"vision_range": vision_range,
 		"vision_cone_degrees": vision_cone_degrees,
 		"lose_target_time": lose_target_time,
@@ -78,6 +83,7 @@ func validate() -> PackedStringArray:
 	var non_negatives := {
 		"wander_speed": wander_speed,
 		"wander_radius": wander_radius,
+		"investigate_time": investigate_time,
 		"sense_radius": sense_radius,
 		"lunge_distance": lunge_distance,
 	}

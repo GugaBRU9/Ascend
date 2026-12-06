@@ -3,8 +3,10 @@ extends Node2D
 ## Guarda os infectados de uma área: cria, reaproveita e acha quem está perto.
 ##
 ## Os infectados ficam numa grade espacial (CD05), para o golpe do jogador, a assistência
-## de mira e a separação entre vizinhos olharem só quem está por perto. Os nós são
-## reaproveitados em vez de recriados (CD07). As medidas da interface são em metros.
+## de mira, o barulho e a separação entre vizinhos olharem só quem está por perto. Os nós
+## são reaproveitados em vez de recriados (CD07). Aqui também ficam as hordas (RF07.7): um
+## alerta de um membro vale para o grupo, e todos seguem o mesmo campo de fluxo do
+## `Navigator` (CD13). As medidas da interface são em metros.
 
 signal enemy_died(infected: Infected)
 ## Emitido quando o último infectado vivo morre.
@@ -15,9 +17,18 @@ const CELL_SIZE_M: float = 2.0
 const MAX_BODY_RADIUS_M: float = 0.8
 ## Velocidade máxima com que vizinhos sobrepostos se afastam, em m/s.
 const SEPARATION_SPEED: float = 2.5
+## Intervalo, em segundos, entre duas trocas do ponto em volta do qual uma horda vaga.
+const ROAM_INTERVAL_MIN: float = 6.0
+const ROAM_INTERVAL_MAX: float = 10.0
+## Distância máxima, em metros, entre um ponto e o seguinte.
+const ROAM_STEP: float = 5.0
+const SPAWN_TRIES: int = 8
 
 ## Quem os infectados perseguem. Na etapa 4, os companheiros também entram como alvo.
 var target: Player
+## Quem calcula os caminhos em volta dos obstáculos. Sem ele, os infectados vão em linha
+## reta.
+var navigator: Navigator
 
 var _grid: SpatialGrid = SpatialGrid.new(CELL_SIZE_M)
 var _slots: Array[Infected] = []
@@ -25,6 +36,9 @@ var _free_slots: PackedInt32Array = PackedInt32Array()
 var _alive: int = 0
 var _query: PackedInt32Array = PackedInt32Array()
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _hordes: Dictionary = {}
+var _next_horde_id: int = 0
+var _heard_hordes: Dictionary = {}
 
 
 ## Define a semente dos sorteios do comportamento, para resultados repetíveis nos testes.
@@ -34,6 +48,21 @@ func set_seed(value: int) -> void:
 
 func alive_count() -> int:
 	return _alive
+
+
+## Quantos infectados sabem de um alvo agora. O(n); o painel de depuração chama isto 10
+## vezes por segundo, não a cada quadro.
+func hunting_count() -> int:
+	var count := 0
+	for infected: Infected in _slots:
+		if _grid.has(infected.slot) and infected.brain.is_hunting():
+			count += 1
+	return count
+
+
+## Passa a ouvir os barulhos de `bus` (SB01).
+func listen_to(bus: NoiseBus) -> void:
+	bus.noise_made.connect(hear)
 
 
 ## Põe em jogo um infectado do tipo `data`, em `position_m`. Reaproveita um nó guardado,
@@ -59,6 +88,28 @@ func spawn(data: InfectedData, position_m: Vector2) -> Infected:
 	return infected
 
 
+## Põe em jogo uma horda de `count` infectados em volta de `center_m`, espalhados em até
+## `spread_m`. O tamanho é limitado a 50 (RF07.7). O(count).
+func spawn_horde(data: InfectedData, center_m: Vector2, count: int, spread_m: float) -> Horde:
+	if count > Horde.MAX_SIZE:
+		GameLog.warning(
+			"enemies", "Horda de %d pedida; o limite é %d (RF07.7)." % [count, Horde.MAX_SIZE]
+		)
+		count = Horde.MAX_SIZE
+	var horde := Horde.new()
+	horde.id = _next_horde_id
+	_next_horde_id += 1
+	horde.anchor = center_m
+	horde.spread = maxf(spread_m, 0.5)
+	horde.roam_left = _rng.randf_range(ROAM_INTERVAL_MIN, ROAM_INTERVAL_MAX)
+	_hordes[horde.id] = horde
+	for _member: int in count:
+		var infected := spawn(data, _free_point_near(center_m, horde.spread))
+		infected.horde_id = horde.id
+		horde.members.append(infected.slot)
+	return horde
+
+
 ## Guarda um infectado de volta na reserva. O(1).
 func release(infected: Infected) -> void:
 	if not infected.active:
@@ -66,6 +117,7 @@ func release(infected: Infected) -> void:
 	if _grid.has(infected.slot):
 		_grid.remove(infected.slot)
 		_alive -= 1
+		_leave_horde(infected)
 	infected.deactivate()
 	_free_slots.append(infected.slot)
 
@@ -77,9 +129,58 @@ func on_killed(infected: Infected) -> void:
 		return
 	_grid.remove(infected.slot)
 	_alive -= 1
+	_leave_horde(infected)
 	enemy_died.emit(infected)
 	if _alive == 0:
 		cleared.emit()
+
+
+## Um barulho em `origin_m`, ouvido até `radius_m` (SB01): os infectados dentro do raio
+## vão até a origem, e a horda de cada um vai junto. O(c + k), mais os membros das hordas
+## alertadas.
+func hear(origin_m: Vector2, radius_m: float) -> void:
+	if radius_m <= 0.0:
+		return
+	_query.clear()
+	_grid.query_circle(origin_m, radius_m, _query)
+	_heard_hordes.clear()
+	for slot: int in _query:
+		var infected := _slots[slot]
+		if infected.horde_id >= 0:
+			_heard_hordes[infected.horde_id] = true
+		else:
+			infected.brain.hear(origin_m)
+	for horde_id: int in _heard_hordes:
+		alert_horde(horde_id, origin_m)
+
+
+## Avisa todos os membros de uma horda sobre um ponto de interesse: um barulho ou o lugar
+## onde um deles viu o alvo. É o que faz a horda se mover junta. O(m) nos membros.
+func alert_horde(horde_id: int, origin_m: Vector2) -> void:
+	var horde: Horde = _hordes.get(horde_id)
+	if horde == null:
+		return
+	for slot: int in horde.members:
+		_slots[slot].brain.hear(origin_m)
+
+
+## Direção para ir de `from_m` a `to_m` contornando os obstáculos, ou zero para seguir em
+## linha reta. Todos os que vão para o mesmo destino usam o mesmo campo de fluxo (CD13).
+func steer(from_m: Vector2, to_m: Vector2) -> Vector2:
+	if navigator == null:
+		return Vector2.ZERO
+	return navigator.direction(from_m, to_m)
+
+
+## Diz se um infectado chega em linha reta a `to_m` sem esbarrar no cenário.
+func path_is_clear(infected: Infected, to_m: Vector2) -> bool:
+	if navigator == null:
+		return true
+	return navigator.path_is_clear(
+		infected.global_position,
+		to_m * GameConfig.PX_PER_M,
+		GameConfig.to_px(infected.data.body_radius) * 0.8
+	)
 
 
 ## Aplica um golpe do jogador a todos os infectados dentro do arco e devolve quantos
@@ -175,9 +276,52 @@ func _valid_data(data: InfectedData) -> InfectedData:
 	return InfectedData.new()
 
 
-## Atualiza a posição de cada infectado vivo na grade. O(n) nos infectados criados; cada
-## atualização é O(1) e só mexe na grade quando ele troca de célula.
-func _physics_process(_delta: float) -> void:
+## Atualiza a posição de cada infectado vivo na grade e o tempo de cada horda. O(n) nos
+## infectados criados, mais O(h) nas hordas; cada atualização é O(1) e só mexe na grade
+## quando o infectado troca de célula.
+func _physics_process(delta: float) -> void:
 	for infected: Infected in _slots:
 		if _grid.has(infected.slot):
 			_grid.put(infected.slot, infected.position_m())
+	for horde: Horde in _hordes.values():
+		horde.roam_left -= delta
+		if horde.roam_left <= 0.0:
+			_roam(horde)
+
+
+# A horda escolhe um novo ponto por perto e os membros que estão vagando passam a vagar em
+# volta dele. O(m) nos membros, uma vez a cada 6 a 10 segundos por horda.
+func _roam(horde: Horde) -> void:
+	horde.roam_left = _rng.randf_range(ROAM_INTERVAL_MIN, ROAM_INTERVAL_MAX)
+	if horde.members.is_empty():
+		_hordes.erase(horde.id)
+		return
+	horde.anchor = _free_point_near(horde.anchor, ROAM_STEP)
+	for slot: int in horde.members:
+		_slots[slot].brain.set_home(_free_point_near(horde.anchor, horde.spread))
+
+
+# Sorteia um ponto a até `radius_m` de `center_m` que não caia dentro de um obstáculo.
+# Sem mapa de caminhos, qualquer ponto serve. Se nenhuma tentativa der certo, fica o
+# centro.
+func _free_point_near(center_m: Vector2, radius_m: float) -> Vector2:
+	for _try: int in SPAWN_TRIES:
+		var offset := (
+			Vector2.from_angle(_rng.randf_range(0.0, TAU)) * _rng.randf_range(0.0, radius_m)
+		)
+		var point := center_m + offset
+		if navigator == null or not navigator.is_ready():
+			return point
+		var cell := navigator.grid.index_at(point)
+		if cell >= 0 and not navigator.grid.is_blocked(cell):
+			return point
+	return center_m
+
+
+func _leave_horde(infected: Infected) -> void:
+	if infected.horde_id < 0:
+		return
+	var horde: Horde = _hordes.get(infected.horde_id)
+	if horde != null:
+		horde.remove_member(infected.slot)
+	infected.horde_id = -1

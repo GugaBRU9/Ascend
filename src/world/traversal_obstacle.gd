@@ -12,11 +12,19 @@ extends StaticBody2D
 
 
 func _ready() -> void:
+	collision_layer = PhysicsLayers.WORLD
+	if blocks_sight():
+		collision_layer |= PhysicsLayers.SIGHT
 	var rectangle := RectangleShape2D.new()
 	rectangle.size = size_m * GameConfig.PX_PER_M
 	var collision := CollisionShape2D.new()
 	collision.shape = rectangle
 	add_child(collision)
+
+
+## Uma mureta baixa deixa ver por cima; os outros obstáculos tapam a visão.
+func blocks_sight() -> bool:
+	return kind != MovementTuning.Traversal.VAULT
 
 
 ## Diz se o personagem pode atravessar neste modo de movimento.

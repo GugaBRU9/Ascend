@@ -8,9 +8,9 @@ extends CanvasLayer
 
 const REFRESH_INTERVAL: float = 0.1
 const KEYBOARD_HELP := "[WASD] mover  [Alt] andar  [C] agachar  [Espaço] esquiva  [F3] painel"
-const KEYBOARD_COMBAT_HELP := "[Mouse esq.] golpe (3 em sequência)  segure para o golpe carregado"
+const KEYBOARD_COMBAT_HELP := "[Mouse esq.] golpe (até 3)  segure: carregado  [E] interagir"
 const GAMEPAD_HELP := "[Analógico] mover (pouco = andar)  [B] agachar  [A] esquiva"
-const GAMEPAD_COMBAT_HELP := "[X] golpe (3 em sequência)  segure para o golpe carregado"
+const GAMEPAD_COMBAT_HELP := "[X] golpe (até 3)  segure: carregado  [Y] interagir"
 
 @export var player: Player
 @export var enemy_field: EnemyField
@@ -89,10 +89,23 @@ func _build_text() -> String:
 		)
 	)
 	if enemy_field != null:
-		lines.append("Infectados vivos: %d" % enemy_field.alive_count())
+		lines.append(
+			(
+				"Infectados vivos: %d   Atrás de você: %d"
+				% [enemy_field.alive_count(), enemy_field.hunting_count()]
+			)
+		)
+	lines.append("Barulho dos passos: %s" % _noise_label())
 	lines.append(GAMEPAD_HELP if InputDevice.is_gamepad() else KEYBOARD_HELP)
 	lines.append(GAMEPAD_COMBAT_HELP if InputDevice.is_gamepad() else KEYBOARD_COMBAT_HELP)
 	return "\n".join(lines)
+
+
+func _noise_label() -> String:
+	var radius := player.noise.movement_radius(player.mode)
+	if radius <= 0.0:
+		return "silêncio"
+	return "%d m" % roundi(radius)
 
 
 func _attack_label() -> String:

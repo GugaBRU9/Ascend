@@ -133,6 +133,70 @@ func test_wanders_near_home() -> void:
 	assert_true(farthest <= _data.wander_radius + 0.3, "sem se afastar mais de 3 m do ponto")
 
 
+func test_goes_to_a_noise_and_searches_there() -> void:
+	var noise := Vector2(6.0, 0.0)
+	_brain.hear(noise)
+	assert_eq(_brain.state, InfectedBrain.State.INVESTIGATE, "ao ouvir um barulho, vai ver (SB01)")
+	_step(Vector2.ZERO, false)
+	assert_vector_almost(_brain.wish_velocity, Vector2(3.0, 0.0), "anda a 3 m/s até a origem")
+	_run(125, Vector2.ZERO, false)
+	assert_almost(_position.distance_to(noise), 0.0, "chega ao lugar do barulho", 0.3)
+	_run(160, Vector2.ZERO, false)
+	assert_eq(_brain.state, InfectedBrain.State.INVESTIGATE, "fica 3 s procurando no lugar")
+	_run(25, Vector2.ZERO, false)
+	assert_eq(_brain.state, InfectedBrain.State.WANDER, "sem achar nada, volta a vagar")
+
+
+func test_a_newer_noise_replaces_the_older() -> void:
+	_brain.hear(Vector2(6.0, 0.0))
+	_run(30, Vector2.ZERO, false)
+	_brain.hear(Vector2(0.0, -6.0))
+	_step(Vector2.ZERO, false)
+	assert_true(_brain.wish_velocity.y < -2.0, "muda de rumo para o barulho mais novo")
+
+
+func test_seeing_the_target_beats_the_noise() -> void:
+	_brain.hear(Vector2(6.0, 0.0))
+	_step(Vector2.ZERO, false)
+	_step(Vector2(0.0, 4.0), true)
+	assert_eq(_brain.state, InfectedBrain.State.CHASE, "ao ver o alvo, larga o barulho e persegue")
+	assert_true(_brain.is_hunting(), "e passa a saber do alvo")
+
+
+func test_noise_keeps_the_chase_alive() -> void:
+	var target := Vector2(0.0, 6.0)
+	_step(target, true)
+	_run(280, target, false)
+	_brain.hear(Vector2(4.0, 6.0))
+	_run(280, target, false)
+	assert_eq(_brain.state, InfectedBrain.State.CHASE, "com barulho, a perseguição continua")
+	assert_almost(_position.distance_to(Vector2(4.0, 6.0)), 0.0, "ele vai aonde ouviu", 0.3)
+	_run(30, target, false)
+	assert_eq(_brain.state, InfectedBrain.State.WANDER, "5 s de silêncio e sem ver: desiste")
+
+
+func test_noise_does_not_distract_from_a_visible_target() -> void:
+	var target := Vector2(0.0, 6.0)
+	_step(target, true)
+	_brain.hear(Vector2(-6.0, 0.0))
+	_step(target, true)
+	assert_true(_brain.wish_velocity.y > 5.0, "vendo o alvo, continua indo até ele")
+
+
+func test_gives_up_a_noise_it_cannot_reach() -> void:
+	_brain.hear(Vector2(6.0, 0.0))
+	for _frame: int in 1250:
+		# Preso atrás de uma parede: ele quer andar, mas não sai do lugar.
+		_brain.tick(TICK, _position, Vector2.ZERO, false)
+	assert_eq(_brain.state, InfectedBrain.State.WANDER, "depois de 20 s sem chegar, desiste")
+
+
+func test_dead_infected_does_not_hear() -> void:
+	_brain.take_hit(_hit(100.0, false))
+	_brain.hear(Vector2(6.0, 0.0))
+	assert_eq(_brain.state, InfectedBrain.State.DEAD, "morto, não reage a barulho")
+
+
 func _hit(damage: float, knocks_down: bool) -> HitInfo:
 	var hit := HitInfo.new()
 	hit.origin = Vector2(-1.0, 0.0)

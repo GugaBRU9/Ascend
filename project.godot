@@ -40,6 +40,7 @@ window/stretch/aspect="expand"
 2d_physics/layer_3="companheiros"
 2d_physics/layer_4="infectados"
 2d_physics/layer_5="interacoes"
+2d_physics/layer_6="visao"
 
 [physics]
 

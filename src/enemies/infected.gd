@@ -15,10 +15,9 @@ signal attack_struck(landed: bool)
 signal got_up
 signal died
 
-## Camadas de colisão: ele está em "infectados" e esbarra no mundo e no protagonista.
-const BODY_LAYER: int = 8
-const BODY_MASK: int = 3
-const WORLD_MASK: int = 1
+## Ele está na camada dos infectados e esbarra no mundo e no protagonista.
+const BODY_LAYER: int = PhysicsLayers.ENEMIES
+const BODY_MASK: int = PhysicsLayers.WORLD | PhysicsLayers.PLAYER
 ## A percepção roda a cada 6 passos de física (10 Hz), e não a cada quadro (CD09).
 const PERCEPTION_INTERVAL: int = 6
 ## Quadros de pausa ao levar um golpe (CB06).
@@ -31,10 +30,13 @@ var brain: InfectedBrain
 var field: EnemyField
 ## Índice deste infectado no `EnemyField` e na grade espacial.
 var slot: int = -1
+## Horda a que ele pertence, ou -1 se anda sozinho.
+var horde_id: int = -1
 var active: bool = false
 
 var _circle: CircleShape2D
 var _target_visible: bool = false
+var _direct_path: bool = true
 var _frame: int = 0
 var _freeze_frames: int = 0
 var _despawn_left: float = 0.0
@@ -63,8 +65,10 @@ func activate(infected_data: InfectedData, spawn_m: Vector2, rng: RandomNumberGe
 	collision_layer = BODY_LAYER
 	collision_mask = BODY_MASK
 	_target_visible = false
+	_direct_path = true
 	_frame = 0
 	_freeze_frames = 0
+	horde_id = -1
 	active = true
 	visible = true
 	set_physics_process(true)
@@ -90,10 +94,12 @@ func position_m() -> Vector2:
 func take_hit(hit: HitInfo) -> bool:
 	if not active:
 		return false
+	var was_hunting := brain.is_hunting()
 	var result := brain.take_hit(hit)
 	if result == InfectedBrain.HitResult.IGNORED:
 		return false
 	_freeze_frames = HIT_STOP_FRAMES
+	_alert_horde_if_started(was_hunting, hit.origin)
 	if result == InfectedBrain.HitResult.KNOCKED_DOWN:
 		# No chão ele não bloqueia a passagem; a grade espacial ainda o acha para o golpe
 		# que finaliza.
@@ -109,8 +115,8 @@ func take_hit(hit: HitInfo) -> bool:
 
 
 ## Roda a 60 Hz para cada infectado ativo. O(1) na maior parte dos passos; a cada 6
-## passos faz a percepção, com no máximo uma consulta de raio à física, e a separação dos
-## vizinhos é O(k) nos infectados das células ao redor.
+## passos faz a percepção, com no máximo duas consultas à física (linha de visão e caminho
+## livre), e a separação dos vizinhos é O(k) nos infectados das células ao redor.
 func _physics_process(delta: float) -> void:
 	if _freeze_frames > 0:
 		_freeze_frames -= 1
@@ -124,7 +130,10 @@ func _physics_process(delta: float) -> void:
 	if (_frame + slot) % PERCEPTION_INTERVAL == 0:
 		_perceive()
 	_move(delta)
-	var event := brain.tick(delta, position_m(), field.target_position_m(), _target_visible)
+	var was_hunting := brain.is_hunting()
+	var target_m := field.target_position_m()
+	var event := brain.tick(delta, position_m(), target_m, _target_visible)
+	_alert_horde_if_started(was_hunting, target_m)
 	match event:
 		InfectedBrain.Event.WINDUP_STARTED:
 			attack_telegraphed.emit()
@@ -139,16 +148,43 @@ func _move(delta: float) -> void:
 	match brain.state:
 		InfectedBrain.State.LUNGE, InfectedBrain.State.DOWNED:
 			velocity = brain.advance_slide(delta) / delta * GameConfig.PX_PER_M
-		InfectedBrain.State.WANDER, InfectedBrain.State.CHASE:
+		InfectedBrain.State.WANDER:
 			velocity = (brain.wish_velocity + field.separation(self)) * GameConfig.PX_PER_M
+		InfectedBrain.State.CHASE, InfectedBrain.State.INVESTIGATE:
+			velocity = (_travel_velocity() + field.separation(self)) * GameConfig.PX_PER_M
 		_:
 			velocity = Vector2.ZERO
 	move_and_slide()
 
 
-# Confere se o alvo está à vista. A consulta de raio só é feita quando o alvo já está
-# dentro do alcance dos sentidos.
+# Velocidade para ir até o destino, em m/s. Com o caminho livre, vai em linha reta; senão,
+# segue o campo de fluxo que o grupo inteiro divide (CD13). O(1).
+func _travel_velocity() -> Vector2:
+	var wish := brain.wish_velocity
+	if _direct_path or wish.is_zero_approx():
+		return wish
+	var direction := field.steer(position_m(), brain.destination)
+	if direction.is_zero_approx():
+		return wish
+	brain.facing = direction
+	return direction * wish.length()
+
+
+# Quando ele passa a saber de um alvo (viu ou levou um golpe), a horda dele vai junto.
+func _alert_horde_if_started(was_hunting: bool, origin_m: Vector2) -> void:
+	if horde_id >= 0 and not was_hunting and brain.is_hunting():
+		field.alert_horde(horde_id, origin_m)
+
+
+# Confere se o alvo está à vista e se o caminho até o destino está livre. A consulta de
+# raio só é feita quando o alvo já está dentro do alcance dos sentidos.
 func _perceive() -> void:
+	_direct_path = true
+	var travelling := (
+		brain.state == InfectedBrain.State.CHASE or brain.state == InfectedBrain.State.INVESTIGATE
+	)
+	if travelling and not brain.wish_velocity.is_zero_approx():
+		_direct_path = field.path_is_clear(self, brain.destination)
 	_target_visible = false
 	if not field.has_live_target():
 		return
@@ -156,6 +192,6 @@ func _perceive() -> void:
 	if not brain.notices(position_m(), target_m):
 		return
 	var query := PhysicsRayQueryParameters2D.create(
-		global_position, target_m * GameConfig.PX_PER_M, WORLD_MASK
+		global_position, target_m * GameConfig.PX_PER_M, PhysicsLayers.SIGHT
 	)
 	_target_visible = get_world_2d().direct_space_state.intersect_ray(query).is_empty()

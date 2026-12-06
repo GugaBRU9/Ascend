@@ -10,6 +10,7 @@ body_radius = 0.28
 max_health = 30.0
 wander_speed = 1.8
 chase_speed = 7.5
+investigate_speed = 5.0
 wander_radius = 4.0
 sense_radius = 2.5
 attack_range = 3.0

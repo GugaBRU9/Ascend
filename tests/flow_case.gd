@@ -80,6 +80,28 @@ func spawn_field(player: Player) -> EnemyField:
 	return field
 
 
+## Cria o ponto por onde passam os barulhos da área de teste. O protagonista passa a
+## avisar os barulhos dele ali, e o campo de infectados, a ouvir. Os dois são opcionais.
+func spawn_bus(player: Player, field: EnemyField) -> NoiseBus:
+	var bus := NoiseBus.new()
+	world.add_child(bus)
+	if player != null:
+		player.noise_made.connect(bus.emit_noise)
+	if field != null:
+		field.listen_to(bus)
+	return bus
+
+
+## Cria o mapa de caminhos da área de teste e o entrega ao campo. O mapa fica pronto dois
+## passos de física depois; monte as paredes antes disso.
+func spawn_navigator(field: EnemyField, area_m: Rect2) -> Navigator:
+	var navigator := Navigator.new()
+	navigator.area_m = area_m
+	world.add_child(navigator)
+	field.navigator = navigator
+	return navigator
+
+
 ## Faz o teste mirar como no controle: a mira segue a direção de movimento e, com o
 ## analógico solto, fica em `direction`. (Sem janela, não há cursor de mouse para mirar.)
 func aim_with_stick(player: Player, direction: Vector2) -> void:
@@ -89,6 +111,7 @@ func aim_with_stick(player: Player, direction: Vector2) -> void:
 
 func add_wall(center_m: Vector2, size_m: Vector2) -> StaticBody2D:
 	var wall := StaticBody2D.new()
+	wall.collision_layer = PhysicsLayers.WORLD | PhysicsLayers.SIGHT
 	wall.position = center_m * GameConfig.PX_PER_M
 	var rectangle := RectangleShape2D.new()
 	rectangle.size = size_m * GameConfig.PX_PER_M

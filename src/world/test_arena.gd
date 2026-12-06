@@ -1,6 +1,6 @@
 extends Node2D
-## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles e
-## combate.
+## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
+## combate, barulho e hordas.
 ##
 ## Não faz parte do mundo do jogo, que será montado à mão no editor (RF03.5). Aqui a sala é
 ## montada por código para ser fácil de mudar durante o ajuste. O chão tem uma grade de
@@ -18,14 +18,22 @@ const WALL_THICKNESS_M: float = 1.0
 const LABEL_FONT_SIZE: int = 12
 ## Onde cada infectado da leva aparece, em metros. Todos longe do centro, onde o
 ## protagonista começa.
-const COMMON_SPAWNS: Array[Vector2] = [Vector2(35.0, 4.0), Vector2(36.0, 13.0), Vector2(4.0, 20.0)]
+const COMMON_SPAWNS: Array[Vector2] = [Vector2(36.0, 13.0), Vector2(4.0, 20.0), Vector2(5.0, 12.0)]
 const DOG_SPAWNS: Array[Vector2] = [Vector2(4.0, 4.0), Vector2(36.0, 21.0)]
+## A horda da leva: onde nasce, quantos são e o quanto se espalham, em metros.
+const HORDE_CENTER := Vector2(33.0, 5.5)
+const HORDE_SIZE: int = 12
+const HORDE_SPREAD: float = 3.0
+## O carro com alarme, para distrair os infectados (SB03).
+const CAR_CENTER := Vector2(20.0, 21.0)
+const CAR_SIZE := Vector2(2.2, 1.2)
 const NEXT_WAVE_DELAY: float = 4.0
 const RESTART_DELAY: float = 2.0
 
 var _player: Player
 var _camera: FollowCamera
 var _enemies: EnemyField
+var _noise: NoiseBus
 var _common_infected: InfectedData
 var _infected_dog: InfectedData
 
@@ -35,7 +43,18 @@ func _ready() -> void:
 	_build_obstacles()
 	_common_infected = _load_infected(COMMON_INFECTED_PATH)
 	_infected_dog = _load_infected(INFECTED_DOG_PATH)
+	_noise = NoiseBus.new()
+	add_child(_noise)
+	var rings := NoiseRings.new()
+	rings.listen_to(_noise)
+	add_child(rings)
+	var navigator := Navigator.new()
+	navigator.area_m = Rect2(Vector2.ZERO, SIZE_M)
+	add_child(navigator)
+	_build_car()
 	_enemies = EnemyField.new()
+	_enemies.navigator = navigator
+	_enemies.listen_to(_noise)
 	add_child(_enemies)
 	_player = PLAYER_SCENE.instantiate() as Player
 	_player.position = SIZE_M * 0.5 * GameConfig.PX_PER_M
@@ -52,6 +71,7 @@ func _ready() -> void:
 	_player.attack_struck.connect(_on_attack_struck)
 	_player.hurt.connect(_on_player_hurt)
 	_player.died.connect(_on_player_died)
+	_player.noise_made.connect(_noise.emit_noise)
 	_enemies.cleared.connect(_on_enemies_cleared)
 	_spawn_wave()
 	GameLog.info("arena", "Sala de testes carregada.")
@@ -75,6 +95,7 @@ func _spawn_wave() -> void:
 		_enemies.spawn(_common_infected, spawn_m)
 	for spawn_m: Vector2 in DOG_SPAWNS:
 		_enemies.spawn(_infected_dog, spawn_m)
+	_enemies.spawn_horde(_common_infected, HORDE_CENTER, HORDE_SIZE, HORDE_SPREAD)
 	GameLog.info("arena", "Leva de %d infectados em jogo." % _enemies.alive_count())
 
 
@@ -150,8 +171,21 @@ func _build_obstacles() -> void:
 	)
 
 
+func _build_car() -> void:
+	var car := NoiseSource.new()
+	car.bus = _noise
+	car.position = CAR_CENTER * GameConfig.PX_PER_M
+	car.add_child(_rect_visual(CAR_SIZE, Palette.INTERACTABLE, Palette.TEXT))
+	add_child(car)
+	_add_label(
+		"Carro: chegue perto e aperte Interagir\no alarme atrai os infectados",
+		CAR_CENTER + Vector2(-CAR_SIZE.x * 0.5, CAR_SIZE.y * 0.5 + 0.2)
+	)
+
+
 func _add_wall(center_m: Vector2, size_m: Vector2) -> void:
 	var wall := StaticBody2D.new()
+	wall.collision_layer = PhysicsLayers.WORLD | PhysicsLayers.SIGHT
 	wall.position = center_m * GameConfig.PX_PER_M
 	var rectangle := RectangleShape2D.new()
 	rectangle.size = size_m * GameConfig.PX_PER_M
@@ -172,16 +206,20 @@ func _add_obstacle(
 	obstacle.add_child(_rect_visual(size_m, color, Palette.TEXT))
 	add_child(obstacle)
 	# O texto identifica o tipo sem depender só da cor (RV03 e RV05).
+	var offset_m := Vector2(size_m.x * 0.5 + 0.3, -size_m.y * 0.5)
+	if size_m.x > size_m.y:
+		offset_m = Vector2(-size_m.x * 0.5, -size_m.y * 0.5 - 0.8)
+	_add_label(text, center_m + offset_m)
+
+
+func _add_label(text: String, position_m: Vector2) -> void:
 	var label := Label.new()
 	label.text = text
 	label.add_theme_font_size_override("font_size", LABEL_FONT_SIZE)
 	label.add_theme_color_override("font_color", Palette.TEXT)
 	label.add_theme_color_override("font_outline_color", Palette.TEXT_OUTLINE)
 	label.add_theme_constant_override("outline_size", 4)
-	var offset_m := Vector2(size_m.x * 0.5 + 0.3, -size_m.y * 0.5)
-	if size_m.x > size_m.y:
-		offset_m = Vector2(-size_m.x * 0.5, -size_m.y * 0.5 - 0.8)
-	label.position = (center_m + offset_m) * GameConfig.PX_PER_M
+	label.position = position_m * GameConfig.PX_PER_M
 	add_child(label)
 
 
