@@ -32,6 +32,8 @@ const NEAR_CAR_M: float = 2.5
 var _out_dir: String = DEFAULT_OUT_DIR
 var _player: Player
 var _field: EnemyField
+var _camera: FollowCamera
+var _car: NoiseSource
 var _count: int = 0
 
 
@@ -51,6 +53,10 @@ func _ready() -> void:
 			_player = child as Player
 		elif child is EnemyField:
 			_field = child as EnemyField
+		elif child is FollowCamera:
+			_camera = child as FollowCamera
+		elif child is NoiseSource:
+			_car = child as NoiseSource
 	if _player == null or _field == null:
 		GameLog.error("capturas", "A sala de testes não tem protagonista ou campo de infectados.")
 		get_tree().quit(1)
@@ -132,7 +138,7 @@ func _play_noise() -> void:
 	Input.action_release(InputScheme.MOVE_RIGHT)
 	await _frames(10)
 	await _tap(InputScheme.INTERACT)
-	await _frames(8)
+	await _frames(5)
 	await _capture("alarme_do_carro")
 	# Longe o bastante para a horda, ao chegar no carro, não ver o protagonista.
 	Input.action_press(InputScheme.MOVE_LEFT)
@@ -140,7 +146,16 @@ func _play_noise() -> void:
 	Input.action_release(InputScheme.MOVE_LEFT)
 	await _tap(InputScheme.CROUCH)
 	await _wait_for(func() -> bool: return _horde_near_car() >= HORDE_ARRIVED, HORDE_WAIT_LIMIT)
-	await _capture("horda_distraida_pelo_alarme")
+	await _capture("escondido_em_silencio")
+	if _camera == null or _car == null:
+		GameLog.warning("capturas", "Sem câmera ou sem carro: a cena da horda ficou de fora.")
+		return
+	# O protagonista ficou longe, fora da tela; a câmera vai até o carro para mostrar a
+	# horda em volta dele.
+	_camera.target = _car
+	await _frames(30)
+	await _capture("horda_em_volta_do_carro")
+	_camera.target = _player
 
 
 # Tira de jogo todos os infectados da sala.

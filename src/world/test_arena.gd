@@ -176,6 +176,7 @@ func _build_car() -> void:
 	car.bus = _noise
 	car.position = CAR_CENTER * GameConfig.PX_PER_M
 	car.add_child(_rect_visual(CAR_SIZE, Palette.INTERACTABLE, Palette.TEXT))
+	car.add_child(NoiseSourceVisual.new())
 	add_child(car)
 	_add_label(
 		"Carro: chegue perto e aperte Interagir\no alarme atrai os infectados",

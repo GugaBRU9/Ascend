@@ -7,6 +7,8 @@ extends Node2D
 ## interação (`Interactable` filho, criado aqui).
 
 signal activated
+## Emitido a cada pulso de barulho, enquanto está ligado.
+signal pulsed
 signal finished
 
 ## Raio do barulho, em metros. O padrão é o do alarme de carro (SB01).
@@ -38,7 +40,7 @@ func is_active() -> bool:
 
 ## Liga o barulho. Ligar de novo enquanto toca recomeça a contagem.
 func activate() -> void:
-	if bus == null:
+	if not is_instance_valid(bus):
 		GameLog.warning("noise", "Fonte de barulho sem NoiseBus: nada foi avisado.")
 		return
 	_time_left = maxf(duration, 0.0)
@@ -49,10 +51,18 @@ func activate() -> void:
 
 ## Só roda enquanto o barulho está ligado. O(1).
 func _physics_process(delta: float) -> void:
+	if not is_instance_valid(bus):
+		# O ponto de avisos saiu de cena antes da fonte: não há para quem avisar.
+		GameLog.warning("noise", "Fonte de barulho perdeu o NoiseBus e foi desligada.")
+		_time_left = 0.0
+		set_physics_process(false)
+		finished.emit()
+		return
 	_pulse_left -= delta
 	if _pulse_left <= 0.0:
 		_pulse_left = maxf(pulse_interval, 0.05)
 		bus.emit_noise(global_position / GameConfig.PX_PER_M, radius_m)
+		pulsed.emit()
 	_time_left -= delta
 	if _time_left <= 0.0:
 		set_physics_process(false)

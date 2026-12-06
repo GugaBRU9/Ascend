@@ -11,7 +11,9 @@ const SHAKE_DECAY: float = 14.0
 ## Tremor abaixo disto, em pixels, é desligado.
 const SHAKE_MINIMUM: float = 0.2
 
-@export var target: CharacterBody2D
+## Quem a câmera segue. Pode ser qualquer nó do mundo; o adiantamento só vale para corpos
+## que têm velocidade.
+@export var target: Node2D
 @export var base_zoom: float = 1.5
 ## Quanto o zoom aumenta nos diálogos.
 @export var dialogue_zoom_factor: float = 1.12
@@ -52,10 +54,12 @@ func _physics_process(delta: float) -> void:
 	_update_shake(delta)
 	if target == null:
 		return
+	var body := target as CharacterBody2D
+	var target_velocity := body.velocity if body != null else Vector2.ZERO
 	var full_speed_px := GameConfig.to_px(full_lookahead_speed_m)
-	var speed_ratio := minf(target.velocity.length() / full_speed_px, 1.0)
+	var speed_ratio := minf(target_velocity.length() / full_speed_px, 1.0)
 	var wanted_lookahead := (
-		target.velocity.normalized() * GameConfig.to_px(lookahead_m) * speed_ratio
+		target_velocity.normalized() * GameConfig.to_px(lookahead_m) * speed_ratio
 	)
 	_lookahead = _lookahead.lerp(wanted_lookahead, _blend(lookahead_sharpness, delta))
 	var wanted_position := target.global_position + _lookahead
