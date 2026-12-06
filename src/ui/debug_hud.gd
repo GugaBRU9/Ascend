@@ -16,18 +16,27 @@ const GAMEPAD_COMBAT_HELP := "[X] golpe (3 em sequência)  segure para o golpe c
 @export var enemy_field: EnemyField
 
 var _label: Label
+var _panel: PanelContainer
 var _since_refresh: float = REFRESH_INTERVAL
 
 
 func _ready() -> void:
 	layer = 100
 	_label = Label.new()
-	_label.position = Vector2(16.0, 12.0)
 	_label.add_theme_font_size_override("font_size", 16)
 	_label.add_theme_color_override("font_color", Palette.TEXT)
-	_label.add_theme_color_override("font_outline_color", Palette.TEXT_OUTLINE)
-	_label.add_theme_constant_override("outline_size", 6)
-	add_child(_label)
+	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Fundo escuro, para o texto continuar legível por cima do cenário.
+	var background := StyleBoxFlat.new()
+	background.bg_color = Palette.PANEL_BACKGROUND
+	background.set_content_margin_all(10.0)
+	background.set_corner_radius_all(4)
+	_panel = PanelContainer.new()
+	_panel.position = Vector2(8.0, 8.0)
+	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_panel.add_theme_stylebox_override("panel", background)
+	_panel.add_child(_label)
+	add_child(_panel)
 
 
 ## Atualiza o texto 10 vezes por segundo, não a cada quadro. O(1).
@@ -39,6 +48,8 @@ func _process(delta: float) -> void:
 		return
 	_since_refresh = 0.0
 	_label.text = _build_text()
+	# O painel acompanha o tamanho do texto, inclusive quando ele encolhe.
+	_panel.reset_size()
 
 
 func _unhandled_input(event: InputEvent) -> void:

@@ -53,14 +53,15 @@ func _ready() -> void:
 func _play() -> void:
 	await _frames(30)
 	await _capture("inicio")
-	Input.action_press(InputScheme.MOVE_RIGHT)
+	# Para a esquerda, onde há espaço livre para a luta que vem depois.
+	Input.action_press(InputScheme.MOVE_LEFT)
 	await _frames(4)
 	await _capture("acelerando")
-	await _frames(20)
+	await _frames(12)
 	await _tap(InputScheme.DODGE)
 	await _frames(7)
 	await _capture("esquiva")
-	Input.action_release(InputScheme.MOVE_RIGHT)
+	Input.action_release(InputScheme.MOVE_LEFT)
 	await _frames(40)
 
 	InputDevice.current = InputDevice.Device.GAMEPAD
