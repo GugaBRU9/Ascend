@@ -8,7 +8,7 @@ else
 	VENV_BIN = .venv/bin
 endif
 
-.PHONY: run import test lint format clean
+.PHONY: run import test capturas lint format clean
 
 # Abre o jogo na cena principal.
 run:
@@ -21,6 +21,13 @@ import:
 # Roda os testes unitarios e de fluxo sem abrir janela.
 test: import
 	$(GODOT) --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd
+
+# Joga a sala de testes sozinho e salva capturas de tela em build/capturas.
+# Precisa de janela: nao roda com --headless.
+capturas: import
+	mkdir -p build/capturas
+	touch build/.gdignore
+	$(GODOT) --path . --fixed-fps 60 res://tests/visual/visual_check.tscn -- --out=$(CURDIR)/build/capturas
 
 $(VENV_BIN)/gdlint: requirements-dev.txt
 	$(PYTHON) -m venv .venv

@@ -28,6 +28,7 @@ Se o executável do Godot não se chamar `godot`, informe o caminho:
 | --- | --- |
 | `make run` | Abre o jogo na sala de testes |
 | `make test` | Roda os testes unitários e os de fluxo sem abrir janela |
+| `make capturas` | Joga a sala de testes sozinho e salva capturas de tela em `build/capturas` |
 | `make lint` | Verifica sintaxe, estilo e formatação do GDScript (gdtoolkit) |
 | `make format` | Formata o GDScript |
 

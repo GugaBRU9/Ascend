@@ -58,3 +58,27 @@ jobs:
           godot --headless --path . --quit-after 180 > "$RUNNER_TEMP/cena.log" 2>&1 || true
           cat "$RUNNER_TEMP/cena.log"
           tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Sala de testes carregada."
+
+      - name: Capturas de tela da sala de testes
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/capturas"
+          xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --path . --rendering-driver opengl3 --fixed-fps 60 \
+            res://tests/visual/visual_check.tscn -- --out="$RUNNER_TEMP/capturas" \
+            > "$RUNNER_TEMP/capturas.log" 2>&1 || true
+          cat "$RUNNER_TEMP/capturas.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/capturas.log" "Capturas de tela" "Capturas salvas"
+          # Miniaturas em texto no log, para conferência sem baixar o pacote.
+          for file in "$RUNNER_TEMP"/capturas/*.mini.jpg; do
+            echo "MINIATURA $(basename "$file") $(base64 -w0 "$file")"
+          done
+
+      - name: Guardar as capturas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: capturas-da-sala-de-testes
+          path: ${{ runner.temp }}/capturas/*.png
+          if-no-files-found: warn
+          retention-days: 14

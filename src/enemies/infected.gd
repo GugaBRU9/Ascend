@@ -53,12 +53,12 @@ func _init() -> void:
 	visible = false
 
 
-## Põe o infectado em jogo com os dados de um tipo, em `position_m` (metros).
-func activate(infected_data: InfectedData, position_m: Vector2, rng: RandomNumberGenerator) -> void:
+## Põe o infectado em jogo com os dados de um tipo, em `spawn_m` (metros).
+func activate(infected_data: InfectedData, spawn_m: Vector2, rng: RandomNumberGenerator) -> void:
 	data = infected_data
-	brain = InfectedBrain.new(data, position_m, rng)
+	brain = InfectedBrain.new(data, spawn_m, rng)
 	_circle.radius = GameConfig.to_px(data.body_radius)
-	global_position = position_m * GameConfig.PX_PER_M
+	global_position = spawn_m * GameConfig.PX_PER_M
 	velocity = Vector2.ZERO
 	collision_layer = BODY_LAYER
 	collision_mask = BODY_MASK

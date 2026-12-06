@@ -41,11 +41,11 @@ var _slide_speed: float = 0.0
 var _slide_direction: Vector2 = Vector2.ZERO
 
 
-func _init(data: InfectedData, home: Vector2, rng: RandomNumberGenerator) -> void:
-	_data = data
+func _init(infected_data: InfectedData, home: Vector2, rng: RandomNumberGenerator) -> void:
+	_data = infected_data
 	_home = home
 	_rng = rng
-	health = HealthModel.new(data.max_health)
+	health = HealthModel.new(_data.max_health)
 	_wander_time = rng.randf_range(0.0, WANDER_PAUSE_MAX)
 
 

@@ -39,16 +39,7 @@ func alive_count() -> int:
 ## Põe em jogo um infectado do tipo `data`, em `position_m`. Reaproveita um nó guardado,
 ## se houver. O(1).
 func spawn(data: InfectedData, position_m: Vector2) -> Infected:
-	var problems := data.validate()
-	if not problems.is_empty():
-		GameLog.error(
-			"enemies",
-			(
-				"Tipo de infectado inválido: %s (%s). Usando os valores padrão."
-				% [data.display_name, ", ".join(problems)]
-			)
-		)
-		data = InfectedData.new()
+	data = _valid_data(data)
 	var infected: Infected
 	if _free_slots.is_empty():
 		infected = Infected.new()
@@ -115,13 +106,14 @@ func strike_target(hit: HitInfo) -> bool:
 	return target.take_hit(hit)
 
 
+## Falso também quando o alvo já foi liberado da memória (troca de cena).
 func has_live_target() -> bool:
-	return target != null and not target.is_dead()
+	return is_instance_valid(target) and not target.is_dead()
 
 
 ## Posição do alvo em metros, ou zero se não há alvo.
 func target_position_m() -> Vector2:
-	if target == null:
+	if not is_instance_valid(target):
 		return Vector2.ZERO
 	return target.position_m()
 
@@ -162,6 +154,25 @@ func separation(infected: Infected) -> Vector2:
 			away /= distance
 		push += away * (1.0 - distance / min_distance)
 	return push.limit_length(1.0) * SEPARATION_SPEED
+
+
+# Dados ausentes ou com valores impossíveis não derrubam o jogo: vale o infectado padrão,
+# e o problema fica registrado.
+func _valid_data(data: InfectedData) -> InfectedData:
+	if data == null:
+		GameLog.error("enemies", "Infectado sem dados. Usando os valores padrão.")
+		return InfectedData.new()
+	var problems := data.validate()
+	if problems.is_empty():
+		return data
+	GameLog.error(
+		"enemies",
+		(
+			"Tipo de infectado inválido: %s (%s). Usando os valores padrão."
+			% [data.display_name, ", ".join(problems)]
+		)
+	)
+	return InfectedData.new()
 
 
 ## Atualiza a posição de cada infectado vivo na grade. O(n) nos infectados criados; cada
