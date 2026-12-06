@@ -31,6 +31,9 @@ var _actions: ItemActions = ItemActions.new()
 var _action_list: MenuList = MenuList.new()
 var _in_detail: bool = false
 var _gate: LayoutGate = LayoutGate.new()
+# O mouse só marca um espaço depois de sair do lugar onde estava quando a aba abriu: um
+# cursor parado em cima da grade não tira a marca do primeiro espaço.
+var _mouse_at_open: Vector2 = Vector2.INF
 var _grid: HBoxContainer = HBoxContainer.new()
 var _detail: VBoxContainer = VBoxContainer.new()
 var _status: Label = MenuStyle.label("", MenuStyle.TEXT_SIZE)
@@ -78,6 +81,7 @@ func open() -> void:
 	_actions.quick_slots = player.quick_slots if is_instance_valid(player) else null
 	_actions.can_drop = is_instance_valid(item_field)
 	_feedback.text = ""
+	_mouse_at_open = get_viewport().get_mouse_position() if is_inside_tree() else Vector2.INF
 	_build_columns()
 	_set_detail(false)
 	_refresh()
@@ -314,8 +318,19 @@ func _on_dropped(item: ItemData, count: int, water: int, carrier: Survivor) -> v
 
 
 func _on_slot_hovered(backpack: int, slot: int) -> void:
-	if _gate.is_open() and not _in_detail and cursor.place(backpack, slot):
+	if not _gate.is_open() or _in_detail or not _mouse_moved():
+		return
+	if cursor.place(backpack, slot):
 		_refresh()
+
+
+func _mouse_moved() -> bool:
+	if _mouse_at_open == Vector2.INF:
+		return true
+	if get_viewport().get_mouse_position().distance_to(_mouse_at_open) < 1.0:
+		return false
+	_mouse_at_open = Vector2.INF
+	return true
 
 
 func _on_slot_clicked(backpack: int, slot: int) -> void:

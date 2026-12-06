@@ -305,6 +305,12 @@ func _play_menus() -> void:
 
 	await _tap(InputScheme.CHARACTER)
 	await _frames(3)
+	var cursor := _menus.character.backpack_tab().cursor
+	if cursor.backpack != 0 or cursor.slot != 0:
+		GameLog.warning(
+			"capturas",
+			"A marca da Mochila abriu fora do lugar: %d, %d." % [cursor.backpack, cursor.slot]
+		)
 	await _capture("personagem_mochila")
 	await _tap_menu(InputScheme.MENU_TAB_PREVIOUS)
 	await _capture("personagem_diario")
