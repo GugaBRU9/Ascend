@@ -21,3 +21,5 @@ attack_reach = 0.9
 attack_arc_degrees = 140.0
 attack_damage = 15.0
 attack_recovery = 0.5
+injury_chance = 0.15
+injury_kind = 1

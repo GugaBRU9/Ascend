@@ -1,11 +1,12 @@
 class_name HudCompanions
 extends Control
 ## Ícones dos companheiros no HUD (UI01), acima da vida: só aparecem para quem acabou de
-## levar um golpe, está com menos da metade da vida ou caiu.
+## levar um golpe, está com menos da metade da vida, tem um ferimento sem tratar (CP06) ou
+## caiu.
 ##
 ## Cada ícone tem a inicial do nome e uma barrinha de vida. Quem caiu ganha um X por cima
-## e a palavra "caiu", para o estado não depender só da cor (RV05). Os ferimentos (CP06)
-## entram na etapa 6.
+## e a palavra "caiu"; quem está ferido, a palavra "ferido": o estado não depende só da
+## cor (RV05).
 
 const BADGE_SIZE: float = 30.0
 const BAR_HEIGHT: float = 4.0
@@ -15,6 +16,7 @@ const SMALL_FONT_SIZE: int = 11
 const LOW_RATIO: float = 0.5
 const LINGER: float = 3.0
 const DOWNED_TEXT: String = "caiu"
+const INJURED_TEXT: String = "ferido"
 
 var party: Party
 
@@ -60,10 +62,11 @@ func refresh(delta: float) -> void:
 				continue
 			var ratio := companion.brain.health.ratio()
 			var downed := companion.is_downed()
-			if not rule.tick(delta, downed or ratio < LOW_RATIO):
+			var injured := not companion.survivor.injuries.is_empty()
+			if not rule.tick(delta, downed or injured or ratio < LOW_RATIO):
 				continue
 			_shown.append(companion)
-			var state := roundi(ratio * 100.0) * 2 + int(downed) + 1
+			var state := roundi(ratio * 100.0) * 4 + int(downed) * 2 + int(injured) + 1
 			signature = (signature * 131 + state) * 131 + (companion.get_instance_id() & 0xFFFF)
 	visible = not _shown.is_empty()
 	if signature == _signature:
@@ -100,6 +103,8 @@ func _draw() -> void:
 			var ratio := companion.brain.health.ratio()
 			var color := Palette.HUD_HEALTH_LOW if ratio < LOW_RATIO else Palette.HUD_HEALTH
 			draw_rect(Rect2(bar.position, Vector2(BADGE_SIZE * ratio, BAR_HEIGHT)), color)
+			if not companion.survivor.injuries.is_empty():
+				_draw_caption(origin, INJURED_TEXT)
 			continue
 		draw_line(badge.position, badge.end, Palette.TEXT, 2.0)
 		draw_line(
@@ -108,15 +113,20 @@ func _draw() -> void:
 			Palette.TEXT,
 			2.0
 		)
-		draw_string(
-			font,
-			origin + Vector2(0.0, BADGE_SIZE + BAR_HEIGHT + 2.0 + SMALL_FONT_SIZE),
-			DOWNED_TEXT,
-			HORIZONTAL_ALIGNMENT_CENTER,
-			BADGE_SIZE,
-			SMALL_FONT_SIZE,
-			Palette.TEXT
-		)
+		_draw_caption(origin, DOWNED_TEXT)
+
+
+# A palavra embaixo do ícone. Ela pode ser mais larga que o ícone: fica centrada nele.
+func _draw_caption(origin: Vector2, text: String) -> void:
+	draw_string(
+		ThemeDB.fallback_font,
+		origin + Vector2(-GAP * 0.5, BADGE_SIZE + BAR_HEIGHT + 2.0 + SMALL_FONT_SIZE),
+		text,
+		HORIZONTAL_ALIGNMENT_CENTER,
+		BADGE_SIZE + GAP,
+		SMALL_FONT_SIZE,
+		Palette.TEXT
+	)
 
 
 func _track(companion: Companion) -> void:

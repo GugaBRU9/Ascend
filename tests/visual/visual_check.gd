@@ -34,6 +34,13 @@ const ROOM_CENTER := Vector2(20.0, 12.0)
 const BOARD_CENTER := Vector2(15.0, 16.5)
 ## Onde nasce o infectado da cena do alerta de ameaça: dentro da sala, fora da tela.
 const THREAT_SPOT := Vector2(38.0, 12.0)
+## Os itens da sala de testes: o corredor até eles, o primeiro item, o colchonete e a
+## torneira, em metros.
+const SUPPLIES_PATH := Vector2(24.0, 15.5)
+const REST_SPOT := Vector2(36.2, 15.5)
+const TAP_SPOT := Vector2(37.9, 15.5)
+## Distância do item em que o roteiro para para pegá-lo, em metros.
+const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
 const FIGHT_SPOT := Vector2(18.0, 9.0)
 ## Distância do alvo em que o roteiro para de andar, em metros.
@@ -54,6 +61,7 @@ var _car: NoiseSource
 var _party: Party
 var _dialogue_box: DialogueBox
 var _menus: GameMenus
+var _items: ItemField
 var _debug_hud: DebugHud
 var _count: int = 0
 
@@ -87,12 +95,16 @@ func _ready() -> void:
 			_dialogue_box = child as DialogueBox
 		elif child is GameMenus:
 			_menus = child as GameMenus
+		elif child is ItemField:
+			_items = child as ItemField
 		elif child is DebugHud:
 			_debug_hud = child as DebugHud
 	if _player == null or _field == null:
 		GameLog.error("capturas", "A sala de testes não tem protagonista ou campo de infectados.")
 		get_tree().quit(1)
 		return
+	# No roteiro, os ferimentos só aparecem na cena deles, não por sorte.
+	_field.injury_scale = 0.0
 	await _play()
 	GameLog.info("capturas", "Capturas salvas: %d." % _count)
 	get_tree().quit(0)
@@ -212,6 +224,7 @@ func _play_party() -> void:
 	await _frames(30)
 	await _close_dialogue()
 	await _play_menus()
+	await _play_supplies(caio)
 
 	await _walk_to(BOARD_CENTER + Vector2(0.0, -1.0), 0.5)
 	await _frames(10)
@@ -298,6 +311,81 @@ func _play_menus() -> void:
 	await _tap(InputScheme.CHARACTER)
 	await _frames(4)
 	await _close_menus()
+
+
+# Mochilas, ferimentos e descanso (SB04 a SB08, CP06 e UI03): pegar os itens da sala,
+# encher o balde, se ferir, tratar e pôr um item no atalho pela aba Mochila, usar o item
+# rápido e descansar. No fim, o grupo fica sem ferimentos, para as cenas seguintes.
+func _play_supplies(caio: Companion) -> void:
+	if _items == null or _menus == null:
+		GameLog.warning("capturas", "Sem itens ou sem menus na sala: as cenas ficaram de fora.")
+		return
+	var pickups: Array[ItemPickup] = []
+	for child: Node in _items.get_children():
+		if child is ItemPickup:
+			pickups.append(child as ItemPickup)
+	await _walk_to(SUPPLIES_PATH, WALK_TOLERANCE)
+	for index: int in pickups.size():
+		await _walk_to(pickups[index].position / GameConfig.PX_PER_M, PICKUP_TOLERANCE)
+		await _frames(10)
+		if index == 0:
+			await _capture("aviso_de_pegar")
+		await _tap(InputScheme.INTERACT)
+		await _frames(4)
+		if index == 2:
+			await _capture("itens_pegos")
+	await _walk_to(TAP_SPOT, PICKUP_TOLERANCE)
+	await _frames(10)
+	await _tap(InputScheme.INTERACT)
+	await _frames(10)
+	await _capture("torneira")
+
+	_player.survivor.injuries.add(Injury.Kind.CUT)
+	_player.survivor.injuries.add(Injury.Kind.STRAINED_BACK)
+	caio.survivor.injuries.add(Injury.Kind.SCRATCH)
+	var blow := HitInfo.new()
+	blow.damage = 45.0
+	blow.origin = _player.position_m() + Vector2.RIGHT
+	_player.take_hit(blow)
+	await _frames(40)
+	await _capture("ferimentos_no_hud")
+
+	var tab := _menus.character.backpack_tab()
+	await _tap(InputScheme.CHARACTER)
+	await _frames(3)
+	await _capture("mochila_com_itens")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("mochila_acoes_do_item")
+	tab.action_list().select_id(ItemActions.QUICK)
+	await _tap_menu(&"ui_right")
+	await _capture("mochila_atalho")
+	await _tap_menu(MenuInput.BACK)
+	await _tap_menu(InputScheme.MOVE_RIGHT)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("mochila_tratar_corte")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("mochila_corte_tratado")
+	await _tap(InputScheme.CHARACTER)
+	await _frames(4)
+	await _close_menus()
+
+	await _tap(InputScheme.QUICK_1)
+	await _frames(10)
+	await _capture("item_rapido")
+	await _walk_to(REST_SPOT, PICKUP_TOLERANCE)
+	await _frames(10)
+	Input.action_press(InputScheme.INTERACT)
+	await _wait_for(func() -> bool: return _player.interact_progress() >= 0.5)
+	await _capture("descansando")
+	await _frames(45)
+	Input.action_release(InputScheme.INTERACT)
+	await _frames(10)
+	await _capture("descanso")
+
+	_player.survivor.injuries.clear()
+	caio.survivor.injuries.clear()
+	_player.health.restore_full()
+	await _walk_to(SUPPLIES_PATH, WALK_TOLERANCE)
 
 
 # Alerta de ameaça (UI01): um infectado persegue o protagonista de fora da tela, e uma seta

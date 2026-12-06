@@ -27,6 +27,11 @@ var destination: Vector2 = Vector2.ZERO
 var mode: MovementMode.Mode = MovementMode.Mode.RUN
 ## Direção do ataque em curso, travada no começo da preparação.
 var attack_direction: Vector2 = Vector2.DOWN
+## Multiplicadores dos ferimentos (SB05 e CP06): dano do golpe, velocidade ao seguir o
+## protagonista e tempo de preparação do golpe.
+var damage_scale: float = 1.0
+var follow_speed_scale: float = 1.0
+var windup_time_scale: float = 1.0
 
 var _data: CompanionData
 var _elapsed: float = 0.0
@@ -56,7 +61,7 @@ func is_fighting() -> bool:
 func windup_ratio() -> float:
 	if state != State.WINDUP:
 		return 0.0
-	return clampf(_elapsed / _data.attack_windup, 0.0, 1.0)
+	return clampf(_elapsed / _windup_time(), 0.0, 1.0)
 
 
 ## Avança o comportamento em `delta` segundos. Devolve o que aconteceu neste passo. O(1).
@@ -77,7 +82,7 @@ func tick(delta: float, senses: CompanionSenses) -> Event:
 				return _tick_engage(senses)
 		State.WINDUP:
 			_elapsed += delta
-			if _elapsed + EPSILON >= _data.attack_windup:
+			if _elapsed + EPSILON >= _windup_time():
 				_enter(State.RECOVER)
 				return Event.STRIKE
 		State.RECOVER:
@@ -94,7 +99,7 @@ func attack_hit(position: Vector2) -> HitInfo:
 	hit.direction = attack_direction
 	hit.reach = _data.attack_reach
 	hit.arc = deg_to_rad(_data.attack_arc_degrees)
-	hit.damage = _data.attack_damage
+	hit.damage = _data.attack_damage * damage_scale
 	return hit
 
 
@@ -137,7 +142,7 @@ func _tick_follow(senses: CompanionSenses) -> void:
 	var speed := senses.leader_mode_speed * _data.catch_up_scale
 	if distance > _data.sprint_distance and senses.leader_mode != MovementMode.Mode.CROUCH:
 		speed = maxf(speed, _data.sprint_speed)
-	wish_velocity = facing * speed
+	wish_velocity = facing * speed * follow_speed_scale
 	destination = senses.leader_position
 
 
@@ -153,6 +158,10 @@ func _tick_engage(senses: CompanionSenses) -> Event:
 	wish_velocity = facing * _data.engage_speed
 	destination = senses.enemy_position
 	return Event.NONE
+
+
+func _windup_time() -> float:
+	return _data.attack_windup * maxf(windup_time_scale, 0.01)
 
 
 func _enter(next: State) -> void:

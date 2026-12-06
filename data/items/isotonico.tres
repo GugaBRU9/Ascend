@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"isotonico"
+display_name = "Isotônico"
+description = "Vale por uma porção de água. Gasto ao descansar."
+category = 1
+tint = Color(0.0, 0.45, 0.7, 1)
+glyph = "Is"
+water_portions = 1

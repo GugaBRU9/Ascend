@@ -4,8 +4,9 @@ extends MenuLayer
 ## Select na última aba usada (UI07); M abre direto no Mapa. Q e E, ou LB e RB, trocam de
 ## aba.
 ##
-## Por enquanto cada aba mostra só o que o jogo já tem: a arma e o grupo, e o objetivo
-## atual. As mochilas entram na etapa 6, a evolução na 8 e o mapa na 10.
+## A Mochila mostra as mochilas do grupo e deixa usar, passar e largar itens (SB06). As
+## outras abas mostram só o que o jogo já tem: a evolução entra na etapa 8 e o mapa e o
+## catálogo, na 10.
 
 enum Tab { BACKPACK, EVOLUTION, MAP, JOURNAL }
 
@@ -15,7 +16,7 @@ const TAB_ICONS: Array[StringName] = [
 	MenuIcons.BACKPACK, MenuIcons.EVOLUTION, MenuIcons.MAP, MenuIcons.JOURNAL
 ]
 const TAB_WIDTH: float = 170.0
-const CONTENT_SIZE := Vector2(720.0, 300.0)
+const CONTENT_SIZE := Vector2(860.0, 340.0)
 const NOT_YET: String = "ainda não disponível nesta versão"
 const NO_OBJECTIVE: String = "Sem objetivo no momento."
 
@@ -24,9 +25,12 @@ static var last_tab: Tab = Tab.BACKPACK
 
 @export var player: Player
 @export var party: Party
+## Onde os itens largados pela Mochila vão parar (SB07).
+@export var item_field: ItemField
 
 var _tabs: MenuList = MenuList.new()
 var _content: VBoxContainer
+var _backpack: BackpackTab = BackpackTab.new()
 var _hint: Label
 var _lines: PackedStringArray = PackedStringArray()
 
@@ -45,6 +49,9 @@ func _init() -> void:
 	_content.custom_minimum_size = CONTENT_SIZE
 	_content.add_theme_constant_override("separation", 6)
 	column.add_child(_content)
+	_backpack.visible = false
+	_backpack.level_changed.connect(_refresh_hint)
+	_content.add_child(_backpack)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
 
@@ -65,11 +72,23 @@ func tab_lines() -> PackedStringArray:
 	return _lines
 
 
+## A aba Mochila, para quem precisa da marca e das ações dela.
+func backpack_tab() -> BackpackTab:
+	return _backpack
+
+
+## 1 numa aba e 2 no detalhe de um item da Mochila: nunca mais que dois níveis (UI05).
+func level() -> int:
+	return 1 + (_backpack.level() if last_tab == Tab.BACKPACK else 0)
+
+
 func _on_opened() -> void:
 	_show_tab(last_tab)
 
 
 func _read_input() -> void:
+	if last_tab == Tab.BACKPACK and _backpack.read_input():
+		return
 	if MenuInput.back():
 		close_menu()
 	elif MenuInput.tab_previous():
@@ -82,35 +101,47 @@ func _refresh_hint() -> void:
 	var gamepad := InputDevice.is_gamepad()
 	var previous := InputPrompts.label(InputScheme.MENU_TAB_PREVIOUS, gamepad)
 	var next := InputPrompts.label(InputScheme.MENU_TAB_NEXT, gamepad)
-	_hint.text = (
-		"[%s / %s] trocar de aba   [%s] voltar" % [previous, next, "B" if gamepad else "Esc"]
-	)
+	var parts := PackedStringArray()
+	if last_tab == Tab.BACKPACK:
+		parts.append(_backpack.hint(gamepad))
+	parts.append("[%s / %s] trocar de aba" % [previous, next])
+	parts.append("[%s] voltar" % ("B" if gamepad else "Esc"))
+	_hint.text = "   ".join(parts)
 
 
 func _on_tab_clicked(id: StringName) -> void:
 	_show_tab(TAB_IDS.find(id))
 
 
-# Monta o texto da aba. O(n), com n linhas (menos de 10).
+# Mostra a aba: a Mochila tem tela própria; as outras são linhas de texto. O(n), com n
+# linhas (menos de 10).
 func _show_tab(tab: int) -> void:
 	last_tab = clampi(tab, 0, TAB_IDS.size() - 1) as Tab
 	_tabs.select(last_tab)
-	_lines = _tab_text(last_tab)
 	for child: Node in _content.get_children():
-		child.queue_free()
-	for index: int in _lines.size():
-		var heading := index == 0
-		var size := MenuStyle.TITLE_SIZE if heading else MenuStyle.TEXT_SIZE
-		_content.add_child(MenuStyle.label(_lines[index], size))
+		if child != _backpack:
+			_content.remove_child(child)
+			child.queue_free()
+	_backpack.visible = last_tab == Tab.BACKPACK
+	if last_tab == Tab.BACKPACK:
+		_backpack.player = player
+		_backpack.party = party
+		_backpack.item_field = item_field
+		_backpack.open()
+		_lines = PackedStringArray([TAB_NAMES[last_tab]])
+		_lines.append_array(_backpack.lines())
+	else:
+		_lines = _tab_text(last_tab)
+		for index: int in _lines.size():
+			var heading := index == 0
+			var size := MenuStyle.TITLE_SIZE if heading else MenuStyle.TEXT_SIZE
+			_content.add_child(MenuStyle.label(_lines[index], size))
+	_refresh_hint()
 
 
 func _tab_text(tab: Tab) -> PackedStringArray:
 	var lines := PackedStringArray([TAB_NAMES[tab]])
 	match tab:
-		Tab.BACKPACK:
-			lines.append("Arma: %s" % _weapon_name())
-			lines.append_array(_group_lines())
-			lines.append("Mochilas e itens: %s." % NOT_YET)
 		Tab.EVOLUTION:
 			lines.append("Nível, tipos e habilidades: %s." % NOT_YET)
 		Tab.MAP:
@@ -121,37 +152,6 @@ func _tab_text(tab: Tab) -> PackedStringArray:
 			lines.append("Pessoas: %s" % _people())
 			lines.append("Missões e catálogo de descobertas: %s." % NOT_YET)
 	return lines
-
-
-func _weapon_name() -> String:
-	if is_instance_valid(player) and player.weapon != null:
-		return player.weapon.display_name
-	return "nenhuma"
-
-
-func _group_lines() -> PackedStringArray:
-	var lines := PackedStringArray()
-	if is_instance_valid(player):
-		lines.append("Você: %s" % _health_text(player.health, player.is_dead()))
-	if not is_instance_valid(party):
-		return lines
-	for companion: Companion in party.members():
-		lines.append(
-			(
-				"%s: %s"
-				% [
-					companion.data.display_name,
-					_health_text(companion.brain.health, companion.is_downed())
-				]
-			)
-		)
-	return lines
-
-
-func _health_text(health: HealthModel, down: bool) -> String:
-	if down:
-		return "no chão"
-	return "%d de %d de vida" % [roundi(health.current), roundi(health.max_health())]
 
 
 func _objective_line() -> String:

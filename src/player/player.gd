@@ -22,6 +22,8 @@ signal died
 ## Emitido a cada barulho do protagonista (SB01): passos, esquiva e golpes.
 signal noise_made(origin_m: Vector2, radius_m: float)
 signal interacted(with: Interactable)
+## Emitido quando um atalho de item rápido é apertado. `used` diz se o item foi usado.
+signal quick_item_pressed(slot: int, used: bool)
 ## Emitido quando muda a interação ao alcance; `null` quando não há nenhuma (RF14.1).
 signal focus_changed(interactable: Interactable)
 
@@ -36,6 +38,9 @@ const DODGE_MASK: int = PhysicsLayers.WORLD
 const INTERACT_CANDIDATES: int = 8
 ## A interação ao alcance é procurada a cada 6 passos de física (10 Hz).
 const FOCUS_INTERVAL: int = 6
+const SURVIVOR_ID: StringName = &"protagonista"
+## Como o protagonista aparece nas listas do grupo.
+const SURVIVOR_NAME: String = "Você"
 
 @export var tuning: MovementTuning
 @export var combat: CombatTuning
@@ -49,6 +54,10 @@ var facing: Vector2 = Vector2.DOWN
 ## Direção do ataque (MV12).
 var aim_direction: Vector2 = Vector2.DOWN
 var health: HealthModel
+## Ficha de sobrevivência: a mesma vida, os ferimentos e a mochila (SB04 a SB07).
+var survivor: Survivor
+## Os 4 atalhos de item rápido (UI09).
+var quick_slots: QuickSlots = QuickSlots.new()
 ## Quem guarda os infectados da área. Sem ele, os golpes não acertam ninguém.
 var enemy_field: EnemyField
 ## A interação ao alcance agora, ou `null`.
@@ -97,6 +106,8 @@ func _ready() -> void:
 	_dodge = DodgeModel.new(tuning)
 	_attack = AttackModel.new(weapon)
 	health = HealthModel.new(combat.max_health)
+	survivor = Survivor.new(SURVIVOR_ID, SURVIVOR_NAME, health)
+	survivor.injuries.changed.connect(_apply_injuries)
 	_buffer = InputBuffer.new(tuning.input_buffer_window)
 	_aim_assist = AimResolver.Assist.new(
 		tuning.aim_assist_range,
@@ -202,6 +213,8 @@ func take_hit(hit: HitInfo) -> bool:
 	_grace_left = combat.hurt_grace_time
 	_freeze_frames = combat.hit_stop_frames
 	hurt.emit(applied)
+	if hit.injury != HitInfo.NO_INJURY and survivor.injuries.add(hit.injury as Injury.Kind):
+		Notices.post(Injury.notice(SURVIVOR_NAME, hit.injury as Injury.Kind))
 	if health.is_dead():
 		_die()
 	return true
@@ -210,6 +223,20 @@ func take_hit(hit: HitInfo) -> bool:
 ## Velocidade atual em metros por segundo.
 func speed_m() -> float:
 	return GameConfig.to_m(velocity.length())
+
+
+## Usa em si mesmo o item do atalho `slot` (0 a 3), tirado da própria mochila: trata um
+## ferimento ou recupera vida. Devolve falso, com o motivo num aviso, se nada foi usado.
+func use_quick_item(slot: int) -> bool:
+	var item := ItemCatalog.find(quick_slots.id_at(slot))
+	if item == null or state == State.DEAD:
+		quick_item_pressed.emit(slot, false)
+		return false
+	var result := ItemUse.apply(item, survivor.backpack, survivor, [survivor])
+	Notices.post(ItemUse.summary(result, survivor))
+	var used := result.effect != ItemUse.Effect.NONE
+	quick_item_pressed.emit(slot, used)
+	return used
 
 
 # Ações de um toque entram no buffer no quadro em que o botão é apertado (MV05).
@@ -222,6 +249,9 @@ func _capture_presses() -> void:
 		_buffer.press(InputScheme.INTERACT, _clock)
 	if Input.is_action_just_pressed(InputScheme.CROUCH):
 		_crouching = not _crouching
+	for slot: int in InputScheme.QUICK_ITEMS.size():
+		if Input.is_action_just_pressed(InputScheme.QUICK_ITEMS[slot]):
+			use_quick_item(slot)
 
 
 func _update_aim(stick: Vector2) -> void:
@@ -477,6 +507,15 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 	_hold.cancel()
 	state = State.TRAVERSING
 	traversal_started.emit(obstacle.kind, _traversal_duration)
+
+
+# Os ferimentos valem até serem tratados (SB05): costas distendidas atrasam a recarga
+# da esquiva, corte enfraquece o ataque e queimadura atrasa o golpe carregado. O
+# arranhão, que diminui a vida máxima, é aplicado pela própria ficha.
+func _apply_injuries() -> void:
+	_dodge.recharge_time_scale = survivor.injuries.dodge_recharge_scale()
+	_attack.damage_scale = survivor.injuries.attack_damage_scale()
+	_attack.charge_time_scale = survivor.injuries.charge_time_scale()
 
 
 func _die() -> void:

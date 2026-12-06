@@ -27,6 +27,9 @@ const MENU_TAB_PREVIOUS := &"menu_tab_previous"
 const MENU_TAB_NEXT := &"menu_tab_next"
 const DEBUG_OVERLAY := &"debug_overlay"
 
+## Os atalhos de item rápido, na ordem dos números 1 a 4.
+const QUICK_ITEMS: Array[StringName] = [QUICK_1, QUICK_2, QUICK_3, QUICK_4]
+
 ## Zona morta dos analógicos, igual para todas as ações.
 const STICK_DEADZONE: float = 0.2
 

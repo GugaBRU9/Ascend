@@ -47,6 +47,11 @@ enum Silhouette { ROUND, POINTED }
 ## Tempo parado depois de atacar.
 @export var attack_recovery: float = 0.7
 
+@export_group("Ferimento (SB05)")
+## Chance, de 0 a 1, de um golpe que tira vida deixar um ferimento.
+@export_range(0.0, 1.0) var injury_chance: float = 0.0
+@export var injury_kind: Injury.Kind = Injury.Kind.SCRATCH
+
 @export_group("Derrubado (CB02)")
 @export var can_be_knocked_down: bool = true
 ## Tempo no chão até levantar, se não for finalizado.
@@ -93,4 +98,6 @@ func validate() -> PackedStringArray:
 			problems.append("%s não pode ser negativo" % field)
 	if vision_cone_degrees > 360.0 or attack_arc_degrees > 360.0:
 		problems.append("os ângulos não podem passar de 360")
+	if injury_chance < 0.0 or injury_chance > 1.0:
+		problems.append("injury_chance deve ficar entre 0 e 1")
 	return problems

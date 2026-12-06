@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 5 da ordem de construção:
+Etapas 1 a 6 da ordem de construção:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -23,6 +23,14 @@ Etapas 1 a 5 da ordem de construção:
    ameaça na borda da tela, objetivo atual e avisos). O jogo abre no menu principal; a
    Pausa (com as Opções de vídeo, controles e idioma) e o Personagem (4 abas) abrem com um
    botão, pausam o jogo e não passam de dois níveis.
+6. Mochilas, ferimentos, cura, água e comida (SB04 a SB08, CP06 e UI03): cada pessoa do
+   grupo tem uma mochila de 12 espaços; os itens do chão vão para a do protagonista e,
+   sem espaço, para as dos companheiros. Um golpe de infectado pode deixar um ferimento
+   (costas distendidas, corte, queimadura ou arranhão), que piora uma coisa até ser
+   tratado com os itens certos. A aba Mochila mostra as mochilas e os ferimentos de todos
+   e, para cada item, as ações: usar em alguém, passar, pôr num atalho e largar. Quatro
+   atalhos usam um item sem abrir o menu. Descansar gasta 1 de água e 1 de comida por
+   pessoa e devolve a vida.
 
 O jogo abre no menu principal. "Novo jogo" leva a uma sala de testes, não ao mundo do
 jogo. Nela, o protagonista começa com Caio e Lia ao lado, e uma leva de três infectados
@@ -31,9 +39,35 @@ leva. O carro no fundo da sala tem um alarme, para distrair os infectados, e o q
 avisos pode ser examinado. A sala dá três objetivos em sequência (falar com o Caio, ligar
 o alarme e acabar com a leva), para conferir a linha do objetivo e a seta até ele.
 
+No lado direito da sala há itens no chão, um colchonete e uma torneira. O colchonete e a
+torneira são provisórios: servem para conferir o descanso e os recipientes até os pontos
+de descanso existirem (etapa 9).
+
 Do menu principal, Continuar, Carregar e Importar ou exportar save aparecem apagados até
 o salvamento existir (etapa 9). As abas do Personagem mostram só o que o jogo já tem: a
-arma, o grupo e o objetivo; mochilas, evolução, mapa e catálogo entram nas etapas deles.
+arma, as mochilas, os ferimentos e o objetivo; evolução, mapa e catálogo entram nas
+etapas deles.
+
+## Itens, ferimentos e descanso
+
+Cada item é um arquivo em `data/items`, só com dados. Remédios tratam ferimentos, o
+curativo devolve 25 de vida, e água e comida são gastas ao descansar. Garrafas e
+isotônicos são consumidos; a panela (3 porções) e o balde (6) são recipientes, que
+guardam quanto ainda têm e podem ser enchidos de novo.
+
+| Ferimento | Efeito | Tratamento |
+| --- | --- | --- |
+| Costas distendidas | Esquiva recarrega 50% mais devagar | Analgésico ou anti-inflamatório |
+| Corte | Ataque 20% mais fraco | Gaze e atadura |
+| Queimadura | Golpe carregado 50% mais lento | Pomada para queimadura |
+| Arranhão | Vida máxima 10% menor | Soro e atadura |
+
+O infectado comum deixa um arranhão em 10% dos golpes, e o cão, um corte em 15%. Em um
+companheiro, as costas distendidas diminuem o passo dele e a queimadura atrasa o golpe.
+O tratamento pode usar itens de qualquer mochila do grupo. Os atalhos só usam itens da
+mochila do protagonista, nele mesmo.
+
+Mochilas, ferimentos e atalhos ainda não são salvos: o salvamento é a etapa 9.
 
 ## Opções
 
@@ -83,11 +117,12 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | Levantar um companheiro caído | Segurar E por 2 s | Segurar Y por 2 s |
 | Diálogo: avançar e confirmar | E, botão esquerdo do mouse ou Enter | Y ou X |
 | Diálogo: trocar de opção | W e S, ou as setas | Analógico esquerdo |
+| Item rápido (atalhos 1 a 4) | 1, 2, 3 e 4 | Direcional |
 | Personagem (um toque abre o menu; segurar mostra o objetivo e a seta) | Tab | Select |
 | Mapa direto | M | Pelo menu Personagem |
 | Pausa | Esc | Start |
 | Menus: escolher | W e S, ou as setas | Analógico esquerdo ou direcional |
-| Menus: mudar um valor | A e D, ou as setas | Analógico esquerdo ou direcional |
+| Menus: mudar um valor ou andar pela mochila | A e D, ou as setas | Analógico esquerdo ou direcional |
 | Menus: confirmar | Enter, Espaço ou clique | A |
 | Menus: voltar um nível | Esc | B |
 | Menus: trocar de aba | Q e E | LB e RB |
@@ -103,6 +138,8 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/combat` | Regras de combate: arma, ataque, vida, geometria do golpe e a base de quem luta |
 | `src/companions` | Companheiros: dados, comportamento, corpo, aparência e o grupo |
 | `src/story` | O que a história guarda: marcos, escolhas, confiança e o objetivo atual |
+| `src/items` | Itens: dados, pilhas, mochila, catálogo, atalhos, uso e os itens no chão |
+| `src/survival` | Ferimentos, a ficha de cada pessoa do grupo e a regra do descanso |
 | `src/hud` | HUD contextual: as regras de quando cada elemento aparece e os elementos |
 | `src/menus` | Menu principal, Pausa, Opções, Personagem e as peças comuns dos menus |
 | `src/settings` | Opções do jogo: valores, validação, aplicação e gravação |
@@ -111,7 +148,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/noise` | Barulho: raios de cada ação, o ponto por onde os avisos passam, os anéis na tela e as fontes de barulho do cenário |
 | `src/navigation` | Mapa de células e campos de fluxo para os infectados contornarem obstáculos |
 | `src/interaction` | Áreas de interação, interações de segurar e pontos de interesse |
-| `data` | Arquivos de dados: armas, tipos de infectado, companheiros e diálogos |
+| `data` | Arquivos de dados: armas, tipos de infectado, companheiros, diálogos e itens |
 | `src/player` | O protagonista e a aparência provisória dele |
 | `src/camera` | Câmera que segue o personagem |
 | `src/world` | Sala de testes e obstáculos |

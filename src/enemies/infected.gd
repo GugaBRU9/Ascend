@@ -26,6 +26,10 @@ const HIT_STOP_FRAMES: int = 3
 ## Tempo que o corpo fica visível depois de morrer, antes de voltar para a reserva.
 const DESPAWN_TIME: float = 0.8
 
+# Sorteio dos ferimentos, separado do sorteio do comportamento para não mudar o que cada
+# infectado faz.
+static var _injury_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+
 var data: InfectedData
 var brain: InfectedBrain
 var field: EnemyField
@@ -143,10 +147,19 @@ func _physics_process(delta: float) -> void:
 		InfectedBrain.Event.WINDUP_STARTED:
 			attack_telegraphed.emit()
 		InfectedBrain.Event.STRIKE:
-			attack_struck.emit(field.strike_targets(brain.attack_hit(position_m())))
+			attack_struck.emit(field.strike_targets(_attack_hit()))
 		InfectedBrain.Event.GOT_UP:
 			collision_layer = BODY_LAYER
 			got_up.emit()
+
+
+# O golpe do fim do bote. Por sorteio, ele pode deixar o ferimento do tipo (SB05).
+func _attack_hit() -> HitInfo:
+	var hit := brain.attack_hit(position_m())
+	var chance := data.injury_chance * field.injury_scale
+	if chance > 0.0 and (chance >= 1.0 or _injury_rng.randf() < chance):
+		hit.injury = data.injury_kind
+	return hit
 
 
 func _move(delta: float) -> void:

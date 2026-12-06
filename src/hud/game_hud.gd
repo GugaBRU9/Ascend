@@ -13,6 +13,9 @@ const MARGIN: int = 24
 const LOW_HEALTH: float = 0.5
 const HEALTH_LINGER: float = 3.0
 const WEAPON_FONT_SIZE: int = 15
+const INJURY_FONT_SIZE: int = 13
+## Tempo que os atalhos ficam na tela depois de um item ser usado ou trocado.
+const QUICK_LINGER: float = 3.0
 
 @export var player: Player
 @export var enemy_field: EnemyField
@@ -28,7 +31,10 @@ var _objective: HudObjective
 var _notices: HudNotices
 var _weapon_panel: PanelContainer
 var _weapon_label: Label
+var _injuries: Label
+var _quick: HudQuickItems
 var _health_rule: LingerVisibility = LingerVisibility.new(HEALTH_LINGER)
+var _quick_rule: LingerVisibility = LingerVisibility.new(QUICK_LINGER)
 var _poll_left: float = 0.0
 
 
@@ -40,8 +46,8 @@ func _init() -> void:
 func _ready() -> void:
 	Story.objective_changed.connect(_objective.set_objective)
 	Notices.posted.connect(_notices.post)
-	if player == null:
-		GameLog.error("hud", "GameHud sem protagonista: o HUD não aparece.")
+	if player == null or player.survivor == null:
+		GameLog.error("hud", "GameHud sem protagonista pronto: o HUD não aparece.")
 		set_process(false)
 		return
 	_objective.player = player
@@ -50,6 +56,11 @@ func _ready() -> void:
 	player.hurt.connect(_on_player_hurt)
 	player.attack_struck.connect(_on_attack_struck)
 	_weapon_label.text = player.weapon.display_name if player.weapon != null else ""
+	_quick.player = player
+	player.quick_slots.changed.connect(_show_quick_items)
+	player.quick_item_pressed.connect(_on_quick_item_pressed)
+	player.survivor.injuries.changed.connect(_on_injuries_changed)
+	_on_injuries_changed()
 
 
 ## Mostra o objetivo e a seta até ele por 3 s (UI02). Chamado enquanto o botão de
@@ -97,6 +108,20 @@ func notice_texts() -> PackedStringArray:
 	return _notices.shown_texts()
 
 
+func is_quick_shown() -> bool:
+	return _quick.visible
+
+
+## O que cada atalho de item rápido mostra, como "1 Curativo x2".
+func quick_labels() -> PackedStringArray:
+	return _quick.labels()
+
+
+## Os ferimentos do protagonista escritos ao lado da vida, ou vazio se não aparecem.
+func injuries_text() -> String:
+	return _injuries.text if _injuries.visible else ""
+
+
 ## O(1) por quadro; a cada 0,1 s consulta os infectados, O(n).
 func _process(delta: float) -> void:
 	if not is_instance_valid(player):
@@ -112,6 +137,10 @@ func _process(delta: float) -> void:
 	_dodge.set_counts(player.dodge_charges(), player.tuning.dodge_charges)
 	_dodge.visible = fighting
 	_weapon_panel.visible = fighting and not _weapon_label.text.is_empty()
+	_injuries.visible = _health.visible and not _injuries.text.is_empty()
+	_quick.visible = _quick_rule.tick(delta, fighting) and not player.quick_slots.is_empty()
+	if _quick.visible:
+		_quick.refresh()
 	_companions.refresh(delta)
 	_objective.tick(delta)
 	_notices.tick(delta)
@@ -157,7 +186,14 @@ func _build() -> void:
 	_dodge = HudPips.new()
 	_dodge.visible = false
 	row.add_child(_dodge)
-	_build_weapon()
+	_injuries = Label.new()
+	_injuries.add_theme_font_size_override("font_size", INJURY_FONT_SIZE)
+	_injuries.add_theme_color_override("font_color", Palette.TEXT)
+	_injuries.add_theme_color_override("font_outline_color", Palette.TEXT_OUTLINE)
+	_injuries.add_theme_constant_override("outline_size", 4)
+	_injuries.visible = false
+	row.add_child(_injuries)
+	_build_right_corner()
 	_notices = HudNotices.new()
 	_notices.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_notices.grow_horizontal = Control.GROW_DIRECTION_BEGIN
@@ -168,8 +204,23 @@ func _build() -> void:
 	add_child(_notices)
 
 
-# Canto inferior direito: a arma em uso. O item rápido entra com as mochilas (etapa 6).
-func _build_weapon() -> void:
+# Canto inferior direito: os atalhos de item rápido em cima e a arma em uso embaixo.
+func _build_right_corner() -> void:
+	var corner := VBoxContainer.new()
+	corner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	corner.alignment = BoxContainer.ALIGNMENT_END
+	corner.add_theme_constant_override("separation", 10)
+	corner.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	corner.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	corner.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	corner.offset_right = -MARGIN
+	corner.offset_left = -MARGIN
+	corner.offset_bottom = -MARGIN
+	corner.offset_top = -MARGIN
+	add_child(corner)
+	_quick = HudQuickItems.new()
+	_quick.size_flags_horizontal = Control.SIZE_SHRINK_END
+	corner.add_child(_quick)
 	var background := StyleBoxFlat.new()
 	background.bg_color = Palette.HUD_BACK
 	background.set_content_margin_all(8.0)
@@ -177,19 +228,13 @@ func _build_weapon() -> void:
 	_weapon_panel = PanelContainer.new()
 	_weapon_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_weapon_panel.add_theme_stylebox_override("panel", background)
-	_weapon_panel.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
-	_weapon_panel.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	_weapon_panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_weapon_panel.offset_right = -MARGIN
-	_weapon_panel.offset_left = -MARGIN
-	_weapon_panel.offset_bottom = -MARGIN
-	_weapon_panel.offset_top = -MARGIN
+	_weapon_panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_weapon_panel.visible = false
 	_weapon_label = Label.new()
 	_weapon_label.add_theme_font_size_override("font_size", WEAPON_FONT_SIZE)
 	_weapon_label.add_theme_color_override("font_color", Palette.TEXT)
 	_weapon_panel.add_child(_weapon_label)
-	add_child(_weapon_panel)
+	corner.add_child(_weapon_panel)
 
 
 func _on_player_hurt(_damage: float) -> void:
@@ -200,3 +245,16 @@ func _on_player_hurt(_damage: float) -> void:
 func _on_attack_struck(_hit: HitInfo, hits: int, _charged: bool) -> void:
 	if hits > 0:
 		combat.note_hit()
+
+
+# Os atalhos aparecem em combate e, por um tempo, ao trocar ou usar um item (UI01).
+func _show_quick_items() -> void:
+	_quick_rule.show_for(QUICK_LINGER)
+
+
+func _on_quick_item_pressed(_slot: int, _used: bool) -> void:
+	_show_quick_items()
+
+
+func _on_injuries_changed() -> void:
+	_injuries.text = player.survivor.injuries.summary()

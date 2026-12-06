@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"pomada_queimadura"
+display_name = "Pomada para queimadura"
+description = "Trata uma queimadura."
+tint = Color(0.84, 0.37, 0.0, 1)
+glyph = "Po"

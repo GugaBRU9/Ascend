@@ -80,6 +80,27 @@ func member(id: StringName) -> Companion:
 	return null
 
 
+## As fichas de sobrevivência do grupo: a do protagonista primeiro, depois as dos
+## companheiros. O(n), com n no máximo 4.
+func survivors() -> Array[Survivor]:
+	var sheets: Array[Survivor] = []
+	if is_instance_valid(leader) and leader.survivor != null:
+		sheets.append(leader.survivor)
+	for companion: Companion in _members:
+		sheets.append(companion.survivor)
+	return sheets
+
+
+## O corpo de quem tem esta ficha, ou `null`.
+func body_of(survivor: Survivor) -> Combatant:
+	if is_instance_valid(leader) and leader.survivor == survivor:
+		return leader
+	for companion: Companion in _members:
+		if companion.survivor == survivor:
+			return companion
+	return null
+
+
 func downed_count() -> int:
 	var count := 0
 	for companion: Companion in _members:

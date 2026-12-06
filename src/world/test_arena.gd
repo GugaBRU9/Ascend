@@ -1,6 +1,7 @@
 extends Node2D
 ## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
-## combate, barulho, hordas, companheiros, diálogos, HUD e menus.
+## combate, barulho, hordas, companheiros, diálogos, HUD, menus, mochilas, ferimentos e
+## descanso.
 ##
 ## Não faz parte do mundo do jogo, que será montado à mão no editor (RF03.5). Aqui a sala é
 ## montada por código para ser fácil de mudar durante o ajuste. O chão tem uma grade de
@@ -49,6 +50,28 @@ const BOARD_CENTER := Vector2(15.0, 16.5)
 const BOARD_SIZE := Vector2(1.6, 0.4)
 ## Os objetivos da sala, para conferir a linha do objetivo e a seta até ele (UI01 e UI02).
 const TALK_DIALOGUE: StringName = &"sala_caio"
+## Os itens espalhados no canto da sala, para encher as mochilas (SB06): o item, quantos
+## e onde, em metros. `water` é a água de um recipiente que não está cheio.
+const SUPPLIES: Array[Dictionary] = [
+	{"id": &"curativo", "count": 2, "at": Vector2(30.0, 15.0)},
+	{"id": &"gaze", "count": 2, "at": Vector2(31.0, 15.0)},
+	{"id": &"atadura", "count": 3, "at": Vector2(32.0, 15.0)},
+	{"id": &"soro", "count": 1, "at": Vector2(33.0, 15.0)},
+	{"id": &"analgesico", "count": 1, "at": Vector2(34.0, 15.0)},
+	{"id": &"pomada_queimadura", "count": 1, "at": Vector2(30.0, 16.0)},
+	{"id": &"garrafa_agua", "count": 3, "at": Vector2(31.0, 16.0)},
+	{"id": &"barra_cereal", "count": 4, "at": Vector2(32.0, 16.0)},
+	{"id": &"panela", "count": 1, "at": Vector2(33.0, 16.0)},
+	{"id": &"balde", "count": 1, "at": Vector2(34.0, 16.0), "water": 0},
+]
+const SUPPLIES_LABEL_AT := Vector2(29.6, 13.9)
+## O colchonete, para descansar (SB08), e a torneira, para encher os recipientes (SB09).
+## O menu do ponto de descanso chega na etapa 9.
+const REST_CENTER := Vector2(36.5, 15.5)
+const REST_SIZE := Vector2(1.6, 0.7)
+const REST_HOLD_TIME: float = 1.0
+const TAP_CENTER := Vector2(38.5, 15.5)
+const TAP_SIZE := Vector2(0.5, 0.5)
 const NEXT_WAVE_DELAY: float = 4.0
 const RESTART_DELAY: float = 2.0
 
@@ -59,6 +82,7 @@ var _noise: NoiseBus
 var _party: Party
 var _car: NoiseSource
 var _dialogue_box: DialogueBox
+var _items: ItemField
 # Diálogos já lidos, por nome, para cada arquivo ser conferido uma vez só.
 var _dialogues: Dictionary = {}
 var _common_infected: InfectedData
@@ -81,6 +105,9 @@ func _ready() -> void:
 	navigator.area_m = Rect2(Vector2.ZERO, SIZE_M)
 	add_child(navigator)
 	_build_car()
+	# Os itens do chão ficam embaixo de quem anda pela sala.
+	_items = ItemField.new()
+	add_child(_items)
 	_enemies = EnemyField.new()
 	_enemies.navigator = navigator
 	_enemies.listen_to(_noise)
@@ -92,6 +119,7 @@ func _ready() -> void:
 	_enemies.add_target(_player)
 	_build_party(navigator)
 	_build_board()
+	_build_supplies()
 	var prompt := InteractionPrompt.new()
 	prompt.player = _player
 	add_child(prompt)
@@ -113,6 +141,7 @@ func _ready() -> void:
 	var menus := GameMenus.new()
 	menus.player = _player
 	menus.party = _party
+	menus.item_field = _items
 	add_child(menus)
 	menus.objective_peek_requested.connect(hud.peek_objective)
 	menus.main_menu_requested.connect(_on_main_menu_requested)
@@ -216,6 +245,19 @@ func _on_car_activated() -> void:
 		Story.set_objective(Objective.new(&"sala_leva", "Acabe com os infectados da sala."))
 
 
+# Descansar gasta água e comida do grupo e devolve a vida, se houver para todos (SB08).
+func _on_rest_requested(_by: Player) -> void:
+	Notices.post(RestRule.summary(RestRule.rest(_party.survivors())))
+
+
+func _on_tap_used(_by: Player) -> void:
+	var added := RestRule.refill(_party.survivors())
+	if added > 0:
+		Notices.post("Recipientes cheios: +%d de água" % added)
+	else:
+		Notices.post("Nenhum recipiente para encher")
+
+
 func _on_main_menu_requested() -> void:
 	var error := get_tree().change_scene_to_file(ScenePaths.MAIN_MENU)
 	if error != OK:
@@ -303,6 +345,39 @@ func _build_board() -> void:
 		"Quadro de avisos: chegue perto e aperte Interagir",
 		BOARD_CENTER + Vector2(-BOARD_SIZE.x * 0.5, BOARD_SIZE.y * 0.5 + 0.2)
 	)
+
+
+# Itens no chão, o colchonete e a torneira. Um item que o jogo não conhece fica de fora,
+# com o motivo no log.
+func _build_supplies() -> void:
+	_items.party = _party
+	for entry: Dictionary in SUPPLIES:
+		var item := ItemCatalog.find(entry["id"] as StringName)
+		if item == null:
+			GameLog.error("arena", "Item desconhecido na sala: %s." % entry["id"])
+			continue
+		_items.place(item, entry["count"] as int, entry["at"] as Vector2, entry.get("water", -1))
+	_add_label("Itens: chegue perto e aperte Interagir", SUPPLIES_LABEL_AT)
+	_add_station(REST_CENTER, REST_SIZE, "Descansar", REST_HOLD_TIME, _on_rest_requested)
+	_add_label(
+		"Colchonete: segure Interagir\ngasta água e comida",
+		REST_CENTER + Vector2(-REST_SIZE.x * 0.5, REST_SIZE.y * 0.5 + 0.2)
+	)
+	_add_station(TAP_CENTER, TAP_SIZE, "Encher recipientes", 0.0, _on_tap_used)
+	_add_label("Torneira", TAP_CENTER + Vector2(-TAP_SIZE.x * 0.5, TAP_SIZE.y * 0.5 + 0.2))
+
+
+# Um ponto do cenário com uma interação só.
+func _add_station(
+	center_m: Vector2, size_m: Vector2, prompt: String, hold_time: float, handler: Callable
+) -> void:
+	var station := Interactable.new()
+	station.prompt = prompt
+	station.hold_time = hold_time
+	station.position = center_m * GameConfig.PX_PER_M
+	station.add_child(_rect_visual(size_m, Palette.INTERACTABLE, Palette.TEXT))
+	station.interacted.connect(handler)
+	add_child(station)
 
 
 func _build_car() -> void:

@@ -13,6 +13,8 @@ signal main_menu_requested
 
 @export var player: Player
 @export var party: Party
+## Onde os itens largados pela Mochila vão parar (SB07).
+@export var item_field: ItemField
 
 var pause: PauseMenu
 var character: CharacterMenu
@@ -32,6 +34,7 @@ func _init() -> void:
 func _ready() -> void:
 	character.player = player
 	character.party = party
+	character.item_field = item_field
 
 
 func is_any_open() -> bool:

@@ -27,6 +27,9 @@ const SPAWN_TRIES: int = 8
 ## Quem calcula os caminhos em volta dos obstáculos. Sem ele, os infectados vão em linha
 ## reta.
 var navigator: Navigator
+## Multiplica a chance de um golpe deixar ferimento (SB05). Zero desliga os ferimentos
+## por sorteio, para testes que conferem números exatos.
+var injury_scale: float = 1.0
 
 var _grid: SpatialGrid = SpatialGrid.new(CELL_SIZE_M)
 var _slots: Array[Infected] = []

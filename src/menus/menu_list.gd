@@ -36,6 +36,13 @@ func add(id: StringName, label: String, icon: StringName = &"", enabled: bool = 
 	changed.emit()
 
 
+## Tira todas as opções.
+func clear() -> void:
+	_items.clear()
+	selected = -1
+	changed.emit()
+
+
 func size() -> int:
 	return _items.size()
 

@@ -86,6 +86,8 @@ func spawn_player(position_m: Vector2) -> Player:
 func spawn_field(player: Player) -> EnemyField:
 	var field := EnemyField.new()
 	field.set_seed(1)
+	# Sem ferimentos por sorteio: os testes conferem números exatos de vida e de dano.
+	field.injury_scale = 0.0
 	field.add_target(player)
 	player.enemy_field = field
 	world.add_child(field)

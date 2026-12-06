@@ -40,6 +40,8 @@ const REVIVE_PROMPT: String = "Levantar"
 
 var data: CompanionData
 var brain: CompanionBrain
+## Ficha de sobrevivência: a vida do `brain`, os ferimentos e a mochila (SB04 a SB07).
+var survivor: Survivor
 var party: Party
 ## Posição dele no grupo, para as percepções não caírem todas no mesmo passo.
 var index: int = 0
@@ -76,6 +78,8 @@ func setup(companion_data: CompanionData, owner_party: Party, party_index: int) 
 	party = owner_party
 	index = party_index
 	brain = CompanionBrain.new(data)
+	survivor = Survivor.new(data.id, data.display_name, brain.health)
+	survivor.injuries.changed.connect(_apply_injuries)
 	_circle.radius = GameConfig.to_px(data.body_radius)
 	name = data.display_name
 
@@ -101,6 +105,8 @@ func take_hit(hit: HitInfo) -> bool:
 	if result == CompanionBrain.HitResult.IGNORED:
 		return false
 	hurt.emit(hit.damage)
+	if hit.injury != HitInfo.NO_INJURY and survivor.injuries.add(hit.injury as Injury.Kind):
+		Notices.post(Injury.notice(data.display_name, hit.injury as Injury.Kind))
 	if result == CompanionBrain.HitResult.DOWNED:
 		_go_down()
 	return true
@@ -227,6 +233,18 @@ func _go_down() -> void:
 	_interactable.interact_priority = REVIVE_PRIORITY
 	went_down.emit()
 	GameLog.info("party", "%s caiu e espera ajuda." % data.display_name)
+
+
+# Os ferimentos valem para os companheiros também (CP06). Eles não esquivam nem carregam
+# golpe: com as costas distendidas seguem o protagonista mais devagar, e com queimadura
+# demoram mais para bater.
+func _apply_injuries() -> void:
+	var injuries := survivor.injuries
+	brain.damage_scale = injuries.attack_damage_scale()
+	var strained := injuries.has(Injury.Kind.STRAINED_BACK)
+	brain.follow_speed_scale = Injury.COMPANION_SPEED_SCALE if strained else 1.0
+	var burned := injuries.has(Injury.Kind.BURN)
+	brain.windup_time_scale = Injury.COMPANION_WINDUP_SCALE if burned else 1.0
 
 
 func _on_interacted(by: Player) -> void:

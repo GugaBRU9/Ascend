@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"soro"
+display_name = "Soro fisiológico"
+description = "Lava um arranhão. Precisa de atadura para cobrir."
+tint = Color(0.34, 0.71, 0.91, 1)
+glyph = "So"

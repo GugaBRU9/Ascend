@@ -5,3 +5,4 @@
 [resource]
 script = ExtResource("1_infected")
 display_name = "Infectado"
+injury_chance = 0.1

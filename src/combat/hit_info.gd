@@ -5,6 +5,8 @@ extends RefCounted
 ## Vale para o golpe do jogador e para o ataque de um infectado. Distâncias em metros e
 ## ângulos em radianos.
 
+const NO_INJURY: int = -1
+
 ## Posição de quem bate.
 var origin: Vector2 = Vector2.ZERO
 ## Direção do golpe (vetor unitário).
@@ -18,6 +20,8 @@ var damage: float = 0.0
 var knocks_down: bool = false
 ## Distância que o alvo é empurrado, quando é derrubado.
 var knockback: float = 0.0
+## Ferimento que o golpe deixa em quem ele atinge (`Injury.Kind`), ou `NO_INJURY`.
+var injury: int = NO_INJURY
 
 
 ## Diz se um alvo redondo, em `target` e com raio `target_radius`, é atingido. O(1).

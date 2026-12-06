@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"balde"
+display_name = "Balde"
+description = "Guarda 6 porções de água e pode ser enchido de novo."
+category = 1
+tint = Color(0.42, 0.45, 0.5, 1)
+glyph = "Ba"
+max_stack = 1
+water_portions = 6
+refillable = true
