@@ -7,7 +7,9 @@ extends SceneTree
 const UNIT_DIR := "res://tests/unit"
 
 
-func _init() -> void:
+# Roda em `_initialize`, e não em `_init`: só aqui os autoloads do projeto já existem, e
+# scripts que citam um deles (como `GameLog`) compilam.
+func _initialize() -> void:
 	var failures := PackedStringArray()
 	var test_count := 0
 	var check_count := 0
