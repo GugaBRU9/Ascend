@@ -402,8 +402,8 @@ func _find_interactable() -> Interactable:
 		var distance := candidate.global_position.distance_squared_to(global_position)
 		var better := (
 			best == null
-			or candidate.priority > best.priority
-			or (candidate.priority == best.priority and distance < best_distance)
+			or candidate.interact_priority > best.interact_priority
+			or (candidate.interact_priority == best.interact_priority and distance < best_distance)
 		)
 		if better:
 			best = candidate

@@ -21,7 +21,7 @@ signal interacted(by: Player)
 ## Com mais de uma interação ao alcance, vale a de maior prioridade. Objetos do cenário
 ## ficam em 0; conversar com um companheiro fica abaixo, para ele não tomar o lugar de um
 ## objeto ao lado; levantar quem caiu fica acima de tudo.
-@export var priority: int = 0
+@export var interact_priority: int = 0
 ## Desligada, a interação não é achada nem mostra aviso.
 @export var enabled: bool = true:
 	set(value):

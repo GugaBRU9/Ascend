@@ -64,7 +64,7 @@ func _init() -> void:
 	_interactable = Interactable.new()
 	_interactable.prompt = TALK_PROMPT
 	_interactable.reach_m = TALK_REACH_M
-	_interactable.priority = TALK_PRIORITY
+	_interactable.interact_priority = TALK_PRIORITY
 	_interactable.interacted.connect(_on_interacted)
 	add_child(_interactable)
 	add_child(CompanionVisual.new())
@@ -113,7 +113,7 @@ func revive() -> bool:
 	collision_layer = BODY_LAYER
 	_interactable.prompt = TALK_PROMPT
 	_interactable.hold_time = 0.0
-	_interactable.priority = TALK_PRIORITY
+	_interactable.interact_priority = TALK_PRIORITY
 	_stuck_time = 0.0
 	revived.emit()
 	GameLog.info("party", "%s está de pé de novo." % data.display_name)
@@ -224,7 +224,7 @@ func _go_down() -> void:
 	_enemy = null
 	_interactable.prompt = REVIVE_PROMPT
 	_interactable.hold_time = data.revive_hold_time
-	_interactable.priority = REVIVE_PRIORITY
+	_interactable.interact_priority = REVIVE_PRIORITY
 	went_down.emit()
 	GameLog.info("party", "%s caiu e espera ajuda." % data.display_name)
 
