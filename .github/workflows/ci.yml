@@ -46,11 +46,11 @@ jobs:
           godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1 || true
           tools/ci_check_log.sh "$RUNNER_TEMP/import.log" "Importação"
 
-      - name: Testes unitários
+      - name: Testes
         run: |
-          godot --headless --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/tests.log" 2>&1 || true
+          godot --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/tests.log" 2>&1 || true
           cat "$RUNNER_TEMP/tests.log"
-          tools/ci_check_log.sh "$RUNNER_TEMP/tests.log" "Testes unitários" "RESULTADO: OK"
+          tools/ci_check_log.sh "$RUNNER_TEMP/tests.log" "Testes" "RESULTADO: OK"
 
       - name: Cena principal por 3 segundos
         if: ${{ !cancelled() }}

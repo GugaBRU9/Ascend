@@ -1,0 +1,91 @@
+class_name FlowCase
+extends TestCase
+## Base dos testes de fluxo: montam um pedaço de mundo, simulam a entrada do jogador e
+## deixam a física da engine andar, para conferir o comportamento de ponta a ponta.
+##
+## Cada teste começa com um mundo vazio (`world`) e termina com tudo liberado e todas as
+## ações soltas. As medidas dos ajudantes são em metros.
+
+const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
+
+var tree: SceneTree
+var world: Node2D
+
+
+## Chamado pelo executor antes de cada teste.
+func begin_flow(scene_tree: SceneTree) -> void:
+	tree = scene_tree
+	world = Node2D.new()
+	tree.root.add_child(world)
+	# Alinha o teste com o começo de um passo de física.
+	await tree.physics_frame
+
+
+## Chamado pelo executor depois de cada teste.
+func end_flow() -> void:
+	release_all()
+	world.queue_free()
+	world = null
+	await tree.physics_frame
+	await tree.process_frame
+
+
+## Espera `count` passos de física (1/60 s cada).
+func frames(count: int) -> void:
+	for _frame: int in count:
+		await tree.physics_frame
+
+
+func press(action: StringName) -> void:
+	Input.action_press(action)
+
+
+func release(action: StringName) -> void:
+	Input.action_release(action)
+
+
+## Aperta e solta uma ação, como um toque de um quadro.
+func tap(action: StringName) -> void:
+	Input.action_press(action)
+	await tree.physics_frame
+	Input.action_release(action)
+
+
+func release_all() -> void:
+	for action: StringName in InputScheme.build():
+		Input.action_release(action)
+
+
+func spawn_player(position_m: Vector2) -> Player:
+	var player := PLAYER_SCENE.instantiate() as Player
+	player.position = position_m * GameConfig.PX_PER_M
+	world.add_child(player)
+	return player
+
+
+func add_wall(center_m: Vector2, size_m: Vector2) -> StaticBody2D:
+	var wall := StaticBody2D.new()
+	wall.position = center_m * GameConfig.PX_PER_M
+	var rectangle := RectangleShape2D.new()
+	rectangle.size = size_m * GameConfig.PX_PER_M
+	var collision := CollisionShape2D.new()
+	collision.shape = rectangle
+	wall.add_child(collision)
+	world.add_child(wall)
+	return wall
+
+
+func add_obstacle(
+	kind: MovementTuning.Traversal, center_m: Vector2, size_m: Vector2
+) -> TraversalObstacle:
+	var obstacle := TraversalObstacle.new()
+	obstacle.kind = kind
+	obstacle.size_m = size_m
+	obstacle.position = center_m * GameConfig.PX_PER_M
+	world.add_child(obstacle)
+	return obstacle
+
+
+## Posição de um nó, em metros.
+func position_m(node: Node2D) -> Vector2:
+	return node.global_position / GameConfig.PX_PER_M

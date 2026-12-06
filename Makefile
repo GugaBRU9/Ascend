@@ -18,9 +18,9 @@ run:
 import:
 	$(GODOT) --headless --path . --import
 
-# Roda os testes unitarios sem abrir janela.
+# Roda os testes unitarios e de fluxo sem abrir janela.
 test: import
-	$(GODOT) --headless --path . -s res://tests/run_tests.gd
+	$(GODOT) --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd
 
 $(VENV_BIN)/gdlint: requirements-dev.txt
 	$(PYTHON) -m venv .venv

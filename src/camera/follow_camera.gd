@@ -14,7 +14,9 @@ extends Camera2D
 ## Velocidade do alvo, em m/s, em que o adiantamento chega ao máximo.
 @export var full_lookahead_speed_m: float = 6.0
 ## Rapidez com que a câmera alcança o ponto desejado (maior = mais colada).
-@export var follow_sharpness: float = 10.0
+## Com 30, a câmera fica uns 0,15 m atrás do ponto desejado em plena corrida, o bastante
+## para absorver trancos sem comer o adiantamento.
+@export var follow_sharpness: float = 30.0
 ## Rapidez com que o adiantamento muda de direção.
 @export var lookahead_sharpness: float = 4.0
 @export var zoom_time: float = 0.35
@@ -23,10 +25,14 @@ var _lookahead: Vector2 = Vector2.ZERO
 var _zoom_tween: Tween = null
 
 
-func _ready() -> void:
+func _init() -> void:
 	# Move junto com a física, depois do alvo, para não tremer com a interpolação ligada.
+	# Definido antes de entrar na árvore; depois disso a engine troca sozinha e avisa.
 	process_callback = Camera2D.CAMERA2D_PROCESS_PHYSICS
 	process_physics_priority = 100
+
+
+func _ready() -> void:
 	zoom = Vector2.ONE * base_zoom
 	if target != null:
 		global_position = target.global_position
