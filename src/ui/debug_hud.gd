@@ -108,12 +108,12 @@ func _build_text() -> String:
 	return "\n".join(lines)
 
 
-# Vida de cada companheiro, ou "caído". O(n), com n no máximo 3.
+# Vida de cada companheiro, ou "no chão" para quem caiu. O(n), com n no máximo 3.
 func _party_label() -> String:
 	var parts := PackedStringArray()
 	for companion: Companion in party.members():
 		if companion.is_downed():
-			parts.append("%s caído" % companion.data.display_name)
+			parts.append("%s no chão" % companion.data.display_name)
 			continue
 		var health := companion.brain.health
 		parts.append(

@@ -119,8 +119,9 @@ func take_hit(hit: HitInfo) -> bool:
 
 
 ## Roda a 60 Hz para cada infectado ativo. O(1) na maior parte dos passos; a cada 6
-## passos faz a percepção, com no máximo duas consultas à física (linha de visão e caminho
-## livre), e a separação dos vizinhos é O(k) nos infectados das células ao redor.
+## passos faz a percepção, com poucas consultas à física (o caminho livre e uma linha de
+## visão por alvo ao alcance, no máximo 4), e a separação dos vizinhos é O(k) nos
+## infectados das células ao redor.
 func _physics_process(delta: float) -> void:
 	if _freeze_frames > 0:
 		_freeze_frames -= 1

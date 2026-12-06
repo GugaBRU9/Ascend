@@ -51,6 +51,10 @@ func _init() -> void:
 	set_process(false)
 
 
+func _ready() -> void:
+	InputDevice.device_changed.connect(_on_device_changed)
+
+
 # Sair de cena no meio de uma conversa não deixa o jogo pausado.
 func _exit_tree() -> void:
 	if not visible:
@@ -194,7 +198,9 @@ func _clear_choices() -> void:
 func _refresh_hint() -> void:
 	var gamepad := InputDevice.is_gamepad()
 	if _runner.is_choosing():
-		var move := "Analógico" if gamepad else "W / S"
+		var up := InputPrompts.label(InputScheme.MOVE_UP, gamepad)
+		var down := InputPrompts.label(InputScheme.MOVE_DOWN, gamepad)
+		var move := up if up == down else "%s / %s" % [up, down]
 		_hint.text = (
 			"[%s] escolher   %s"
 			% [move, InputPrompts.hint(InputScheme.INTERACT, "confirmar", gamepad)]
@@ -251,3 +257,9 @@ func _on_choices_shown(choices: Array[DialogueChoice]) -> void:
 
 func _on_finished() -> void:
 	_closing = true
+
+
+# O rodapé troca o nome dos botões quando o jogador troca de dispositivo (UI08).
+func _on_device_changed(_device: int) -> void:
+	if visible and not _closing:
+		_refresh_hint()

@@ -32,6 +32,9 @@ const STUCK_PROGRESS: float = 0.25
 ## distância em que ele segue o protagonista, para o aviso só aparecer quando o jogador
 ## vai até ele.
 const TALK_REACH_M: float = 1.3
+## Conversar fica abaixo dos objetos do cenário; levantar quem caiu, acima de tudo.
+const TALK_PRIORITY: int = -1
+const REVIVE_PRIORITY: int = 1
 const TALK_PROMPT: String = "Falar"
 const REVIVE_PROMPT: String = "Levantar"
 
@@ -61,6 +64,7 @@ func _init() -> void:
 	_interactable = Interactable.new()
 	_interactable.prompt = TALK_PROMPT
 	_interactable.reach_m = TALK_REACH_M
+	_interactable.priority = TALK_PRIORITY
 	_interactable.interacted.connect(_on_interacted)
 	add_child(_interactable)
 	add_child(CompanionVisual.new())
@@ -109,9 +113,10 @@ func revive() -> bool:
 	collision_layer = BODY_LAYER
 	_interactable.prompt = TALK_PROMPT
 	_interactable.hold_time = 0.0
+	_interactable.priority = TALK_PRIORITY
 	_stuck_time = 0.0
 	revived.emit()
-	GameLog.info("party", "%s foi levantado." % data.display_name)
+	GameLog.info("party", "%s está de pé de novo." % data.display_name)
 	return true
 
 
@@ -219,8 +224,9 @@ func _go_down() -> void:
 	_enemy = null
 	_interactable.prompt = REVIVE_PROMPT
 	_interactable.hold_time = data.revive_hold_time
+	_interactable.priority = REVIVE_PRIORITY
 	went_down.emit()
-	GameLog.info("party", "%s caiu e espera ser levantado." % data.display_name)
+	GameLog.info("party", "%s caiu e espera ajuda." % data.display_name)
 
 
 func _on_interacted(by: Player) -> void:

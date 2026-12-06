@@ -175,8 +175,8 @@ func _play_party() -> void:
 	await _frames(4)
 	await _capture("dialogo_resposta")
 	await _tap(InputScheme.INTERACT)
-	await _wait_for(func() -> bool: return not _dialogue_box.is_open(), 60)
 	await _frames(30)
+	await _close_dialogue()
 
 	await _walk_to(BOARD_CENTER + Vector2(0.0, -1.0), 0.5)
 	await _frames(10)
@@ -185,6 +185,7 @@ func _play_party() -> void:
 	await _capture("comentario_do_protagonista")
 	await _frames(100)
 	await _capture("comentario_do_companheiro")
+	await _close_dialogue()
 
 	await _walk_to(FIGHT_SPOT, WALK_TOLERANCE)
 	await _frames(40)
@@ -216,6 +217,7 @@ func _play_party() -> void:
 	await _frames(40)
 	await _capture("grupo_em_luta_depois")
 
+	await _close_dialogue()
 	_clear_field()
 	_party.remove_companion(&"caio")
 	_party.remove_companion(&"lia")
@@ -223,6 +225,19 @@ func _play_party() -> void:
 	_player.reset_physics_interpolation()
 	_player.health.restore_full()
 	await _frames(30)
+
+
+# Garante que não ficou nenhuma conversa aberta: o jogo pausado estragaria as cenas
+# seguintes. Se ficou, avisa e avança até ela fechar.
+func _close_dialogue() -> void:
+	if not _dialogue_box.is_open():
+		return
+	GameLog.warning("capturas", "Uma conversa ficou aberta fora de hora; o roteiro a fechou.")
+	for _try: int in 12:
+		if not _dialogue_box.is_open():
+			return
+		await _tap(InputScheme.INTERACT)
+		await _frames(2)
 
 
 # Anda até um ponto da sala, em linha reta, apertando as direções. Para a `tolerance_m`

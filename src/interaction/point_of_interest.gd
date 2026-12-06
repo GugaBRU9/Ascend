@@ -9,6 +9,8 @@ signal examined(by: Player)
 
 ## Tempo entre o comentário do protagonista e o do companheiro, em segundos.
 const COMPANION_DELAY: float = 1.6
+## Distância máxima, em metros, para o companheiro comentar: de longe, ele não viu.
+const COMPANION_RANGE_M: float = 8.0
 
 @export var prompt: String = "Examinar"
 ## O que o protagonista diz ao examinar.
@@ -38,9 +40,15 @@ func _process(delta: float) -> void:
 		return
 	set_process(false)
 	if not is_instance_valid(party):
+		GameLog.warning("poi", "%s: sem grupo, o comentário do companheiro não aparece." % name)
 		return
 	var companion := party.member(companion_id)
-	if companion != null and not companion.is_downed():
+	if companion == null or companion.is_downed():
+		return
+	if (
+		companion.global_position.distance_to(global_position)
+		<= GameConfig.to_px(COMPANION_RANGE_M)
+	):
 		SpeechBubble.say_on(companion, companion_comment)
 
 

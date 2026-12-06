@@ -113,13 +113,7 @@ func test_high_trust_offers_a_fourth_choice() -> void:
 
 
 func test_examining_shows_comments_without_pausing() -> void:
-	var board := PointOfInterest.new()
-	board.party = _party
-	board.comment = "Um quadro de avisos."
-	board.companion_id = &"caio"
-	board.companion_comment = "Ninguém vem buscar."
-	board.position = (START + Vector2(-0.6, 0.0)) * GameConfig.PX_PER_M
-	world.add_child(board)
+	var board := _spawn_board(START + Vector2(-0.6, 0.0))
 	var examined: Array[int] = [0]
 	board.examined.connect(func(_by: Player) -> void: examined[0] += 1)
 	await frames(8)
@@ -136,6 +130,24 @@ func test_examining_shows_comments_without_pausing() -> void:
 	assert_eq(
 		_bubble_text(_caio), "Ninguém vem buscar.", "o do companheiro, que veio depois, ainda não"
 	)
+
+
+func test_objects_come_before_small_talk() -> void:
+	# O quadro fica ao alcance, mas mais longe que o Caio.
+	var board := _spawn_board(START + Vector2(0.0, -1.3))
+	var examined: Array[int] = [0]
+	board.examined.connect(func(_by: Player) -> void: examined[0] += 1)
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	world.add_child(prompt)
+	await frames(8)
+	assert_eq(prompt.text(), "[E] Examinar", "com um objeto ao alcance, o aviso é o dele")
+	await tap(InputScheme.INTERACT)
+	assert_eq(examined[0], 1, "Interagir examina o objeto, mesmo com um companheiro mais perto")
+	assert_false(_box.is_open(), "e não abre conversa")
+	_caio.take_hit(enemy_hit(999.0))
+	await frames(8)
+	assert_eq(prompt.text(), "[E] segure: Levantar", "levantar quem caiu vem antes de tudo (CB08)")
 
 
 func test_a_fallen_companion_does_not_talk() -> void:
@@ -199,6 +211,17 @@ func _confirm(action: StringName) -> void:
 func _tap_ui(action: StringName) -> void:
 	await tap(action)
 	await frames(1)
+
+
+func _spawn_board(position: Vector2) -> PointOfInterest:
+	var board := PointOfInterest.new()
+	board.party = _party
+	board.comment = "Um quadro de avisos."
+	board.companion_id = &"caio"
+	board.companion_comment = "Ninguém vem buscar."
+	board.position = position * GameConfig.PX_PER_M
+	world.add_child(board)
+	return board
 
 
 func _bubble_text(speaker: Node2D) -> String:

@@ -3,9 +3,9 @@ extends Area2D
 ## Algo com que o protagonista interage apertando Interagir: um alarme, uma pessoa, um
 ## objeto, um companheiro caído.
 ##
-## É uma área redonda na camada de interações, com o raio do alcance. O `Player` acha a
-## mais próxima que contém o centro dele, mostra o aviso (RF14.1) e chama `interact`; quem
-## usa este nó escuta `interacted`.
+## É uma área redonda na camada de interações, com o raio do alcance. Entre as que contêm
+## o centro dele, o `Player` escolhe a de maior prioridade e, no empate, a mais próxima;
+## mostra o aviso (RF14.1) e chama `interact`. Quem usa este nó escuta `interacted`.
 
 signal interacted(by: Player)
 
@@ -18,6 +18,10 @@ signal interacted(by: Player)
 		_circle.radius = GameConfig.to_px(reach_m)
 ## Tempo, em segundos, que o botão precisa ficar apertado. Zero: um toque basta.
 @export var hold_time: float = 0.0
+## Com mais de uma interação ao alcance, vale a de maior prioridade. Objetos do cenário
+## ficam em 0; conversar com um companheiro fica abaixo, para ele não tomar o lugar de um
+## objeto ao lado; levantar quem caiu fica acima de tudo.
+@export var priority: int = 0
 ## Desligada, a interação não é achada nem mostra aviso.
 @export var enabled: bool = true:
 	set(value):

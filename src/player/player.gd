@@ -386,24 +386,29 @@ func _set_focus(candidate: Interactable) -> void:
 	focus_changed.emit(focus)
 
 
-# A área de interação mais próxima que contém o centro do personagem. Uma consulta de
-# ponto à física.
+# Entre as áreas de interação que contêm o centro do personagem, a de maior prioridade e,
+# no empate, a mais próxima. Uma consulta de ponto à física.
 func _find_interactable() -> Interactable:
 	_interact_query.position = global_position
 	var found := get_world_2d().direct_space_state.intersect_point(
 		_interact_query, INTERACT_CANDIDATES
 	)
-	var nearest: Interactable = null
-	var nearest_distance := INF
+	var best: Interactable = null
+	var best_distance := INF
 	for entry: Dictionary in found:
 		var candidate := entry["collider"] as Interactable
 		if candidate == null or not candidate.enabled:
 			continue
 		var distance := candidate.global_position.distance_squared_to(global_position)
-		if distance < nearest_distance:
-			nearest = candidate
-			nearest_distance = distance
-	return nearest
+		var better := (
+			best == null
+			or candidate.priority > best.priority
+			or (candidate.priority == best.priority and distance < best_distance)
+		)
+		if better:
+			best = candidate
+			best_distance = distance
+	return best
 
 
 func _make_noise(radius_m: float) -> void:
