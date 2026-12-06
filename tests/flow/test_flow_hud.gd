@@ -95,7 +95,9 @@ func test_companion_icons_only_show_for_the_hurt_and_the_fallen() -> void:
 	lia.revive()
 	await frames(5)
 	assert_eq(_hud.companions_shown(), PackedStringArray(["Lia"]), "ao levantar, ainda aparece")
-	lia.take_hit(enemy_hit(5.0))
+	# Quem acabou de levantar não leva golpe por um instante; o teste espera isso passar.
+	await frames(40)
+	assert_true(lia.take_hit(enemy_hit(5.0)), "depois, um golpe a deixa abaixo da metade")
 	await frames(400)
 	assert_eq(
 		_hud.companions_shown(),

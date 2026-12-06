@@ -32,6 +32,7 @@ func _init() -> void:
 	view.activated.connect(_activate)
 	_root.add_child(view)
 	_options = OptionsScreen.new()
+	_options.section_changed.connect(_refresh_hint)
 	column.add_child(_options)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
@@ -61,7 +62,6 @@ func _read_input() -> void:
 	if _options.visible:
 		if not _options.read_input():
 			_show_root()
-		_refresh_hint()
 		return
 	if MenuInput.back():
 		close_menu()
@@ -91,6 +91,5 @@ func _activate(id: StringName) -> void:
 		OPTIONS:
 			_root.visible = false
 			_options.open()
-			_refresh_hint()
 		MAIN_MENU:
 			main_menu_requested.emit()

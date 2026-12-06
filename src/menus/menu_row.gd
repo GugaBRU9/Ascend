@@ -2,6 +2,9 @@ class_name MenuRow
 extends Control
 ## Uma linha de menu: ícone, nome curto e, se houver, o valor ao lado (UX04). A linha
 ## marcada ganha um fundo claro e uma barra à esquerda; a desligada fica apagada.
+##
+## O mouse só marca a linha quando se mexe por cima dela. Um cursor parado não muda a
+## marca, nem quando o menu abre embaixo dele: quem usa o teclado não perde o lugar.
 
 signal hovered
 signal clicked
@@ -24,7 +27,6 @@ func _init(min_width: float = 360.0) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_label = _make_label(HORIZONTAL_ALIGNMENT_LEFT)
 	_value = _make_label(HORIZONTAL_ALIGNMENT_RIGHT)
-	mouse_entered.connect(_on_mouse_entered)
 
 
 ## Mostra a opção na linha.
@@ -55,8 +57,13 @@ func _draw() -> void:
 
 
 func _gui_input(event: InputEvent) -> void:
+	if not _enabled:
+		return
+	if event is InputEventMouseMotion:
+		hovered.emit()
+		return
 	var click := event as InputEventMouseButton
-	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT and _enabled:
+	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		clicked.emit()
 		accept_event()
 
@@ -73,8 +80,3 @@ func _make_label(alignment: HorizontalAlignment) -> Label:
 	label.add_theme_color_override("font_color", Palette.TEXT)
 	add_child(label)
 	return label
-
-
-func _on_mouse_entered() -> void:
-	if _enabled:
-		hovered.emit()

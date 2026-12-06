@@ -51,6 +51,7 @@ func _init() -> void:
 	view.activated.connect(_activate)
 	_root.add_child(view)
 	_options = OptionsScreen.new()
+	_options.section_changed.connect(_refresh_hint)
 	column.add_child(_options)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
@@ -93,7 +94,6 @@ func _process(_delta: float) -> void:
 	if _options.visible:
 		if not _options.read_input():
 			_root.visible = true
-		_refresh_hint()
 		return
 	if MenuInput.up():
 		_list.move(-1)
@@ -112,7 +112,6 @@ func _activate(id: StringName) -> void:
 		OPTIONS:
 			_root.visible = false
 			_options.open()
-			_refresh_hint()
 		QUIT:
 			quit_requested.emit()
 			if acts_on_requests:

@@ -21,7 +21,8 @@ var party: Party
 # Regra de visibilidade de cada companheiro, pela instância dele.
 var _rules: Dictionary = {}
 var _shown: Array[Companion] = []
-var _signature: String = ""
+# Resumo numérico do que está desenhado, para só redesenhar quando algo muda.
+var _signature: int = 0
 
 
 func _init() -> void:
@@ -51,7 +52,7 @@ func shown_names() -> PackedStringArray:
 ## Decide quem aparece e redesenha só quando algo muda. O(n), com n no máximo 3.
 func refresh(delta: float) -> void:
 	_shown.clear()
-	var signature := ""
+	var signature := 0
 	if is_instance_valid(party):
 		for companion: Companion in party.members():
 			var rule := _rules.get(companion.get_instance_id()) as LingerVisibility
@@ -62,9 +63,8 @@ func refresh(delta: float) -> void:
 			if not rule.tick(delta, downed or ratio < LOW_RATIO):
 				continue
 			_shown.append(companion)
-			signature += (
-				"%d:%d:%d;" % [companion.get_instance_id(), roundi(ratio * 100.0), int(downed)]
-			)
+			var state := roundi(ratio * 100.0) * 2 + int(downed) + 1
+			signature = (signature * 131 + state) * 131 + (companion.get_instance_id() & 0xFFFF)
 	visible = not _shown.is_empty()
 	if signature == _signature:
 		return

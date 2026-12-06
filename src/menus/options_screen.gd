@@ -6,6 +6,9 @@ extends VBoxContainer
 ## Cada mudança vale na hora e é gravada (`Settings.commit`). Voltar sobe um nível: do
 ## detalhe para a lista, e da lista para o menu de onde as Opções foram abertas (UX06).
 
+## Emitido quando a tela mostrada muda, para quem abriu as Opções atualizar o rodapé.
+signal section_changed
+
 enum Section { LIST, VIDEO, CONTROLS, LANGUAGE }
 
 const VIDEO := &"video"
@@ -74,6 +77,7 @@ func read_input() -> bool:
 	if MenuInput.back():
 		if section == Section.LIST:
 			visible = false
+			section_changed.emit()
 			return false
 		_show(Section.LIST)
 		return true
@@ -157,6 +161,7 @@ func _show(new_section: Section) -> void:
 	_controls.visible = section == Section.CONTROLS
 	_language_view.visible = section == Section.LANGUAGE
 	_refresh_values()
+	section_changed.emit()
 
 
 func _refresh_values() -> void:
