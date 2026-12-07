@@ -31,6 +31,7 @@ jobs:
           pip install --quiet -r requirements-dev.txt
           gdlint src tests
           gdformat --check src tests
+          python tools/check_script_cycles.py src tests
 
       - name: Baixar o Godot
         run: |

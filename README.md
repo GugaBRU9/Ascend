@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em andamento:
+As 11 etapas da ordem de construção:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -93,6 +93,12 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
       de gasolina (RF13). Três pontos de descanso, o sino da igreja para distrair, a aba
       Mapa com o desenho do lugar e o Diário com as missões e as pessoas.
 
+11. Otimização final (CD01, CD10, CD11 e CD13): os testes medem o quadro com 50
+    infectados perseguindo, o tempo de carga de cada lugar (limite de 5 s) e a memória
+    no bairro com uma horda de 50 (limite de 1 GB), e mostram os números no log. Os
+    scripts não dependem uns dos outros em ciclo, e o CI falha se a engine avisar de
+    objetos ou recursos presos na memória ao fechar o jogo, os testes ou as capturas.
+
 O jogo abre no menu principal. "Novo jogo" começa o prólogo no apartamento, às 6h40 do
 dia 0: a tela abre no escuro, com a data, e o objetivo é tomar café da manhã. Comer algo
 preparado e tentar fazer o café (o pote está vazio), em qualquer ordem, libera a porta de
@@ -116,7 +122,7 @@ vários tipos e uma caixa de sucata para desmontar.
 "Novo jogo" pede um dos 3 espaços e o modo (normal ou permadeath); "Continuar" carrega o
 save mais recente, e "Carregar" mostra os 3 espaços. As abas do Personagem mostram só o
 que o jogo já tem: a arma, as mochilas, os ferimentos, a evolução, o objetivo e o
-catálogo de descobertas; o mapa entra na etapa dele.
+catálogo de descobertas e, na aba Mapa, o desenho do lugar.
 
 ## Lugares
 
@@ -314,7 +320,7 @@ Se o executável do Godot não se chamar `godot`, informe o caminho:
 | `make sala` | Abre direto a sala de testes |
 | `make test` | Roda os testes unitários e os de fluxo sem abrir janela |
 | `make capturas` | Passa pelo menu principal, joga a sala de testes sozinho e visita os lugares do prólogo, salvando capturas de tela em `build/capturas` |
-| `make lint` | Verifica sintaxe, estilo e formatação do GDScript (gdtoolkit) |
+| `make lint` | Verifica sintaxe, estilo e formatação do GDScript (gdtoolkit) e procura ciclos de dependência entre os scripts |
 | `make format` | Formata o GDScript |
 
 ## Controles

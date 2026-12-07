@@ -41,6 +41,7 @@ $(VENV_BIN)/gdlint: requirements-dev.txt
 lint: $(VENV_BIN)/gdlint
 	$(VENV_BIN)/gdlint src tests
 	$(VENV_BIN)/gdformat --check src tests
+	$(PYTHON) tools/check_script_cycles.py src tests
 
 format: $(VENV_BIN)/gdlint
 	$(VENV_BIN)/gdformat src tests
