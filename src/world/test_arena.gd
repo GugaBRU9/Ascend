@@ -78,22 +78,22 @@ const TAP_SIZE := Vector2(0.5, 0.5)
 const KITCHEN_CACHES: Array[Dictionary] = [
 	{
 		"name": "Geladeira",
-		"at": Vector2(23.5, 1.4),
+		"at": Vector2(22.0, 1.4),
 		"items": ["ovo", "manteiga", "leite"],
 		"counts": [2, 1, 1],
 		"comment": "Dois ovos, manteiga e um resto de leite. Dá pra fazer alguma coisa.",
 	},
 	{
 		"name": "Armário",
-		"at": Vector2(25.0, 1.4),
+		"at": Vector2(24.2, 1.4),
 		"items": ["pao", "frigideira", "pote_cafe"],
 		"counts": [2, 1, 1],
 		"comment": "Pão, uma frigideira e o pote de café. Vazio, claro.",
 	},
 ]
 const KITCHEN_STATIONS: Array[Dictionary] = [
-	{"name": "Fogão", "id": &"fogao", "at": Vector2(26.5, 1.4)},
-	{"name": "Balcão", "id": &"balcao", "at": Vector2(28.0, 1.4)},
+	{"name": "Fogão", "id": &"fogao", "at": Vector2(26.4, 1.4)},
+	{"name": "Balcão", "id": &"balcao", "at": Vector2(28.6, 1.4)},
 ]
 const KITCHEN_SIZE := Vector2(1.2, 0.8)
 const NEXT_WAVE_DELAY: float = 4.0

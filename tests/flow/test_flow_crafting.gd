@@ -69,7 +69,10 @@ func test_the_stove_makes_a_dish_that_goes_to_the_catalog() -> void:
 	assert_true(crafting.is_open(), "Interagir abre a tela do fogão (UI03)")
 	assert_true(tree.paused, "e o jogo pausa (UI06)")
 	assert_eq(crafting.station_name(), "Fogão", "com o nome da estação")
-	assert_eq(crafting.list().selected_id(), &"item_ovo", "a marca começa no primeiro item")
+	assert_eq(crafting.list().selected_id(), CraftingMenu.COMBINE, "a marca começa em Combinar")
+	await _tap_ui(&"ui_down")
+	assert_eq(crafting.list().selected_id(), &"item_ovo", "abaixo vêm os itens do grupo")
+	assert_false(crafting.list().select_id(&"item_curativo"), "remédios ficam de fora")
 	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(crafting.selected_ids(), [&"ovo"] as Array[StringName], "o ovo entra na mistura")
 	assert_true(crafting.list().value_of(&"item_ovo").contains("na mistura"), "e aparece marcado")
@@ -89,10 +92,10 @@ func test_the_stove_makes_a_dish_that_goes_to_the_catalog() -> void:
 	assert_true(
 		_hud.notice_texts().has("Descoberta: Ovo frito"), "o aviso da descoberta aparece (UI01)"
 	)
+	CharacterMenu.last_tab = CharacterMenu.Tab.JOURNAL
 	await tap(InputScheme.CHARACTER)
-	await frames(2)
-	_menus.character.open_tab(CharacterMenu.Tab.JOURNAL)
-	await frames(2)
+	await frames(3)
+	assert_eq(_menus.character.current_tab(), CharacterMenu.Tab.JOURNAL, "o Diário abre")
 	assert_true(
 		_menus.character.tab_lines().has("  Fogão: Ovo → Ovo frito"), "o Diário mostra o catálogo"
 	)

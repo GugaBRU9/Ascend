@@ -2,15 +2,22 @@ class_name CraftingMenu
 extends MenuLayer
 ## A tela de uma estação de crafting comum (UI03, CR05, CR09 a CR11): fogão, balcão.
 ##
-## Lista o que o grupo carrega; confirmar num item o põe na mistura ou o tira dela, e
-## "Combinar" tenta. Não há receitas na tela (CR05): o resultado é um item novo ou uma
-## fala do protagonista explicando por que não deu (CR09). Um nível só (UI05).
+## Lista os ingredientes e ferramentas que o grupo carrega (remédios e água ficam de fora);
+## confirmar num item o põe na mistura ou o tira dela, e "Combinar", sempre a primeira
+## linha, tenta. Não há receitas na tela (CR05): o resultado é um item novo ou uma fala do
+## protagonista explicando por que não deu (CR09). Um nível só (UI05). A lista rola quando
+## não cabe.
 
 const COMBINE := &"combinar"
 const ITEM_PREFIX: String = "item_"
 ## Quantos itens diferentes vão na mesma mistura.
 const MAX_SELECTED: int = 4
 const LIST_WIDTH: float = 520.0
+## Altura da parte da lista que aparece de uma vez, em pixels: cerca de 14 linhas.
+const LIST_HEIGHT: float = 300.0
+const FEEDBACK_HEIGHT: float = 44.0
+## Categorias que não vão ao fogão nem ao balcão.
+const LEFT_OUT: Array[ItemData.Category] = [ItemData.Category.MEDICINE, ItemData.Category.WATER]
 const IN_MIX: String = "na mistura"
 const NOTHING: String = "nada"
 const FULL_MIX: String = "No máximo %d coisas de cada vez."
@@ -25,7 +32,10 @@ var _selected: Array[StringName] = []
 var _list: MenuList = MenuList.new()
 var _title: Label
 var _feedback: Label
+var _mix: Label
 var _hint: Label
+var _view: MenuListView
+var _scroll: ScrollContainer
 
 
 func _init() -> void:
@@ -41,14 +51,22 @@ func _init() -> void:
 			Palette.HUD_DIM
 		)
 	)
-	var view := MenuListView.new(true, LIST_WIDTH)
-	view.bind(_list)
-	view.activated.connect(_activate)
-	column.add_child(view)
+	# O retorno da última tentativa fica no alto, sempre à vista (CR09).
 	_feedback = MenuStyle.label("", MenuStyle.TEXT_SIZE, Palette.MENU_ACCENT)
 	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_feedback.custom_minimum_size.x = LIST_WIDTH
+	_feedback.custom_minimum_size = Vector2(LIST_WIDTH, FEEDBACK_HEIGHT)
 	column.add_child(_feedback)
+	_mix = MenuStyle.label("")
+	column.add_child(_mix)
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.custom_minimum_size = Vector2(LIST_WIDTH + 12.0, LIST_HEIGHT)
+	column.add_child(_scroll)
+	_view = MenuListView.new(true, LIST_WIDTH)
+	_view.bind(_list)
+	_view.activated.connect(_activate)
+	_scroll.add_child(_view)
+	_list.changed.connect(_follow_selection)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
 
@@ -160,7 +178,7 @@ func _rebuild() -> void:
 	for survivor: Survivor in _group():
 		for slot: int in Backpack.SLOTS:
 			var stack := survivor.backpack.stack_at(slot)
-			if stack == null:
+			if stack == null or LEFT_OUT.has(stack.item.category):
 				continue
 			if not counts.has(stack.item.id):
 				counts[stack.item.id] = 0
@@ -171,6 +189,8 @@ func _rebuild() -> void:
 		if not counts.has(item_id):
 			_selected.erase(item_id)
 	_list.clear()
+	_list.add(COMBINE, "Combinar", MenuIcons.CONTINUE)
+	_list.set_value(COMBINE, _mix_text())
 	for item: ItemData in order:
 		var id := StringName(ITEM_PREFIX + String(item.id))
 		_list.add(id, item.display_name)
@@ -178,10 +198,16 @@ func _rebuild() -> void:
 		if _selected.has(item.id):
 			value = "%s  · %s" % [value, IN_MIX]
 		_list.set_value(id, value)
-	_list.add(COMBINE, "Combinar", MenuIcons.CONTINUE)
-	_list.set_value(COMBINE, _mix_text())
+	_mix.text = "Mistura: %s" % _mix_text()
 	if not _list.select_id(keep):
 		_list.select_first()
+
+
+# Rola a lista até a linha marcada, depois que ela foi montada.
+func _follow_selection() -> void:
+	var index := _list.selected
+	if index >= 0 and index < _view.get_child_count():
+		_scroll.ensure_control_visible.call_deferred(_view.get_child(index) as Control)
 
 
 func _mix_text() -> String:

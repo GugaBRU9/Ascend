@@ -41,10 +41,10 @@ const REST_SPOT := Vector2(36.2, 15.5)
 const TAP_SPOT := Vector2(37.9, 15.5)
 ## A cozinha da sala, junto à parede de cima: onde o protagonista fica diante da
 ## geladeira, do armário, do fogão e do balcão, em metros.
-const FRIDGE_SPOT := Vector2(23.5, 2.6)
-const CUPBOARD_SPOT := Vector2(25.0, 2.6)
-const STOVE_SPOT := Vector2(26.5, 2.6)
-const COUNTER_SPOT := Vector2(28.0, 2.6)
+const FRIDGE_SPOT := Vector2(22.0, 2.6)
+const CUPBOARD_SPOT := Vector2(24.2, 2.6)
+const STOVE_SPOT := Vector2(26.4, 2.6)
+const COUNTER_SPOT := Vector2(28.6, 2.6)
 ## Distância do item em que o roteiro para para pegá-lo, em metros.
 const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
