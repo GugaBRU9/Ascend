@@ -51,7 +51,9 @@ static func from_item_id(item_id: StringName) -> Fragment:
 	var level := parts[2].to_int()
 	if kind == EvolutionType.NONE or trigger_index < 0 or level < 1 or level > MAX_POWER:
 		return null
-	return Fragment.new(kind as EvolutionType.Kind, trigger_index as Trigger, level)
+	var fragment := Fragment.new(kind as EvolutionType.Kind, trigger_index as Trigger, level)
+	# Só a grafia canônica vale ("_01" ou "_+1" não): ids iguais empilham na mochila.
+	return fragment if fragment.item_id() == item_id else null
 
 
 ## A energia do núcleo que ele ocupa (CR02).

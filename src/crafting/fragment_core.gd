@@ -178,6 +178,8 @@ static func from_dict(
 	if not slots is Array:
 		problems.append("'slots' não é uma lista")
 		return core
+	if (slots as Array).size() > core.slot_count():
+		problems.append("encaixes a mais ignorados")
 	for slot: int in mini((slots as Array).size(), core.slot_count()):
 		var entry: Variant = (slots as Array)[slot]
 		if entry is String and (entry as String).is_empty():

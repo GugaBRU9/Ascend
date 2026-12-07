@@ -93,6 +93,8 @@ func summary_text() -> String:
 
 ## Confirma o encaixe `slot` (abre a escolha dele).
 func choose_slot(slot: int) -> void:
+	if not is_open():
+		return
 	_slot = clampi(slot, 0, _core().slot_count() - 1)
 	_level = Level.CHOICE
 	_feedback.text = ""
@@ -101,7 +103,7 @@ func choose_slot(slot: int) -> void:
 
 ## Confirma uma opção da escolha: um fragmento (pelo `id` do item) ou tirar.
 func pick(id: StringName) -> void:
-	if _level != Level.CHOICE:
+	if _level != Level.CHOICE or not is_open():
 		return
 	if id == REMOVE:
 		_feedback.text = SocketRunner.remove(_core(), _slot, _group())
@@ -118,6 +120,15 @@ func pick(id: StringName) -> void:
 	else:
 		return
 	_back_to_slots()
+
+
+## Abre a bancada. Sem protagonista com núcleo na arma, não há onde encaixar: um núcleo
+## provisório perderia o fragmento tirado da mochila. Fica fechada, com o motivo no log.
+func open_menu() -> bool:
+	if not _has_core():
+		GameLog.error("engaste", "A bancada não abriu: falta o núcleo da arma.")
+		return false
+	return super()
 
 
 func _on_opened() -> void:
@@ -237,10 +248,17 @@ func _refresh_detail() -> void:
 		_detail.text = NO_FRAGMENTS
 
 
+# Só é chamada com a tela aberta, e ela só abre com um núcleo (`open_menu`).
 func _core() -> FragmentCore:
-	if is_instance_valid(player) and player.survivor != null:
-		return player.survivor.weapon_core
-	return FragmentCore.new()
+	return player.survivor.weapon_core
+
+
+func _has_core() -> bool:
+	return (
+		is_instance_valid(player)
+		and player.survivor != null
+		and player.survivor.weapon_core != null
+	)
 
 
 func _weapon_name() -> String:

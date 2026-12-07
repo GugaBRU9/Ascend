@@ -24,7 +24,15 @@ func test_ids_and_names() -> void:
 	assert_eq(fire.energy_cost(), 2, "o poder é a energia que ele gasta (CR02)")
 	assert_true(ItemCatalog.find(&"frag_ar_passivo_1") != null, "o catálogo acha fragmentos")
 	assert_eq(ItemCatalog.name_of(&"frag_ar_passivo_1"), "Ar I (passivo)", "pelo nome")
-	for bad: StringName in [&"frag_fogo_ataque_4", &"frag_gelo_ataque_1", &"frag_fogo", &"ovo"]:
+	var bad_ids: Array[StringName] = [
+		&"frag_fogo_ataque_4",
+		&"frag_gelo_ataque_1",
+		&"frag_fogo",
+		&"ovo",
+		&"frag_fogo_ataque_01",
+		&"frag_fogo_ataque_+1",
+	]
+	for bad: StringName in bad_ids:
 		assert_true(Fragment.from_item_id(bad) == null, "%s não é fragmento" % bad)
 	assert_true(ItemCatalog.find(&"frag_fogo_ataque_0") == null, "nem vira item")
 

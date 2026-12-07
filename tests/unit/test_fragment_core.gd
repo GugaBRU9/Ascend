@@ -103,6 +103,10 @@ func test_survives_a_trip_through_json() -> void:
 	assert_eq(broken.rarity, FragmentCore.Rarity.COMMON, "raridade inválida vira comum")
 	assert_eq(broken.energy_used(), 3, "o que passa da energia fica de fora")
 	assert_eq(bad.size(), 3, "e cada problema é apontado")
+	var extra := PackedStringArray()
+	var long := FragmentCore.from_dict({"rarity": "comum", "slots": ["", "", "", "", ""]}, extra)
+	assert_eq(long.slot_count(), 3, "a raridade decide os encaixes")
+	assert_eq(extra.size(), 1, "e os encaixes a mais são apontados")
 
 
 func test_rarity_roll_follows_the_weights() -> void:
