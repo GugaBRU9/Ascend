@@ -10,6 +10,21 @@ func test_defaults() -> void:
 	assert_eq(settings.fps_limit, 60, "limite de 60 FPS")
 	assert_eq(settings.locale, "pt_BR", "em português (RNF06)")
 	assert_eq(settings.resolution_label(), "1280 x 720", "o texto da resolução")
+	assert_eq(
+		settings.resolution_option_label(),
+		"1280 x 720 (na janela)",
+		"em tela cheia, as Opções dizem que a resolução escolhida é a da janela"
+	)
+	settings.toggle_fullscreen()
+	assert_eq(settings.resolution_option_label(), "1280 x 720", "na janela, só a resolução")
+	settings.resolution = Vector2i(1920, 1080)
+	assert_eq(
+		settings.resolution_option_label(Vector2i(1920, 1040)),
+		"1920 x 1080 (cabe 1600 x 900)",
+		"se não cabe na tela, mostra o tamanho que a janela usa"
+	)
+	settings.resolution = Vector2i(1280, 720)
+	settings.toggle_fullscreen()
 	assert_eq(settings.fullscreen_label(), "Ligada", "o da tela cheia")
 	assert_eq(settings.fps_limit_label(), "60", "o do limite")
 	assert_eq(settings.locale_label(), "Português", "e o do idioma")

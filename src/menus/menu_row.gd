@@ -3,6 +3,9 @@ extends Control
 ## Uma linha de menu: ícone, nome curto e, se houver, o valor ao lado (UX04). A linha
 ## marcada ganha um fundo claro e uma barra à esquerda; a desligada fica apagada.
 ##
+## A linha cresce quando o nome e o valor não cabem lado a lado (uma confirmação longa
+## não fica escrita por cima do nome).
+##
 ## O mouse só marca a linha quando se mexe por cima dela. Um cursor parado não muda a
 ## marca, nem quando o menu abre embaixo dele: quem usa o teclado não perde o lugar.
 
@@ -14,15 +17,19 @@ const ICON_SIZE: float = 18.0
 const PADDING: float = 14.0
 const FONT_SIZE: int = 18
 const DISABLED_ALPHA: float = 0.35
+## Espaço mínimo entre o nome e o valor, em pixels.
+const VALUE_GAP: float = 24.0
 
 var _label: Label
 var _value: Label
 var _icon: StringName = &""
 var _selected: bool = false
 var _enabled: bool = true
+var _min_width: float
 
 
 func _init(min_width: float = 360.0) -> void:
+	_min_width = min_width
 	custom_minimum_size = Vector2(min_width, HEIGHT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_label = _make_label(HORIZONTAL_ALIGNMENT_LEFT)
@@ -38,7 +45,16 @@ func show_item(item: MenuList.Item, selected: bool) -> void:
 	_enabled = item.enabled
 	modulate.a = 1.0 if item.enabled else DISABLED_ALPHA
 	_label.offset_left = PADDING + (ICON_SIZE + 12.0 if _icon != &"" else 0.0)
+	custom_minimum_size.x = maxf(_min_width, content_width())
 	queue_redraw()
+
+
+## Largura que o nome e o valor pedem lado a lado, com as margens. O(t) no texto.
+func content_width() -> float:
+	var width := _label.offset_left + _text_width(_label) + PADDING
+	if not _value.text.is_empty():
+		width += VALUE_GAP + _text_width(_value)
+	return width
 
 
 func label_text() -> String:
@@ -69,6 +85,11 @@ func _gui_input(event: InputEvent) -> void:
 	if click != null and click.pressed and click.button_index == MOUSE_BUTTON_LEFT:
 		clicked.emit()
 		accept_event()
+
+
+func _text_width(label: Label) -> float:
+	var font := label.get_theme_font(&"font")
+	return font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
 
 
 func _make_label(alignment: HorizontalAlignment) -> Label:

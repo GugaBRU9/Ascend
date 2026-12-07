@@ -166,7 +166,7 @@ func _show(new_section: Section) -> void:
 
 func _refresh_values() -> void:
 	var settings := Settings.current
-	_video.set_value(RESOLUTION, settings.resolution_label())
+	_video.set_value(RESOLUTION, settings.resolution_option_label(Settings.usable_screen_size()))
 	_video.set_value(FULLSCREEN, settings.fullscreen_label())
 	_video.set_value(FPS_LIMIT, settings.fps_limit_label())
 	for locale: String in GameSettings.LOCALES:

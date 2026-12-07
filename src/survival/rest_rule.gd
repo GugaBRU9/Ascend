@@ -49,6 +49,15 @@ static func refill(group: Array[Survivor], limit: int = -1) -> int:
 	return added
 
 
+## Se alguém de pé tem vida para recuperar. Sem ninguém assim, descansar não mudaria
+## nada; quem caiu não conta, porque o descanso não o levanta. O(g).
+static func anyone_hurt(group: Array[Survivor]) -> bool:
+	for survivor: Survivor in group:
+		if not survivor.is_down() and survivor.health.current < survivor.health.max_health():
+			return true
+	return false
+
+
 ## Faz o grupo descansar. Com água e comida para todos, gasta uma porção de cada por
 ## pessoa e devolve a vida de quem está de pé; quem caiu precisa ser levantado antes.
 static func rest(group: Array[Survivor]) -> Result:

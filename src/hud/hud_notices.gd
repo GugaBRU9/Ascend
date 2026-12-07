@@ -1,9 +1,11 @@
 class_name HudNotices
 extends VBoxContainer
 ## Avisos do HUD (UI01), no canto superior direito: no máximo 3 ao mesmo tempo, cada um
-## por 3 s. A fila é do `NoticeQueue`; aqui só se mostra.
+## por 3 s. A fila é do `NoticeQueue`; aqui só se mostra. Um aviso curto ganha um fundo do
+## tamanho dele; um longo quebra em `MAX_WIDTH_PX`, sem ser cortado.
 
 const FONT_SIZE: int = 15
+const MAX_WIDTH_PX: float = 420.0
 
 var _queue: NoticeQueue = NoticeQueue.new()
 
@@ -41,9 +43,18 @@ func _rebuild() -> void:
 		panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		panel.size_flags_horizontal = Control.SIZE_SHRINK_END
 		panel.add_theme_stylebox_override("panel", background)
+		add_child(panel)
 		var label := Label.new()
 		label.text = line
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		label.add_theme_font_size_override("font_size", FONT_SIZE)
 		label.add_theme_color_override("font_color", Palette.TEXT)
 		panel.add_child(label)
-		add_child(panel)
+		label.custom_minimum_size.x = line_width(label, line)
+
+
+## A largura da linha de um aviso: a do texto, até `MAX_WIDTH_PX`. O(n) no texto.
+static func line_width(label: Label, line: String) -> float:
+	var font := label.get_theme_font(&"font")
+	var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	return minf(ceilf(width) + 2.0, MAX_WIDTH_PX)

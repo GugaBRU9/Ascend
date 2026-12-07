@@ -12,7 +12,9 @@ const SHOW_TIME: float = 3.0
 const HURRY_TIME: float = 0.8
 ## Avisos esperando além disto são descartados, os mais antigos primeiro.
 const MAX_WAITING: int = 12
-const MAX_TEXT_LENGTH: int = 60
+## Cabe em duas linhas do HUD (`HudNotices.MAX_WIDTH_PX`); as dicas mais longas do jogo têm
+## perto de 70 caracteres.
+const MAX_TEXT_LENGTH: int = 120
 
 var _shown: PackedStringArray = PackedStringArray()
 var _time_left: PackedFloat32Array = PackedFloat32Array()

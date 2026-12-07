@@ -168,13 +168,14 @@ func _show_root() -> void:
 	_refresh_hint()
 
 
-# Continuar e Carregar só valem com algum save (UX: o que não funciona fica apagado).
+# Continuar só vale com um save que abre; Carregar, com algum arquivo, mesmo ilegível, para
+# o jogador poder ver e apagar (UX: o que não funciona fica apagado).
 func _refresh_enabled() -> void:
 	var store := Session.store
 	var any := false
 	for slot: int in SaveStore.SLOT_COUNT:
 		any = any or store.has(slot)
-	_list.set_enabled(CONTINUE, any)
+	_list.set_enabled(CONTINUE, any and store.latest() >= 0)
 	_list.set_enabled(LOAD, any)
 
 

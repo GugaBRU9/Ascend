@@ -31,6 +31,7 @@ func _init() -> void:
 	_list.add(CONTINUE, "Continuar", MenuIcons.CONTINUE)
 	_list.add(OPTIONS, "Opções", MenuIcons.OPTIONS)
 	_list.add(MAIN_MENU, "Voltar ao menu principal", MenuIcons.HOME)
+	_list.changed.connect(_on_list_changed)
 	var view := MenuListView.new()
 	view.bind(_list)
 	view.activated.connect(_activate)
@@ -111,3 +112,10 @@ func _activate(id: StringName) -> void:
 
 func _disarm() -> void:
 	_list.set_value(MAIN_MENU, "")
+
+
+# A confirmação de sair vale só enquanto a marca fica nela: pelo teclado, pelo controle
+# ou pelo mouse, sair da linha desarma.
+func _on_list_changed() -> void:
+	if _list.selected_id() != MAIN_MENU:
+		_disarm()

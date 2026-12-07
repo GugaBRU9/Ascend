@@ -17,8 +17,11 @@ const SLOT_FILE: String = "espaco_%d.json"
 const EXPORT_FILE: String = "fragmentos_espaco_%d.json"
 const TEMP_SUFFIX: String = ".tmp"
 const BACKUP_SUFFIX: String = ".bak"
-## Nomes que a importação aceita: só letras, números, espaço, ponto, traço e sublinhado.
-const IMPORT_NAME_PATTERN: String = "^[A-Za-z0-9 _.-]{1,80}\\.json$"
+## Nomes que a importação aceita: letras (com acento), números, espaço, ponto, traço,
+## sublinhado e parênteses, com a extensão .json em qualquer caixa. Assim entram a cópia
+## do Windows ("... - Cópia.json") e o download repetido ("... (1).json"). Nenhum desses
+## caracteres separa pastas, e os nomes vêm da própria pasta, então nada sai dela.
+const IMPORT_NAME_PATTERN: String = "^[\\p{L}\\p{N} _.()-]{1,80}\\.[jJ][sS][oO][nN]$"
 const MAX_IMPORT_FILES: int = 50
 
 ## Onde ficam os espaços. Os testes apontam para outra pasta.
@@ -112,6 +115,11 @@ func export_folder() -> String:
 	return ProjectSettings.globalize_path(export_directory)
 
 
+## Se já há na pasta de exportação um arquivo com o nome que o espaço `slot` usaria.
+func export_exists(slot: int) -> bool:
+	return is_slot(slot) and FileAccess.file_exists(_export_path(slot))
+
+
 ## Copia o espaço `slot` para a pasta de exportação. Devolve o caminho do arquivo, ou vazio
 ## (com o motivo em `problems`).
 func export_slot(slot: int, problems: PackedStringArray) -> String:
@@ -122,7 +130,7 @@ func export_slot(slot: int, problems: PackedStringArray) -> String:
 	if made != OK:
 		problems.append("não foi possível criar a pasta de exportação (erro %d)" % made)
 		return ""
-	var path := export_directory.path_join(EXPORT_FILE % (slot + 1))
+	var path := _export_path(slot)
 	var failure := _write_atomic(path, JSON.stringify(game.to_dict(), "\t"))
 	if not failure.is_empty():
 		problems.append(failure)
@@ -178,6 +186,10 @@ static func parse(text: String, problems: PackedStringArray) -> SaveGame:
 		problems.append("arquivo ilegível")
 		return null
 	return SaveGame.from_dict(json.data as Dictionary, problems)
+
+
+func _export_path(slot: int) -> String:
+	return export_directory.path_join(EXPORT_FILE % (slot + 1))
 
 
 # Escreve ao lado e troca: o arquivo anterior só sai quando o novo está completo.

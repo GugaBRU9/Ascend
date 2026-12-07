@@ -9,6 +9,8 @@ const TEST_DIRS: Array[String] = ["res://tests/unit", "res://tests/flow"]
 ## Quadros que um teste pode levar. Um erro de execução depois de um `await` abandona o
 ## teste no meio, e sem este limite o executor esperaria para sempre.
 const TEST_FRAME_LIMIT: int = 3600
+## Argumento que limita os arquivos de teste: `-- --so=places`.
+const ONLY_ARGUMENT: String = "--so="
 
 var _failures: PackedStringArray = PackedStringArray()
 var _test_count: int = 0
@@ -87,6 +89,7 @@ func _call_and_mark(case: TestCase, method_name: String, state: Dictionary) -> v
 
 
 func _test_files() -> PackedStringArray:
+	var only := _only_filter()
 	var files := PackedStringArray()
 	for dir_path: String in TEST_DIRS:
 		var dir := DirAccess.open(dir_path)
@@ -95,9 +98,19 @@ func _test_files() -> PackedStringArray:
 		var names := dir.get_files()
 		names.sort()
 		for file_name: String in names:
-			if file_name.begins_with("test_") and file_name.ends_with(".gd"):
+			if not (file_name.begins_with("test_") and file_name.ends_with(".gd")):
+				continue
+			if only.is_empty() or file_name.contains(only):
 				files.append("%s/%s" % [dir_path, file_name])
 	return files
+
+
+# `-- --so=trecho` roda só os arquivos de teste com `trecho` no nome. Vazio: todos.
+func _only_filter() -> String:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with(ONLY_ARGUMENT):
+			return argument.trim_prefix(ONLY_ARGUMENT)
+	return ""
 
 
 func _report() -> void:

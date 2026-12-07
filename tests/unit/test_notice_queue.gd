@@ -68,6 +68,10 @@ func test_repeated_and_empty_notices() -> void:
 	assert_false(_queue.push("   "), "um aviso vazio é ignorado")
 	_queue.push("x".repeat(200))
 	assert_eq(_queue.shown()[1].length(), NoticeQueue.MAX_TEXT_LENGTH, "um aviso longo é cortado")
+	var tip := "Na mochila, escolha um remédio e use em você ou num companheiro."
+	_queue.clear()
+	_queue.push(tip)
+	assert_eq(_queue.shown()[0], tip, "mas as dicas do jogo cabem inteiras")
 
 
 func test_the_waiting_line_has_a_limit() -> void:

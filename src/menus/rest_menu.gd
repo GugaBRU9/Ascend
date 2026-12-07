@@ -18,6 +18,9 @@ const RESPEC := &"redistribuir"
 const TRAVEL := &"viajar"
 const DESTINATION_PREFIX: String = "destino_"
 const REST_COST: String = "1 água e 1 comida por pessoa"
+## Com todos de vida cheia, descansar só salva: gastar água e comida não mudaria nada.
+const REST_NOT_NEEDED: String = "todos de vida cheia: só salva"
+const NOTHING_SPENT: String = "Todos de vida cheia: nada gasto"
 const ROW_WIDTH: float = 460.0
 
 var director: SaveDirector
@@ -150,9 +153,9 @@ func _refresh_hint() -> void:
 
 # SB08: o descanso salva mesmo sem água e comida; só a vida não volta.
 func _rest() -> String:
-	var group: Array[Survivor] = []
-	if party != null:
-		group = party.survivors()
+	var group := _group()
+	if not RestRule.anyone_hurt(group):
+		return "%s. %s" % [NOTHING_SPENT, director.save_at(_point)]
 	var result := RestRule.rest(group)
 	return "%s. %s" % [RestRule.summary(result), director.save_at(_point)]
 
@@ -197,7 +200,14 @@ func _refresh_rows() -> void:
 	var has_slot := Session.has_slot()
 	_list.set_enabled(SAVE, has_slot)
 	_list.set_value(SAVE, "espaço %d" % (Session.slot + 1) if has_slot else "sem espaço de save")
-	_list.set_value(REST, REST_COST)
+	_list.set_value(REST, REST_COST if RestRule.anyone_hurt(_group()) else REST_NOT_NEEDED)
 	var places := director.destinations(_point).size() if director != null else 0
 	_list.set_enabled(TRAVEL, places > 0)
 	_list.set_value(TRAVEL, "%d %s" % [places, "lugar" if places == 1 else "lugares"])
+
+
+func _group() -> Array[Survivor]:
+	var group: Array[Survivor] = []
+	if party != null:
+		group = party.survivors()
+	return group

@@ -88,6 +88,32 @@ func test_rest_menu_saves_and_rests() -> void:
 	assert_false(rest.is_open(), "Voltar fecha o menu")
 
 
+func test_resting_at_full_health_spends_nothing() -> void:
+	_director.begin()
+	_give_supplies(2)
+	assert_true(_menus.open_rest(_fire), "a fogueira abre o menu")
+	await frames(3)
+	var rest := _menus.rest
+	assert_eq(
+		rest.list().value_of(RestMenu.REST),
+		RestMenu.REST_NOT_NEEDED,
+		"com todos de vida cheia, a linha diz que só salva"
+	)
+	rest.list().select_id(RestMenu.REST)
+	await _tap_ui(MenuInput.ACCEPT)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(_player.survivor.backpack.water(), 2, "dois apertos não gastam água")
+	assert_eq(_player.survivor.backpack.food(), 2, "nem comida")
+	assert_true(rest.feedback_text().begins_with(RestMenu.NOTHING_SPENT), "e o retorno diz isso")
+	assert_true(rest.feedback_text().ends_with("Jogo salvo no espaço 1."), "mas o jogo salva")
+	_player.health.damage(30.0)
+	rest.close_menu()
+	await frames(10)
+	assert_true(_menus.open_rest(_fire), "de novo, ferido")
+	await frames(3)
+	assert_eq(rest.list().value_of(RestMenu.REST), RestMenu.REST_COST, "agora o descanso custa")
+
+
 func test_workbench_and_respec_open_from_the_rest_menu() -> void:
 	_director.begin()
 	_menus.open_rest(_fire)

@@ -174,6 +174,32 @@ func test_notices_show_three_at_a_time() -> void:
 	assert_eq(_hud.notice_texts().size(), 0, "e cada um some em 3 s")
 
 
+func test_a_long_notice_wraps_instead_of_being_cut() -> void:
+	await frames(5)
+	var tip := "Cada mochila tem espaço limitado. Passe itens para o Caio e a Lia."
+	Notices.post(tip)
+	await frames(3)
+	assert_eq(_hud.notice_texts(), PackedStringArray([tip]), "a dica inteira, sem corte")
+	var label := _notice_label(tip)
+	assert_true(label != null, "o aviso aparece na tela")
+	if label == null:
+		return
+	assert_true(label.size.x <= HudNotices.MAX_WIDTH_PX + 1.0, "não passa da largura máxima")
+	assert_true(label.get_line_count() >= 2, "quebra em mais de uma linha")
+	Notices.post("Nível 2")
+	await frames(3)
+	var short := _notice_label("Nível 2")
+	assert_true(short.size.x < HudNotices.MAX_WIDTH_PX * 0.5, "um aviso curto tem fundo curto")
+
+
+func _notice_label(text: String) -> Label:
+	for node: Node in _hud.find_children("*", "Label", true, false):
+		var label := node as Label
+		if label.text == text and label.is_visible_in_tree():
+			return label
+	return null
+
+
 func _spawn_menus() -> GameMenus:
 	var menus := GameMenus.new()
 	menus.player = _player

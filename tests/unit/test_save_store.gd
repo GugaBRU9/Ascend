@@ -88,6 +88,34 @@ func test_export_and_import() -> void:
 	DirAccess.remove_absolute(TestSaves.EXPORTS.path_join("../fora.json"))
 
 
+func test_import_accepts_copies_and_repeated_downloads() -> void:
+	var save_text := JSON.stringify(_game(300, 2).to_dict())
+	_write_text(TestSaves.EXPORTS.path_join("fragmentos_espaco_1 - Cópia.json"), save_text)
+	_write_text(TestSaves.EXPORTS.path_join("fragmentos_espaco_1 (1).json"), save_text)
+	_write_text(TestSaves.EXPORTS.path_join("SAVE.JSON"), save_text)
+	_write_text(TestSaves.EXPORTS.path_join("leia-me.txt"), "oi")
+	assert_eq(
+		_store.import_names(),
+		PackedStringArray(
+			["SAVE.JSON", "fragmentos_espaco_1 (1).json", "fragmentos_espaco_1 - Cópia.json"]
+		),
+		"a cópia do Windows, o download repetido e a extensão em maiúsculas entram"
+	)
+	var problems := PackedStringArray()
+	assert_eq(_store.import_into("fragmentos_espaco_1 - Cópia.json", 0, problems), "", "e importam")
+	assert_eq(_store.read(0, problems).saved_at, 300, "com o save inteiro")
+
+
+func test_export_knows_when_the_file_is_already_there() -> void:
+	_store.write(0, _game(100, 1))
+	assert_false(_store.export_exists(0), "nada exportado ainda")
+	var problems := PackedStringArray()
+	_store.export_slot(0, problems)
+	assert_true(_store.export_exists(0), "depois de exportar, o arquivo está na pasta")
+	assert_false(_store.export_exists(1), "o de outro espaço não")
+	assert_false(_store.export_exists(7), "nem um espaço que não existe")
+
+
 func _game(saved_at: int, level: int) -> SaveGame:
 	var game := SaveGame.new()
 	game.saved_at = saved_at

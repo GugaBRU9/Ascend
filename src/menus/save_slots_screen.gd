@@ -30,6 +30,7 @@ const TITLES: Dictionary = {
 	Mode.TRANSFER: "Importar ou exportar save",
 }
 const CONFIRM_AGAIN: String = "confirme de novo"
+const CONFIRM_OVERWRITE: String = "já exportado: confirme para substituir"
 const ROW_WIDTH: float = 560.0
 
 var mode: Mode = Mode.NEW_GAME
@@ -56,6 +57,8 @@ func _init() -> void:
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_detail.custom_minimum_size.x = ROW_WIDTH
 	add_child(_detail)
+	_list.changed.connect(_on_selection_changed)
+	_actions.changed.connect(_on_selection_changed)
 	_list_view = MenuListView.new(true, ROW_WIDTH)
 	_list_view.bind(_list)
 	_list_view.activated.connect(confirm)
@@ -137,7 +140,12 @@ func confirm(id: StringName) -> void:
 	if _level == Level.ACTIONS:
 		_run(id)
 	elif String(id).begins_with(EXPORT_PREFIX):
-		_export(_number_after(id, EXPORT_PREFIX))
+		var slot := _number_after(id, EXPORT_PREFIX)
+		# Exportar grava sempre o mesmo nome: um arquivo que já está na pasta (de outro
+		# computador, para importar) só é substituído com uma segunda confirmação.
+		if Session.store.export_exists(slot) and not _confirmed_twice(id, CONFIRM_OVERWRITE):
+			return
+		_export(slot)
 	else:
 		_row = id
 		_open_actions()
@@ -167,21 +175,37 @@ func _run(id: StringName) -> void:
 			_import(target)
 
 
-# Na primeira vez, só avisa ao lado da ação; na segunda, deixa seguir.
-func _confirmed_twice(id: StringName) -> bool:
+# Na primeira vez, só avisa ao lado da linha; na segunda, deixa seguir.
+func _confirmed_twice(id: StringName, warning: String = CONFIRM_AGAIN) -> bool:
 	if _armed_action == id:
 		_armed_action = &""
 		return true
 	_disarm()
 	_armed_action = id
-	_actions.set_value(id, CONFIRM_AGAIN)
+	_active_list().set_value(id, warning)
 	return false
 
 
+# Tira o aviso da confirmação pendente, refazendo a lista onde ele está.
 func _disarm() -> void:
-	if _armed_action != &"" and _level == Level.ACTIONS:
-		_build_actions()
+	if _armed_action == &"":
+		return
 	_armed_action = &""
+	if _level == Level.ACTIONS:
+		_build_actions()
+	else:
+		_build_list()
+
+
+# Uma confirmação pendente vale só enquanto a marca fica na linha dela, seja qual for o
+# jeito de mudar a marca (teclado, controle ou mouse).
+func _on_selection_changed() -> void:
+	if _armed_action != &"" and _active_list().selected_id() != _armed_action:
+		_disarm()
+
+
+func _active_list() -> MenuList:
+	return _list if _level == Level.LIST else _actions
 
 
 func _export(slot: int) -> void:

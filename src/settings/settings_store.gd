@@ -67,8 +67,7 @@ func apply() -> void:
 		window.mode = wanted_mode
 	if current.fullscreen:
 		return
-	var available := DisplayServer.screen_get_usable_rect(window.current_screen).size
-	var size := GameSettings.fit_resolution(current.resolution, available)
+	var size := GameSettings.fit_resolution(current.resolution, usable_screen_size())
 	if size != current.resolution:
 		GameLog.info(
 			"opcoes",
@@ -80,6 +79,13 @@ func apply() -> void:
 	if window.size != size:
 		window.size = size
 		window.move_to_center()
+
+
+## A área livre da tela onde está a janela; zero sem janela (testes e verificação).
+func usable_screen_size() -> Vector2i:
+	if DisplayServer.get_name() == "headless":
+		return Vector2i.ZERO
+	return DisplayServer.screen_get_usable_rect(get_window().current_screen).size
 
 
 ## Aplica, grava e avisa quem mostra as opções. Chamado a cada mudança feita no menu.

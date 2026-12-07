@@ -67,6 +67,19 @@ func resolution_label() -> String:
 	return "%d x %d" % [resolution.x, resolution.y]
 
 
+## O valor da linha Resolução das Opções. Em tela cheia o jogo usa a resolução nativa, e a
+## escolhida só vale para a janela: o texto diz isso, para não parecer que a tela cheia
+## está em 1280 x 720. Na janela, se a escolhida não cabe em `available` (a área livre da
+## tela; zero quando não se sabe), mostra também o tamanho que a janela usa de verdade.
+func resolution_option_label(available: Vector2i = Vector2i.ZERO) -> String:
+	if fullscreen:
+		return "%s (na janela)" % resolution_label()
+	var size := fit_resolution(resolution, available)
+	if size != resolution:
+		return "%s (cabe %d x %d)" % [resolution_label(), size.x, size.y]
+	return resolution_label()
+
+
 func fullscreen_label() -> String:
 	return "Ligada" if fullscreen else "Desligada"
 

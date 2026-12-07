@@ -213,7 +213,7 @@ func _map_lines() -> PackedStringArray:
 	var lines := PackedStringArray([_objective_line(), REGION])
 	var places := Story.state.visited_places()
 	if not places.is_empty():
-		lines.append(_recent_list("Lugares: ", places))
+		lines.append(recent_list("Lugares: ", places))
 	if map != null:
 		var points := ", ".join(map.rest_names) if not map.rest_names.is_empty() else "nenhum"
 		lines.append("%s. Pontos de descanso descobertos: %s." % [map.place_name, points])
@@ -243,11 +243,15 @@ func _objective_line() -> String:
 	return "Objetivo: %s" % Story.objective.text
 
 
-# `prefix` seguido dos nomes mais recentes que cabem numa linha; os mais antigos viram "…".
-static func _recent_list(prefix: String, names: PackedStringArray) -> String:
+## `prefix` seguido dos nomes mais recentes que cabem numa linha; os mais antigos viram "…".
+## Um nome repetido (lugares diferentes com o mesmo nome, como a rua de casa de manhã e a do
+## cerco) aparece uma vez só, na vez mais recente. O(n²) no número de nomes, que é pequeno.
+static func recent_list(prefix: String, names: PackedStringArray) -> String:
 	var shown := PackedStringArray()
 	var length := prefix.length()
 	for index: int in range(names.size() - 1, -1, -1):
+		if shown.has(names[index]):
+			continue
 		var extra := names[index].length() + (2 if not shown.is_empty() else 0)
 		if not shown.is_empty() and length + extra + 3 > MAX_LINE_LENGTH:
 			shown.insert(0, "…")

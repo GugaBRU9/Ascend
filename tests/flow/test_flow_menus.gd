@@ -72,14 +72,24 @@ func test_options_change_video_and_save() -> void:
 	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(_menus.pause.level(), 2, "o detalhe só aparece depois de escolhido (UX05, UI05)")
 	var options := _menus.pause.options()
-	assert_eq(options.video_value(OptionsScreen.RESOLUTION), "1280 x 720", "a resolução atual")
+	assert_true(Settings.current.fullscreen, "começa em tela cheia")
+	assert_eq(
+		options.video_value(OptionsScreen.RESOLUTION),
+		"1280 x 720 (na janela)",
+		"a resolução atual, que em tela cheia só vale para a janela"
+	)
 	await _tap_ui(&"ui_right")
-	assert_eq(options.video_value(OptionsScreen.RESOLUTION), "1600 x 900", "direita muda")
+	assert_eq(
+		options.video_value(OptionsScreen.RESOLUTION), "1600 x 900 (na janela)", "direita muda"
+	)
 	assert_eq(Settings.current.resolution, Vector2i(1600, 900), "e vale na hora")
 	await _tap_ui(InputScheme.MOVE_DOWN)
 	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(
 		options.video_value(OptionsScreen.FULLSCREEN), "Desligada", "Confirmar desliga a tela cheia"
+	)
+	assert_eq(
+		options.video_value(OptionsScreen.RESOLUTION), "1600 x 900", "e a resolução volta a valer"
 	)
 	await _tap_ui(InputScheme.MOVE_DOWN)
 	await _tap_ui(&"ui_left")
@@ -329,6 +339,65 @@ func test_main_menu_continues_loads_and_trades_saves() -> void:
 	assert_eq(Session.store.read(0, PackedStringArray()).saved_at, 200, "o mesmo save")
 
 
+func test_export_asks_before_replacing_a_file_in_the_folder() -> void:
+	Session.store.write(0, _saved_game(100))
+	var folder := Session.store.export_directory
+	DirAccess.make_dir_recursive_absolute(folder)
+	var friend := FileAccess.open(folder.path_join(SaveStore.EXPORT_FILE % 1), FileAccess.WRITE)
+	friend.store_string(JSON.stringify(_saved_game(999).to_dict()))
+	friend.close()
+	var menu := _main_menu()
+	await frames(3)
+	await _open_from_root(menu, MainMenu.TRANSFER)
+	var slots := menu.slots()
+	assert_eq(slots.list().selected_id(), &"exportar_0", "Exportar espaço 1 vem marcado")
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(_exported_time(folder), 999, "o arquivo que já estava na pasta não é apagado")
+	assert_eq(
+		slots.list().value_of(&"exportar_0"),
+		SaveSlotsScreen.CONFIRM_OVERWRITE,
+		"a linha pede uma segunda confirmação"
+	)
+	slots.list().select_id(&"importar_0")
+	slots.list().select_id(&"exportar_0")
+	assert_true(
+		slots.list().value_of(&"exportar_0") != SaveSlotsScreen.CONFIRM_OVERWRITE,
+		"sair da linha, até pelo mouse, desarma"
+	)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(_exported_time(folder), 999, "então o aperto seguinte só avisa de novo")
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(_exported_time(folder), 100, "e a segunda confirmação substitui")
+	assert_true(slots.feedback_text().begins_with("Espaço 1 exportado para"), "com retorno")
+
+
+func test_continue_needs_a_save_that_opens() -> void:
+	var path := Session.store.path_of(0)
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var broken := FileAccess.open(path, FileAccess.WRITE)
+	broken.store_string("{isto não é um save")
+	broken.close()
+	var menu := _main_menu()
+	await frames(3)
+	assert_false(
+		menu.enabled_labels().has("Continuar"), "com o único save ilegível, Continuar apaga"
+	)
+	assert_true(menu.enabled_labels().has("Carregar"), "Carregar vale, para ver e apagar o arquivo")
+
+
+func test_leaving_the_line_disarms_the_back_to_main_menu() -> void:
+	await _open_pause()
+	await _tap_ui(InputScheme.MOVE_UP)
+	await _tap_ui(MenuInput.ACCEPT)
+	var list := _menus.pause.list()
+	assert_eq(list.value_of(PauseMenu.MAIN_MENU), PauseMenu.CONFIRM_LEAVE, "armada")
+	list.select_id(PauseMenu.OPTIONS)
+	assert_eq(list.value_of(PauseMenu.MAIN_MENU), "", "o mouse passar por Opções desarma")
+	list.select_id(PauseMenu.MAIN_MENU)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_false(_events.has("menu principal"), "e o aperto seguinte só avisa de novo")
+
+
 func test_closed_menus_do_not_read_the_buttons() -> void:
 	await frames(5)
 	# Andar para baixo duas vezes e esquivar: no teclado, Espaço também é Confirmar.
@@ -377,6 +446,22 @@ func test_the_mouse_only_counts_after_the_list_is_laid_out() -> void:
 	await frames(2)
 	(view.get_child(0) as MenuRow).hovered.emit()
 	assert_eq(list.selected_id(), &"um", "e depois volta a aceitar o mouse")
+
+
+func test_a_long_value_widens_the_row_instead_of_covering_the_name() -> void:
+	# A confirmação do "Voltar ao menu principal" da pausa ficava escrita por cima do nome.
+	var list := MenuList.new()
+	list.add(&"sair", "Voltar ao menu principal")
+	var view := MenuListView.new()
+	view.bind(list)
+	world.add_child(view)
+	await frames(2)
+	var row := view.get_child(0) as MenuRow
+	var plain_width := row.size.x
+	list.set_value(&"sair", PauseMenu.CONFIRM_LEAVE)
+	await frames(2)
+	assert_true(row.size.x >= row.content_width(), "o nome e a confirmação cabem lado a lado")
+	assert_true(row.size.x > plain_width, "a linha cresceu para isso")
 
 
 # Esc no teclado: é ao mesmo tempo o botão de Pausa e o de Voltar.
@@ -436,3 +521,9 @@ func _is_enabled(list: MenuList, id: StringName) -> bool:
 		if list.item_at(index).id == id:
 			return list.item_at(index).enabled
 	return false
+
+
+func _exported_time(folder: String) -> int:
+	var path := folder.path_join(SaveStore.EXPORT_FILE % 1)
+	var game := SaveStore.read_file(path, PackedStringArray())
+	return game.saved_at if game != null else -1
