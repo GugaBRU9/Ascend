@@ -43,6 +43,9 @@ const DUST := Color("c9c2b5", 0.8)
 const TEXT := Color("f5f5f5")
 const TEXT_OUTLINE := Color("000000")
 const PANEL_BACKGROUND := Color("0b0d10", 0.78)
+## Fundo da caixa de diálogo: quase opaco, porque o jogo pausa nela e letreiros do cenário
+## atrás do texto atrapalham a leitura.
+const DIALOGUE_BACKGROUND := Color("0b0d10", 0.95)
 ## HUD e menus.
 const HUD_BACK := Color("0b0d10", 0.7)
 const HUD_HEALTH := Color("f5f5f5")

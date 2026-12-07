@@ -50,7 +50,7 @@ look = 2
 
 [node name="Tapete" type="Node2D" parent="Chao"]
 script = ExtResource("2_ground")
-position = Vector2(108.8, 204.8)
+position = Vector2(36.8, 204.8)
 size_m = Vector2(3.2, 2.6)
 look = 7
 
@@ -144,7 +144,7 @@ look = 2
 
 [node name="Estante" type="StaticBody2D" parent="Moveis"]
 script = ExtResource("3_block")
-position = Vector2(160, 174.4)
+position = Vector2(88, 174.4)
 size_m = Vector2(1.8, 0.6)
 look = 1
 
@@ -290,7 +290,7 @@ comment = "Parado em 10h02."
 
 [node name="TV" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
-position = Vector2(160, 185.6)
+position = Vector2(88, 185.6)
 prompt = "Ver a TV"
 comment = "Sem sinal. Só o chiado."
 

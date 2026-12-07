@@ -400,6 +400,8 @@ func _add_companion(companion_id: StringName, index: int) -> Companion:
 	var companion := party.add_companion(data, player.position_m() + offset)
 	if companion != null:
 		companion.talk_requested.connect(_on_talk_requested.bind(companion_id))
+		companion.talk_available = func() -> bool: return _has_companion_dialogue(companion_id)
+		companion.refresh_talk()
 	return companion
 
 
@@ -485,6 +487,10 @@ func _draw_on_map(root: Node, map: PlaceMap) -> void:
 func _on_npc_talked(npc: Npc) -> void:
 	if not npc.dialogue.is_empty():
 		talk(npc.dialogue)
+
+
+func _has_companion_dialogue(companion_id: StringName) -> bool:
+	return not _companion_dialogue(companion_id).is_empty()
 
 
 func _on_talk_requested(_by: Player, companion_id: StringName) -> void:

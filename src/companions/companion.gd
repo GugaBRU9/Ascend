@@ -48,6 +48,9 @@ var index: int = 0
 ## Falso enquanto o roteiro quer a luta só do protagonista (o tutorial de combate): ele
 ## não escolhe infectado para atacar.
 var fights: bool = true
+## Diz se o lugar tem conversa com ele agora. Sem nada definido, sempre tem. Sem conversa
+## (ou no meio de uma luta), o aviso "Falar" não aparece, para não prometer o que não há.
+var talk_available: Callable = Callable()
 
 var _senses: CompanionSenses = CompanionSenses.new()
 var _enemy: Infected
@@ -117,6 +120,18 @@ func take_hit(hit: HitInfo) -> bool:
 	return true
 
 
+## Liga ou desliga a conversa com ele, conforme `talk_available` e a luta. Caído, a
+## interação é a de levantar e fica sempre ligada. O(1), mais o custo de `talk_available`.
+func refresh_talk() -> void:
+	if brain == null or brain.is_downed():
+		return
+	var can := not brain.is_fighting()
+	if can and talk_available.is_valid():
+		can = bool(talk_available.call())
+	if _interactable.enabled != can:
+		_interactable.enabled = can
+
+
 ## Levanta o companheiro caído (CB08). Devolve falso se ele não estava caído.
 func revive() -> bool:
 	if brain == null or not brain.revive():
@@ -126,6 +141,7 @@ func revive() -> bool:
 	_interactable.hold_time = 0.0
 	_interactable.interact_priority = TALK_PRIORITY
 	_stuck_time = 0.0
+	refresh_talk()
 	revived.emit()
 	GameLog.info("party", "%s está de pé de novo." % data.display_name)
 	return true
@@ -142,6 +158,7 @@ func _physics_process(delta: float) -> void:
 	_frame += 1
 	if (_frame + index * 2) % PERCEPTION_INTERVAL == 0:
 		_perceive()
+		refresh_talk()
 	_fill_senses()
 	var event := brain.tick(delta, _senses)
 	_move(delta)
@@ -257,6 +274,7 @@ func _go_down() -> void:
 	collision_layer = 0
 	velocity = Vector2.ZERO
 	_enemy = null
+	_interactable.enabled = true
 	_interactable.prompt = REVIVE_PROMPT
 	_interactable.hold_time = data.revive_hold_time
 	_interactable.interact_priority = REVIVE_PRIORITY

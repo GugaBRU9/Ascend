@@ -147,7 +147,7 @@ func _build() -> void:
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	margin.add_child(column)
 	var background := StyleBoxFlat.new()
-	background.bg_color = Palette.PANEL_BACKGROUND
+	background.bg_color = Palette.DIALOGUE_BACKGROUND
 	background.border_color = Palette.TEXT
 	background.set_border_width_all(1)
 	background.set_content_margin_all(16.0)

@@ -6,6 +6,11 @@ extends FlowCase
 const APARTMENT: PackedScene = preload("res://src/places/apartamento.tscn")
 const BUILDING: PackedScene = preload("res://src/places/predio.tscn")
 const STREET: PackedScene = preload("res://src/places/rua_de_casa.tscn")
+const AFTERNOON_HOME: PackedScene = preload("res://src/places/apartamento_tarde.tscn")
+const SIEGED_HOME: PackedScene = preload("res://src/places/apartamento_cerco.tscn")
+## Ao lado da cama, no quarto, e na frente da porta de saída, em metros.
+const BEDSIDE_M := Vector2(2.6, 1.6)
+const FRONT_DOOR_M := Vector2(13.0, 9.6)
 ## A abertura do apartamento inteira, em passos de física, com folga.
 const OPENING_FRAMES: int = 280
 
@@ -30,6 +35,26 @@ func test_the_apartment_opens_in_the_dark_and_hands_over_control() -> void:
 	assert_false(level.cutscene.is_covered(), "a tela clareia")
 	assert_true(level.cutscene.has_control(), "e o controle volta")
 	assert_eq(level.cutscene.title_text(), "", "o letreiro some")
+
+
+func test_the_bedroom_opens_onto_the_living_room() -> void:
+	# A estante da TV já tampou a única porta do quarto: nada no mapa pode fechar o caminho
+	# da cama até a porta de saída, nas três versões do apartamento.
+	for scene: PackedScene in [APARTMENT, AFTERNOON_HOME, SIEGED_HOME]:
+		Session.start_new(0, false)
+		var level := open_level(scene)
+		await frames(Navigator.BUILD_DELAY_FRAMES + 3)
+		var grid := level.navigator.grid
+		assert_true(grid != null, "o mapa de caminhos de %s fica pronto" % level.name)
+		if grid != null:
+			var goals := PackedInt32Array([grid.index_at(FRONT_DOOR_M)])
+			var field := FlowField.new(grid, goals)
+			assert_true(
+				field.distance_at(grid.index_at(BEDSIDE_M)) >= 0,
+				"em %s dá para ir da cama até a porta de saída" % level.name
+			)
+		level.queue_free()
+		await frames(2)
 
 
 func test_breakfast_and_the_coffee_unlock_the_door() -> void:

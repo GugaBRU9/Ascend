@@ -148,6 +148,115 @@ func test_objects_come_before_small_talk() -> void:
 	assert_eq(prompt.text(), "[E] segure: Levantar", "levantar quem caiu vem antes de tudo (CB08)")
 
 
+func test_bubbles_and_prompt_do_not_cover_each_other() -> void:
+	# O Caio está ao lado do protagonista: os dois balões cairiam no mesmo lugar.
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	world.add_child(prompt)
+	await frames(4)
+	var older := SpeechBubble.say_on(_player, "Uma fala comprida do protagonista, em duas linhas.")
+	await frames(2)
+	var newer := SpeechBubble.say_on(_caio, "E o Caio responde logo em seguida.")
+	await frames(3)
+	var older_rect := older.world_rect()
+	var newer_rect := newer.world_rect()
+	assert_false(older_rect.intersects(newer_rect), "dois balões ao mesmo tempo não se cobrem")
+	assert_true(newer_rect.end.y <= older_rect.position.y, "a fala mais nova sobe acima da outra")
+	assert_eq(prompt.text(), "[E] Falar", "o Caio está ao alcance")
+	var label := prompt.get_child(0) as Label
+	var prompt_rect := Rect2(label.global_position, label.size)
+	assert_false(prompt_rect.intersects(older_rect), "o aviso não fica em cima de um balão")
+	assert_false(prompt_rect.intersects(newer_rect), "de nenhum dos dois")
+	older.dismiss()
+	newer.dismiss()
+	await frames(2)
+	assert_true(label.position.y < 0.0, "sem balões, o aviso volta para cima do alvo")
+
+
+func test_the_prompt_does_not_cover_a_player_above_the_target() -> void:
+	# Quem sobe uma escada fica acima do ponto dela: o aviso sobe junto, sem cobri-lo.
+	_spawn_board(START + Vector2(0.0, 1.0))
+	_caio.global_position = (START + Vector2(4.0, 0.0)) * GameConfig.PX_PER_M
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	world.add_child(prompt)
+	await frames(8)
+	assert_eq(prompt.text(), "[E] Examinar", "o quadro abaixo está ao alcance")
+	var label := prompt.get_child(0) as Label
+	var player_top := _player.global_position.y - GameConfig.to_px(_player.body_radius_m())
+	assert_true(
+		label.global_position.y + label.size.y <= player_top,
+		"o aviso fica acima do protagonista, e não em cima dele"
+	)
+
+
+func test_the_prompt_hides_while_a_cutscene_holds_the_controls() -> void:
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	world.add_child(prompt)
+	await frames(8)
+	assert_eq(prompt.text(), "[E] Falar", "no controle, o aviso aparece")
+	_player.controls_enabled = false
+	await frames(2)
+	assert_eq(prompt.text(), "", "numa cena sem controle, o aviso some")
+	assert_false((prompt.get_child(0) as Label).visible, "nem o texto fica na tela")
+	_player.controls_enabled = true
+	await frames(2)
+	assert_eq(prompt.text(), "[E] Falar", "e volta com o controle")
+
+
+func test_a_short_line_gets_a_small_bubble() -> void:
+	var short := SpeechBubble.say_on(_caio, "Tá.")
+	var long := SpeechBubble.say_on(_player, "Uma fala comprida, que precisa quebrar em linhas.")
+	await frames(2)
+	assert_true(
+		short.world_rect().size.x < SpeechBubble.MAX_WIDTH_PX * 0.5,
+		"uma fala curta não ganha um balão largo e vazio"
+	)
+	assert_true(
+		long.world_rect().size.x >= SpeechBubble.MAX_WIDTH_PX,
+		"uma fala longa vai até a largura máxima e quebra"
+	)
+
+
+func test_no_talk_prompt_when_the_place_has_nothing_to_say() -> void:
+	# Um "Falar" que não abre nada promete o que não há: sem conversa, nada de aviso.
+	var has_talk: Array[bool] = [false]
+	_caio.talk_available = func() -> bool: return has_talk[0]
+	_caio.refresh_talk()
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	world.add_child(prompt)
+	await frames(8)
+	assert_eq(prompt.text(), "", "sem conversa no lugar, o Caio não mostra 'Falar'")
+	has_talk[0] = true
+	await frames(Companion.PERCEPTION_INTERVAL + 2)
+	assert_eq(prompt.text(), "[E] Falar", "com conversa, o aviso volta")
+	has_talk[0] = false
+	_caio.take_hit(enemy_hit(999.0))
+	await frames(8)
+	assert_eq(prompt.text(), "[E] segure: Levantar", "caído, ele sempre pode ser levantado")
+
+
+func test_the_prompt_hides_while_the_dialogue_is_open() -> void:
+	var prompt := InteractionPrompt.new()
+	prompt.player = _player
+	world.add_child(prompt)
+	await frames(8)
+	assert_eq(prompt.text(), "[E] Falar", "antes da conversa, o aviso aparece")
+	await tap(InputScheme.INTERACT)
+	assert_true(_box.is_open(), "a conversa abre")
+	assert_eq(prompt.text(), "", "com a caixa aberta, o aviso some")
+	assert_false((prompt.get_child(0) as Label).visible, "nem o texto fica na tela")
+	for _try: int in 30:
+		if not _box.is_open():
+			break
+		await _confirm(InputScheme.INTERACT)
+	assert_false(_box.is_open(), "a conversa termina")
+	await frames(2)
+	assert_eq(prompt.text(), "[E] Falar", "e o aviso volta")
+
+
 func test_a_fallen_companion_does_not_talk() -> void:
 	_caio.take_hit(enemy_hit(999.0))
 	await frames(8)

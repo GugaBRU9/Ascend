@@ -246,10 +246,16 @@ func _refresh() -> void:
 		"Arma: %s     Atalhos: %s     %s" % [_weapon_name(), _quick_text(), _supplies_text()]
 	)
 	if stack != null and _in_detail:
-		_detail_title.text = (
-			"%s · mochila de %s" % [stack.label(), _group[cursor.backpack].display_name]
-		)
+		_detail_title.text = "%s · %s" % [stack.label(), owner_text(_group[cursor.backpack])]
 		_detail_text.text = stack.item.description
+
+
+## De quem é a mochila, do jeito que o título do item diz: "sua mochila" para o
+## protagonista, "mochila de Lia" para os outros. O(1).
+static func owner_text(survivor: Survivor) -> String:
+	if survivor.id == Player.SURVIVOR_ID:
+		return "sua mochila"
+	return "mochila de %s" % survivor.display_name
 
 
 func _current_group() -> Array[Survivor]:
