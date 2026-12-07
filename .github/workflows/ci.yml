@@ -48,7 +48,8 @@ jobs:
 
       - name: Testes
         run: |
-          godot --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/tests.log" 2>&1 || true
+          # O limite de tempo garante o log mesmo se a engine travar.
+          timeout 300 godot --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/tests.log" 2>&1 || true
           cat "$RUNNER_TEMP/tests.log"
           tools/ci_check_log.sh "$RUNNER_TEMP/tests.log" "Testes" "RESULTADO: OK"
 
@@ -70,7 +71,7 @@ jobs:
         if: ${{ !cancelled() }}
         run: |
           mkdir -p "$RUNNER_TEMP/capturas"
-          xvfb-run -a -s "-screen 0 1280x720x24" \
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" \
             godot --path . --rendering-driver opengl3 --fixed-fps 60 \
             res://tests/visual/visual_check.tscn -- --out="$RUNNER_TEMP/capturas" \
             > "$RUNNER_TEMP/capturas.log" 2>&1 || true

@@ -6,6 +6,9 @@ extends RefCounted
 ## simulam a entrada e deixam a física andar. É criado por `tests/run_tests.gd`.
 
 const TEST_DIRS: Array[String] = ["res://tests/unit", "res://tests/flow"]
+## Quadros que um teste pode levar. Um erro de execução depois de um `await` abandona o
+## teste no meio, e sem este limite o executor esperaria para sempre.
+const TEST_FRAME_LIMIT: int = 3600
 
 var _failures: PackedStringArray = PackedStringArray()
 var _test_count: int = 0
@@ -46,14 +49,38 @@ func _run_case(case: TestCase, file_name: String, tree: SceneTree) -> void:
 		if case.has_method("before_each"):
 			case.call("before_each")
 		var checks_before := case.checks
-		await case.call(method_name)
+		var finished := await _run_with_limit(case, method_name, tree)
+		if not finished:
+			_failures.append(
+				(
+					"%s::%s: não terminou em %d quadros (erro de execução ou espera sem fim)."
+					% [file_name, method_name, TEST_FRAME_LIMIT]
+				)
+			)
 		# Um teste interrompido por erro de execução não chega às verificações.
-		if case.checks == checks_before:
+		elif case.checks == checks_before:
 			_failures.append("%s::%s: não fez nenhuma verificação." % [file_name, method_name])
 		if flow != null:
 			await flow.end_flow()
 	_check_count += case.checks
 	_failures.append_array(case.failures)
+
+
+# Roda o teste sem esperar por ele direto: espera quadros até ele avisar que acabou ou
+# até o limite. Devolve falso se ele não acabou.
+func _run_with_limit(case: TestCase, method_name: String, tree: SceneTree) -> bool:
+	var state := {"done": false}
+	_call_and_mark(case, method_name, state)
+	var waited := 0
+	while not state["done"] and waited < TEST_FRAME_LIMIT:
+		await tree.process_frame
+		waited += 1
+	return state["done"]
+
+
+func _call_and_mark(case: TestCase, method_name: String, state: Dictionary) -> void:
+	await case.call(method_name)
+	state["done"] = true
 
 
 func _test_files() -> PackedStringArray:

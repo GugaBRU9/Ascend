@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 6 da ordem de construção e a primeira parte da 7:
+Etapas 1 a 7 da ordem de construção:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -31,12 +31,12 @@ Etapas 1 a 6 da ordem de construção e a primeira parte da 7:
    e, para cada item, as ações: usar em alguém, passar, pôr num atalho e largar. Quatro
    atalhos usam um item sem abrir o menu. Descansar gasta 1 de água e 1 de comida por
    pessoa e devolve a vida.
-7. Crafting da cozinha (CR05, CR09 a CR11 e UI03), primeira parte da etapa 7: a geladeira
-   e o armário dão os ingredientes da cena 1; o fogão e o balcão abrem a tela de
-   crafting, onde se escolhem até 4 itens e se combina. Não há lista de receitas: dá
-   certo ou o protagonista diz por que não deu. O que dá certo vai para o catálogo de
-   descobertas, no Diário, e os pratos podem ser comidos pela aba Mochila. O encaixe de
-   fragmentos nas armas é a segunda parte da etapa 7.
+7. Crafting da cozinha e engaste (CR01 a CR11 e UI03). Na cozinha da cena 1, a geladeira
+   e o armário dão os ingredientes; o fogão e o balcão abrem a tela de crafting, onde se
+   escolhem até 4 itens e se combina. Não há lista de receitas: dá certo ou o
+   protagonista diz por que não deu. No engaste, a bancada encaixa fragmentos no núcleo
+   da arma; cada fragmento tem um dos 9 tipos, um gatilho e um poder. O que dá certo nos
+   dois vai para o catálogo de descobertas, no Diário.
 
 O jogo abre no menu principal. "Novo jogo" leva a uma sala de testes, não ao mundo do
 jogo. Nela, o protagonista começa com Caio e Lia ao lado, e uma leva de três infectados
@@ -49,7 +49,8 @@ No lado direito da sala há itens no chão, um colchonete e uma torneira. O colc
 torneira são provisórios: servem para conferir o descanso e os recipientes até os pontos
 de descanso existirem (etapa 9). Junto à parede de cima fica a cozinha: geladeira,
 armário, fogão e balcão. Na sala, a geladeira e o armário nunca esvaziam e uma
-combinação errada não gasta nada.
+combinação errada não gasta nada. Perto do colchonete ficam a bancada, uma caixa com
+fragmentos de vários tipos e uma caixa de sucata para desmontar.
 
 Do menu principal, Continuar, Carregar e Importar ou exportar save aparecem apagados até
 o salvamento existir (etapa 9). As abas do Personagem mostram só o que o jogo já tem: a
@@ -99,6 +100,46 @@ recusado, com os problemas no log.
 
 Comer um prato não devolve vida (SB04). O catálogo de descobertas ainda não é salvo.
 
+## Engaste
+
+A arma do protagonista tem um núcleo com encaixes em fileira. A raridade diz quantos
+encaixes e quanta energia ele tem; cada fragmento gasta tanta energia quanto o seu poder.
+
+| Raridade | Encaixes | Energia |
+| --- | --- | --- |
+| Comum | 3 | 5 |
+| Incomum | 4 | 7 |
+| Raro | 5 | 9 |
+| Lendário | 6 | 12 |
+
+O gatilho diz quando o fragmento age: Passivo é um bônus fixo (ou um efeito em cada
+golpe que acerta); Ao atacar, Ao receber dano e Periódico (a cada 6 s em combate) soltam
+um pulso, com tempo de espera.
+
+| Tipo | Passivo | Pulso |
+| --- | --- | --- |
+| Velocidade | +4% de movimento e de ataque por poder | 4 s de +12% por poder |
+| Força | +6% de dano por poder | 4 s de +15% de dano por poder |
+| Vigor | -5% de dano recebido por poder | Recupera 5 de vida por poder |
+| Mente | Esquiva recarrega 8% mais rápido por poder | Devolve uma carga de esquiva |
+| Fogo | Golpes queimam (2 de dano/s por poder, 3 s) | Queima quem está a até 2,5 m |
+| Energia | Golpes saltam para outro infectado (25% do dano por poder) | Atordoa quem está a até 2,5 m |
+| Água | Golpes deixam o alvo 15% mais lento por poder | Cura e deixa quem está perto mais lento |
+| Terra | -4% de dano recebido e golpes empurram | Empurra quem está a até 2,5 m |
+| Ar | +0,12 m de alcance por poder | 4 s de alcance a mais |
+
+Fragmentos em encaixes vizinhos combinam: Fogo com Ar espalha a queimadura para quem
+está perto do alvo; Água com Energia solta um choque a cada 4 golpes; Terra com Força
+faz o golpe carregado derrubar também quem está perto. Todos os encaixes com o mesmo
+tipo ativam a ressonância, que multiplica os efeitos dele por 1,5. Os bônus têm limites
+(por exemplo, no máximo +40% de velocidade e -50% de dano recebido). Tirar um
+fragmento custa um poder; um de poder 1 se desfaz. Os números ficam em
+`data/crafting/fragmentos.tres`.
+
+O infectado comum deixa fragmentos de Força ou Vigor (35% das vezes), e o cão, de
+Velocidade ou Ar (50%). O isqueiro, o rádio quebrado e a bússola se desmontam, pela aba
+Mochila, em fragmentos de Fogo, Energia e Mente. O núcleo ainda não é salvo (etapa 9).
+
 ## Opções
 
 As opções ficam em `user://opcoes.json` e são gravadas a cada mudança. O arquivo é só
@@ -143,7 +184,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | Mirar | Cursor do mouse | Analógico esquerdo |
 | Golpe (até 3 em sequência) | Botão esquerdo do mouse | X |
 | Golpe carregado | Segurar o botão esquerdo e soltar | Segurar X e soltar |
-| Interagir (ligar o alarme, examinar, falar, abrir a geladeira, usar o fogão) | E | Y |
+| Interagir (ligar o alarme, examinar, falar, abrir a geladeira, usar o fogão ou a bancada) | E | Y |
 | Levantar um companheiro caído | Segurar E por 2 s | Segurar Y por 2 s |
 | Diálogo: avançar e confirmar | E, botão esquerdo do mouse ou Enter | Y ou X |
 | Diálogo: trocar de opção | W e S, ou as setas | Analógico esquerdo |
@@ -169,10 +210,11 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/companions` | Companheiros: dados, comportamento, corpo, aparência e o grupo |
 | `src/story` | O que a história guarda: marcos, escolhas, confiança e o objetivo atual |
 | `src/items` | Itens: dados, pilhas, mochila, catálogo, atalhos, uso, os itens no chão e os lugares que guardam itens |
-| `src/crafting` | Crafting: livro de receitas, regras, estações e a aplicação de uma tentativa às mochilas |
+| `src/crafting` | Crafting da cozinha (livro de receitas, estações) e engaste (fragmentos, núcleo, efeitos em jogo) |
+| `src/evolution` | Os 9 tipos de evolução, usados pelo engaste e, na etapa 8, pela evolução |
 | `src/survival` | Ferimentos, a ficha de cada pessoa do grupo e a regra do descanso |
 | `src/hud` | HUD contextual: as regras de quando cada elemento aparece e os elementos |
-| `src/menus` | Menu principal, Pausa, Opções, Personagem, a tela de crafting e as peças comuns dos menus |
+| `src/menus` | Menu principal, Pausa, Opções, Personagem, a tela de crafting, a bancada e as peças comuns dos menus |
 | `src/settings` | Opções do jogo: valores, validação, aplicação e gravação |
 | `src/dialogue` | Diálogos: dados, leitura dos arquivos e condução da conversa |
 | `src/enemies` | Infectados: dados, comportamento, corpo, aparência, hordas e o campo que os guarda |
