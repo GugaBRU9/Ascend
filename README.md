@@ -304,6 +304,20 @@ O arquivo é conferido por inteiro ao ser lido, e qualquer campo desconhecido, t
 ou trecho que não existe faz o diálogo ser recusado, com a lista dos problemas no log. O
 formato está descrito no começo de `src/dialogue/dialogue_loader.gd`.
 
+## Como jogar sem o Godot
+
+Cada verificação do GitHub gera os executáveis, já conferidos: na aba Actions, abra a
+execução mais recente e baixe `Fragmentos-windows` ou `Fragmentos-linux` em Artifacts.
+
+- Windows: extraia e dê dois cliques em `Fragmentos.exe`. Se aparecer "O Windows protegeu
+  o computador", clique em "Mais informações" e em "Executar assim mesmo" (o arquivo não
+  tem assinatura digital).
+- Linux: extraia e rode `./Fragmentos.x86_64`.
+
+Um arquivo só, sem instalação. `--verificar` faz o jogo passar sozinho por todos os
+lugares, ler todos os dados e fechar, com "VERIFICAÇÃO: OK" no fim (o CI faz isso no
+Linux e num Windows de verdade, com e sem janela).
+
 ## Como abrir
 
 1. Instale o Godot 4.7 estável (versão padrão, sem .NET).
@@ -322,6 +336,8 @@ Se o executável do Godot não se chamar `godot`, informe o caminho:
 | `make capturas` | Passa pelo menu principal, joga a sala de testes sozinho e visita os lugares do prólogo, salvando capturas de tela em `build/capturas` |
 | `make lint` | Verifica sintaxe, estilo e formatação do GDScript (gdtoolkit) e procura ciclos de dependência entre os scripts |
 | `make format` | Formata o GDScript |
+| `make exportar` | Gera os executáveis do Linux e do Windows em `build/` (precisa dos modelos de exportação do Godot 4.7) |
+| `make verificar` | Exporta e roda a autoverificação no executável do Linux |
 
 ## Controles
 

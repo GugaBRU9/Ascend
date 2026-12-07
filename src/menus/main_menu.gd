@@ -70,6 +70,10 @@ func _init() -> void:
 func _ready() -> void:
 	# Quem chega aqui vindo do jogo pausado não traz a pausa junto.
 	GamePause.reset()
+	if ReleaseCheck.requested():
+		visible = false
+		add_child(ReleaseCheck.new())
+		return
 	InputDevice.device_changed.connect(_on_device_changed)
 	_refresh_enabled()
 	_list.select_first()

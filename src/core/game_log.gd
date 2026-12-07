@@ -17,6 +17,9 @@ const LEVEL_LABELS: Dictionary = {
 
 ## Nível mais detalhado que ainda é registrado.
 var verbosity: Level = Level.INFO
+## Quantos erros foram registrados nesta sessão (a autoverificação usa para decidir se
+## passou).
+var errors_logged: int = 0
 
 var _file: FileAccess = null
 var _sanitizer: LogSanitizer = LogSanitizer.new()
@@ -40,6 +43,7 @@ func _exit_tree() -> void:
 
 
 func error(tag: String, message: String) -> void:
+	errors_logged += 1
 	_write(Level.ERROR, tag, message)
 
 

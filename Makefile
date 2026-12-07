@@ -8,7 +8,7 @@ else
 	VENV_BIN = .venv/bin
 endif
 
-.PHONY: run sala import test capturas lint format clean
+.PHONY: run sala import test capturas lint format exportar verificar clean
 
 # Abre o jogo na cena principal.
 run:
@@ -45,6 +45,17 @@ lint: $(VENV_BIN)/gdlint
 
 format: $(VENV_BIN)/gdlint
 	$(VENV_BIN)/gdformat src tests
+
+# Gera os executáveis do Linux e do Windows em build/ (precisa dos modelos de exportação
+# do Godot 4.7 instalados: Editor > Gerenciar modelos de exportação).
+exportar: import
+	mkdir -p build/linux build/windows
+	$(GODOT) --headless --path . --export-release "Linux" build/linux/Fragmentos.x86_64
+	$(GODOT) --headless --path . --export-release "Windows" build/windows/Fragmentos.exe
+
+# Roda a autoverificação no executável do Linux exportado.
+verificar: exportar
+	build/linux/Fragmentos.x86_64 --headless --verificar
 
 clean:
 	rm -rf .venv .godot build
