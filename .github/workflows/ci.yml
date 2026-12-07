@@ -70,9 +70,10 @@ jobs:
       - name: Diagnostico temporario de vazamento
         if: ${{ !cancelled() }}
         run: |
-          godot --headless --verbose --path . --quit-after 120 res://src/world/test_arena.tscn > "$RUNNER_TEMP/vaz.log" 2>&1 || true
-          grep -iE "leak|still in use|Orphan|instance" "$RUNNER_TEMP/vaz.log" | sed 's/^/VAZ /' | head -400 || true
-
+          for f in src/core/json_values.gd src/save/save_game.gd src/save/session.gd src/survival/survivor.gd src/items/backpack.gd src/evolution/evolution_state.gd src/player/player.gd src/save/save_director.gd src/survival/rest_point.gd src/menus/rest_menu.gd src/ui/death_screen.gd src/menus/game_menus.gd src/world/test_arena.gd src/companions/party.gd src/story/objective.gd src/items/quick_slots.gd src/survival/injury_set.gd src/items/item_catalog.gd; do
+            n=$(godot --headless --path . -s res://tools/diag_load.gd -- "res://$f" 2>&1 | grep -oE "[0-9]+ ObjectDB instances" || echo "0 ObjectDB")
+            echo "VAZ $f => $n"
+          done
       - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
         run: |
