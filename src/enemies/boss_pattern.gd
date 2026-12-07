@@ -67,6 +67,13 @@ func bind(boss: Infected, noise: NoiseBus) -> void:
 	if boss == null or boss.data == null:
 		GameLog.error("chefe", "BossPattern sem chefe: os ataques não mudam.")
 		return
+	# Dados lidos de arquivo são os mesmos para todo infectado do tipo: mudar o golpe aqui
+	# mudaria o de todos. Só uma cópia (sem caminho) serve.
+	if not boss.data.resource_path.is_empty():
+		GameLog.error(
+			"chefe", "BossPattern recusou dados compartilhados: %s." % boss.data.resource_path
+		)
+		return
 	_boss = boss
 	_noise = noise
 	_base_chase_speed = boss.data.chase_speed

@@ -50,7 +50,8 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
    permadeath, apaga o save. Os saves podem ser exportados e importados por uma pasta,
    sem internet.
 
-10. Prólogo jogável, em andamento. Prontas as cenas 1 a 11, o prólogo inteiro:
+10. Prólogo jogável e o bairro aberto. Prontas as cenas 1 a 11, o prólogo inteiro, e o
+    bairro depois dele:
     - Cena 1, o apartamento: o crafting do café da manhã.
     - Cena 2, o caminho: a conversa com a Dona Zélia, com escolha, e o ônibus que chega
       ao ponto.
@@ -82,8 +83,15 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
       fica), a conversa do Caio, o portão que cede, o surto contra a Dona Zélia (câmera
       lenta, o protagonista mais rápido) e a escada segurada contra a horda.
     - Cena 11, o terraço: a cidade vista do alto, o anoitecer e a mancha no braço, que abre
-      a tela de evolução pela primeira vez. O fim do prólogo fecha o trecho jogável por
-      enquanto; o bairro aberto vem a seguir.
+      a tela de evolução pela primeira vez.
+    - O bairro aberto, na manhã do dia 2: a missão da comida no supermercado, com o
+      Açougueiro no açougue dos fundos (o chefe: cutelada, investida que o deixa tonto se
+      bater na parede e berro que chama mais infectados; fase 2 abaixo da metade da
+      vida), e três missões secundárias: a insulina para a igreja, a bateria para a
+      oficina e a água para a escola. A passageira do ônibus e o homem do carro voltam se
+      foram ajudados; senão, outras pessoas pedem, e o homem do carro anda virado no posto
+      de gasolina (RF13). Três pontos de descanso, o sino da igreja para distrair, a aba
+      Mapa com o desenho do lugar e o Diário com as missões e as pessoas.
 
 O jogo abre no menu principal. "Novo jogo" começa o prólogo no apartamento, às 6h40 do
 dia 0: a tela abre no escuro, com a data, e o objetivo é tomar café da manhã. Comer algo

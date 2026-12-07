@@ -22,6 +22,8 @@ const CONTENT_SIZE := Vector2(860.0, 340.0)
 const NO_OBJECTIVE: String = "Sem objetivo no momento."
 ## A única região do MVP (RF03).
 const REGION: String = "Região 1: o bairro, o campus e as ruas entre eles"
+## O maior tamanho de uma linha de texto das abas, para ela não alargar o menu.
+const MAX_LINE_LENGTH: int = 110
 ## Quantas descobertas a aba Diário mostra, das mais recentes.
 const CATALOG_LINES: int = 4
 
@@ -211,7 +213,7 @@ func _map_lines() -> PackedStringArray:
 	var lines := PackedStringArray([_objective_line(), REGION])
 	var places := Story.state.visited_places()
 	if not places.is_empty():
-		lines.append("Lugares: %s" % ", ".join(places))
+		lines.append(_recent_list("Lugares: ", places))
 	if map != null:
 		var points := ", ".join(map.rest_names) if not map.rest_names.is_empty() else "nenhum"
 		lines.append("%s. Pontos de descanso descobertos: %s." % [map.place_name, points])
@@ -241,6 +243,20 @@ func _objective_line() -> String:
 	return "Objetivo: %s" % Story.objective.text
 
 
+# `prefix` seguido dos nomes mais recentes que cabem numa linha; os mais antigos viram "…".
+static func _recent_list(prefix: String, names: PackedStringArray) -> String:
+	var shown := PackedStringArray()
+	var length := prefix.length()
+	for index: int in range(names.size() - 1, -1, -1):
+		var extra := names[index].length() + (2 if not shown.is_empty() else 0)
+		if not shown.is_empty() and length + extra + 3 > MAX_LINE_LENGTH:
+			shown.insert(0, "…")
+			break
+		shown.insert(0, names[index])
+		length += extra
+	return prefix + ", ".join(shown)
+
+
 # O grupo primeiro, depois quem o protagonista conheceu pelo caminho (RF13).
 func _people() -> String:
 	var names := PackedStringArray()
@@ -250,4 +266,12 @@ func _people() -> String:
 	for person: String in Story.state.people():
 		if not names.has(person):
 			names.append(person)
-	return ", ".join(names) if not names.is_empty() else "ninguém ainda"
+	if names.is_empty():
+		return "ninguém ainda"
+	# O grupo fica sempre; quem não couber na linha vira "…".
+	var text := ", ".join(names)
+	var room := MAX_LINE_LENGTH - "Pessoas: ".length()
+	if text.length() > room:
+		var cut := text.rfind(", ", room - 3)
+		text = text.left(cut if cut > 0 else room - 3) + ", …"
+	return text

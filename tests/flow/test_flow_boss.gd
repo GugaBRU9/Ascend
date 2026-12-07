@@ -65,3 +65,13 @@ func _pattern(boss: Infected, bus: NoiseBus) -> BossPattern:
 	world.add_child(pattern)
 	pattern.bind(boss, bus)
 	return pattern
+
+
+func test_shared_data_is_refused() -> void:
+	var player := spawn_player(Vector2(5.0, 5.0))
+	var field := spawn_field(player)
+	var shared := load(BOSS_PATH) as InfectedData
+	var boss := field.spawn(shared, Vector2(9.0, 5.0))
+	var pattern := _pattern(boss, null)
+	assert_true(pattern.boss() == null, "os dados do arquivo valem para todos: recusa")
+	assert_eq(shared.attack_range, 1.9, "e não muda nada neles")

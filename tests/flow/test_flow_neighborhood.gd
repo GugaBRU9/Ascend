@@ -182,6 +182,8 @@ func test_the_map_and_journal_tabs() -> void:
 	menu.close_menu()
 	await frames(10)
 	level.director.discover(level.piece("Portaria") as RestPoint)
+	for index: int in 30:
+		Story.state.visit(StringName("lugar_%d" % index), "Um lugar comprido número %d" % index)
 	(level.piece("Nair") as Npc).talked.emit(level.player)
 	await frames(2)
 	await finish_dialogue(level, 1)
@@ -192,6 +194,14 @@ func test_the_map_and_journal_tabs() -> void:
 		"o descanso descoberto aparece"
 	)
 	assert_eq(menu.map_tab().map().rest_names.size(), 1, "e no desenho")
+	for line: String in menu.tab_lines():
+		assert_true(line.length() <= CharacterMenu.MAX_LINE_LENGTH, "nenhuma linha alarga o menu")
+	var places := ""
+	for line: String in menu.tab_lines():
+		if line.begins_with("Lugares: "):
+			places = line
+	assert_true(places.begins_with("Lugares: …"), "com muitos lugares, os antigos viram …")
+	assert_true(places.ends_with("número 29"), "e ficam os mais recentes")
 	menu.close_menu()
 	await frames(10)
 	menu.open_tab(CharacterMenu.Tab.JOURNAL)

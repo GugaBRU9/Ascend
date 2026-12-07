@@ -83,12 +83,6 @@ static func journal_lines(state: StoryState) -> PackedStringArray:
 	return lines
 
 
-## Volta a ler os arquivos na próxima consulta (para os testes).
-static func reload() -> void:
-	_loaded = false
-	_quests.clear()
-
-
 static func _ensure_loaded() -> void:
 	if _loaded:
 		return
