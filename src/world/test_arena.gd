@@ -408,8 +408,7 @@ func _build_party(navigator: Navigator) -> void:
 			continue
 		companion.talk_requested.connect(_on_talk_requested.bind(entry["dialogue"] as String))
 		if data.id == LIA_ID:
-			# Lido na hora: um save carregado troca o `Story.state` inteiro.
-			companion.revived.connect(func() -> void: Story.state.set_flag(LIA_REVIVED_FLAG))
+			companion.revived.connect(_on_lia_revived)
 
 
 func _build_board() -> void:
@@ -589,3 +588,9 @@ func _rect_visual(size_m: Vector2, color: Color, outline: Color) -> PlaceholderR
 	visual.color = color
 	visual.outline = outline
 	return visual
+
+
+# Lido na hora: um save carregado troca o `Story.state` inteiro. Um método, não um lambda:
+# um lambda que lê uma constante do próprio script prende o script e vaza na saída.
+func _on_lia_revived() -> void:
+	Story.state.set_flag(LIA_REVIVED_FLAG)
