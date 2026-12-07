@@ -62,6 +62,18 @@ func open_crafting(station: CraftStation) -> bool:
 	return crafting.open_station(station)
 
 
+## Abre a aba Evolução com a redistribuição de pontos liberada (RF05.1 e SB11), se nenhum
+## menu ou diálogo está aberto. Os pontos de descanso chamam isto.
+func open_respec() -> bool:
+	if is_any_open() or GamePause.is_paused():
+		return false
+	character.respec_allowed = true
+	if character.open_tab(CharacterMenu.Tab.EVOLUTION):
+		return true
+	character.respec_allowed = false
+	return false
+
+
 ## Abre a bancada do engaste, se nenhum menu ou diálogo está aberto.
 func open_socket() -> bool:
 	if is_any_open() or GamePause.is_paused():

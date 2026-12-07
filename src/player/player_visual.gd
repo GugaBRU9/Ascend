@@ -48,6 +48,9 @@ func _ready() -> void:
 		return
 	_dust = _build_dust()
 	add_child(_dust)
+	var flash := AbilityFlash.new()
+	add_child(flash)
+	flash.listen_to(_player)
 	_player.dodge_started.connect(_on_dodge_started)
 	_player.turned_sharply.connect(_emit_dust)
 	_player.traversal_started.connect(_on_traversal_started)

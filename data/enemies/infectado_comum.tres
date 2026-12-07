@@ -8,3 +8,4 @@ display_name = "Infectado"
 injury_chance = 0.1
 fragment_types = PackedStringArray("forca", "vigor")
 fragment_chance = 0.35
+experience = 12

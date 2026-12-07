@@ -28,6 +28,9 @@ signal quick_item_pressed(slot: int, used: bool)
 signal focus_changed(interactable: Interactable)
 ## Emitido quando um fragmento do engaste solta um pulso (CR01). `kind` é o tipo dele.
 signal gear_pulsed(kind: int)
+## Emitido quando uma habilidade é usada (RF12.4), com a direção da mira e quantos
+## infectados ela atingiu.
+signal ability_used(ability: AbilityData, direction: Vector2, hits: int)
 
 enum State { NORMAL, DODGING, TRAVERSING, DEAD }
 
@@ -46,6 +49,7 @@ const SURVIVOR_NAME: String = "Você"
 ## Distância em que um infectado atrás do grupo conta como combate, para os pulsos
 ## periódicos (CR01).
 const COMBAT_RANGE_M: float = 12.0
+const LEVEL_NOTICE: String = "Nível %d: +%d pontos"
 
 @export var tuning: MovementTuning
 @export var combat: CombatTuning
@@ -71,6 +75,12 @@ var enemy_field: EnemyField
 var focus: Interactable
 ## O engaste da arma em jogo: bônus, pulsos e reforços (CR01).
 var gear: GearEffects
+## Nível, experiência, pontos e habilidades equipadas (RF09 e RF12).
+var evolution: EvolutionState
+## O que os pontos de evolução dão agora.
+var evolution_bonuses: EvolutionBonuses = EvolutionBonuses.new()
+## As recargas das 2 habilidades e a Disparada em curso (CB07).
+var abilities: AbilityRuntime = AbilityRuntime.new()
 
 var _movement: MovementModel
 var _dodge: DodgeModel
@@ -120,6 +130,7 @@ func _ready() -> void:
 	gear = GearEffects.new()
 	gear.changed.connect(_apply_modifiers)
 	set_weapon_core(FragmentCore.new(weapon_rarity))
+	set_evolution(EvolutionState.new())
 	_buffer = InputBuffer.new(tuning.input_buffer_window)
 	_aim_assist = AimResolver.Assist.new(
 		tuning.aim_assist_range,
@@ -146,6 +157,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_grace_left = maxf(_grace_left - delta, 0.0)
 	_tick_gear(delta)
+	abilities.tick(delta)
 	var stick := Input.get_vector(
 		InputScheme.MOVE_LEFT, InputScheme.MOVE_RIGHT, InputScheme.MOVE_UP, InputScheme.MOVE_DOWN
 	)
@@ -220,7 +232,8 @@ func charge_ratio() -> float:
 func take_hit(hit: HitInfo) -> bool:
 	if state == State.DEAD or is_invulnerable() or _grace_left > 0.0:
 		return false
-	var applied := health.damage(hit.damage * gear.damage_taken_scale())
+	var scale := gear.damage_taken_scale() * evolution_bonuses.damage_taken_scale
+	var applied := health.damage(hit.damage * scale)
 	if applied <= 0.0:
 		return false
 	_grace_left = combat.hurt_grace_time
@@ -245,6 +258,44 @@ func set_weapon_core(core: FragmentCore) -> void:
 	survivor.weapon_core = core
 	core.changed.connect(_on_core_changed)
 	_on_core_changed()
+
+
+## Troca a evolução, por exemplo ao carregar um jogo salvo, e passa a acompanhar as
+## mudanças dela.
+func set_evolution(state: EvolutionState) -> void:
+	if state == null:
+		return
+	if evolution != null and evolution.changed.is_connected(_on_evolution_changed):
+		evolution.changed.disconnect(_on_evolution_changed)
+		evolution.leveled_up.disconnect(_on_leveled_up)
+	evolution = state
+	evolution.changed.connect(_on_evolution_changed)
+	evolution.leveled_up.connect(_on_leveled_up)
+	_on_evolution_changed()
+
+
+## Soma experiência (RF09); cada nível novo vira um aviso. Devolve os níveis ganhos.
+func gain_experience(amount: int) -> int:
+	if state == State.DEAD:
+		return 0
+	return evolution.gain_xp(amount)
+
+
+## Usa a habilidade do espaço `slot` (0 é Q ou LB, 1 é F ou RB). Falso se não há uma
+## liberada ali, se ela está recarregando ou se o personagem está ocupado: esquivando,
+## atravessando ou no meio de um golpe.
+func cast_ability(slot: int) -> bool:
+	var ability := AbilityCatalog.find(evolution.equipped(slot))
+	if ability == null or not evolution.is_unlocked(ability) or not abilities.is_ready(slot):
+		return false
+	if state != State.NORMAL or _attack.is_committed():
+		return false
+	var power := evolution_bonuses.ability_power(ability.type())
+	var hits := AbilityCaster.cast(ability, power, self, enemy_field)
+	abilities.start_cooldown(slot, ability.cooldown * evolution_bonuses.cooldown_scale)
+	_make_noise(ability.noise_radius)
+	ability_used.emit(ability, aim_direction, hits)
+	return true
 
 
 ## Devolve uma carga de esquiva na hora (o pulso de Mente). Falso se já estavam todas.
@@ -284,6 +335,10 @@ func _capture_presses() -> void:
 	for slot: int in InputScheme.QUICK_ITEMS.size():
 		if Input.is_action_just_pressed(InputScheme.QUICK_ITEMS[slot]):
 			use_quick_item(slot)
+	if Input.is_action_just_pressed(InputScheme.ABILITY_1):
+		cast_ability(0)
+	if Input.is_action_just_pressed(InputScheme.ABILITY_2):
+		cast_ability(1)
 
 
 func _update_aim(stick: Vector2) -> void:
@@ -381,7 +436,7 @@ func _resolve_strike(charged: bool) -> void:
 	var hit := HitInfo.new()
 	hit.origin = position_m()
 	hit.direction = _attack.strike_direction
-	hit.reach = weapon.reach + gear.reach_bonus()
+	hit.reach = weapon.reach + gear.reach_bonus() + evolution_bonuses.reach_bonus
 	hit.arc = deg_to_rad(weapon.arc_degrees)
 	hit.damage = _attack.strike_damage
 	hit.knocks_down = charged
@@ -551,12 +606,28 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 # arranhão, que diminui a vida máxima, é aplicado pela própria ficha.
 # Os ferimentos (SB05) e o engaste (CR01) mudam as mesmas escalas: elas se multiplicam.
 func _apply_modifiers() -> void:
+	var evo := evolution_bonuses
 	_dodge.recharge_time_scale = (
-		survivor.injuries.dodge_recharge_scale() * gear.dodge_recharge_scale()
+		survivor.injuries.dodge_recharge_scale()
+		* gear.dodge_recharge_scale()
+		* evo.dodge_recharge_scale
 	)
-	_attack.damage_scale = survivor.injuries.attack_damage_scale() * gear.damage_scale()
+	_attack.damage_scale = (
+		survivor.injuries.attack_damage_scale() * gear.damage_scale() * evo.damage_scale
+	)
 	_attack.charge_time_scale = survivor.injuries.charge_time_scale()
-	_attack.recovery_time_scale = gear.recovery_time_scale()
+	_attack.recovery_time_scale = gear.recovery_time_scale() * evo.recovery_time_scale
+
+
+func _on_evolution_changed() -> void:
+	evolution_bonuses = EvolutionBonuses.from_state(evolution)
+	health.bonus_max_health = evolution_bonuses.bonus_max_health
+	_apply_modifiers()
+
+
+func _on_leveled_up(level: int) -> void:
+	Notices.post(LEVEL_NOTICE % [level, evolution.tuning.points_per_level])
+	GameLog.info("player", "Nível %d." % level)
 
 
 func _on_core_changed() -> void:
@@ -575,7 +646,12 @@ func _tick_gear(delta: float) -> void:
 
 
 func _mode_speed() -> float:
-	return MovementMode.speed(mode, tuning) * gear.move_scale()
+	return (
+		MovementMode.speed(mode, tuning)
+		* gear.move_scale()
+		* evolution_bonuses.move_scale
+		* abilities.move_scale()
+	)
 
 
 func _die() -> void:

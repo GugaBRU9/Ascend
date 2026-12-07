@@ -62,3 +62,15 @@ func test_revive_brings_back_with_part_of_the_health() -> void:
 	assert_almost(_health.current, 50.0, "volta com a parte pedida da vida máxima")
 	assert_false(_health.is_dead(), "e está vivo de novo")
 	assert_almost(_health.damage(10.0), 10.0, "depois de levantado, volta a receber dano")
+
+
+func test_bonus_max_health_raises_both() -> void:
+	_health.damage(30.0)
+	_health.bonus_max_health = 20.0
+	assert_almost(_health.max_health(), 120.0, "o Vigor aumenta a vida máxima")
+	assert_almost(_health.current, 90.0, "e a vida atual sobe o mesmo tanto")
+	_health.bonus_max_health = 0.0
+	assert_almost(_health.max_health(), 100.0, "ao tirar, a máxima volta")
+	assert_almost(_health.current, 90.0, "e a atual só é cortada se passar da máxima")
+	_health.bonus_max_health = -50.0
+	assert_almost(_health.bonus_max_health, 0.0, "bônus negativo vira zero")

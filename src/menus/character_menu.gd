@@ -4,9 +4,9 @@ extends MenuLayer
 ## Select na última aba usada (UI07); M abre direto no Mapa. Q e E, ou LB e RB, trocam de
 ## aba.
 ##
-## A Mochila mostra as mochilas do grupo e deixa usar, passar e largar itens (SB06). As
-## outras abas mostram só o que o jogo já tem: a evolução entra na etapa 8 e o mapa e o
-## catálogo, na 10.
+## A Mochila mostra as mochilas do grupo e deixa usar, passar e largar itens (SB06). A
+## Evolução mostra o nível, os 9 tipos e as habilidades (RF12). O Mapa e o Diário mostram
+## só o que o jogo já tem; o mapa entra na etapa 10.
 
 enum Tab { BACKPACK, EVOLUTION, MAP, JOURNAL }
 
@@ -30,9 +30,14 @@ static var last_tab: Tab = Tab.BACKPACK
 ## Onde os itens largados pela Mochila vão parar (SB07).
 @export var item_field: ItemField
 
+## Ligado por quem abre o menu num ponto de descanso: deixa tirar pontos (RF05.1). Volta a
+## falso quando o menu fecha.
+var respec_allowed: bool = false
+
 var _tabs: MenuList = MenuList.new()
 var _content: VBoxContainer
 var _backpack: BackpackTab = BackpackTab.new()
+var _evolution: EvolutionTab = EvolutionTab.new()
 var _hint: Label
 var _lines: PackedStringArray = PackedStringArray()
 
@@ -54,6 +59,10 @@ func _init() -> void:
 	_backpack.visible = false
 	_backpack.level_changed.connect(_refresh_hint)
 	_content.add_child(_backpack)
+	_evolution.visible = false
+	_evolution.level_changed.connect(_refresh_hint)
+	_content.add_child(_evolution)
+	closed.connect(_on_closed)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
 
@@ -79,9 +88,18 @@ func backpack_tab() -> BackpackTab:
 	return _backpack
 
 
+func evolution_tab() -> EvolutionTab:
+	return _evolution
+
+
 ## 1 numa aba e 2 no detalhe de um item da Mochila: nunca mais que dois níveis (UI05).
 func level() -> int:
-	return 1 + (_backpack.level() if last_tab == Tab.BACKPACK else 0)
+	match last_tab:
+		Tab.BACKPACK:
+			return 1 + _backpack.level()
+		Tab.EVOLUTION:
+			return 1 + _evolution.level()
+	return 1
 
 
 func _on_opened() -> void:
@@ -90,6 +108,8 @@ func _on_opened() -> void:
 
 func _read_input() -> void:
 	if last_tab == Tab.BACKPACK and _backpack.read_input():
+		return
+	if last_tab == Tab.EVOLUTION and _evolution.read_input():
 		return
 	if MenuInput.back():
 		close_menu()
@@ -106,6 +126,8 @@ func _refresh_hint() -> void:
 	var parts := PackedStringArray()
 	if last_tab == Tab.BACKPACK:
 		parts.append(_backpack.hint(gamepad))
+	elif last_tab == Tab.EVOLUTION:
+		parts.append(_evolution.hint(gamepad))
 	parts.append("[%s / %s] trocar de aba" % [previous, next])
 	parts.append("[%s] voltar" % ("B" if gamepad else "Esc"))
 	_hint.text = "   ".join(parts)
@@ -115,16 +137,17 @@ func _on_tab_clicked(id: StringName) -> void:
 	_show_tab(TAB_IDS.find(id))
 
 
-# Mostra a aba: a Mochila tem tela própria; as outras são linhas de texto. O(n), com n
-# linhas (menos de 10).
+# Mostra a aba: a Mochila e a Evolução têm tela própria; as outras são linhas de texto.
+# O(n), com n linhas (menos de 10).
 func _show_tab(tab: int) -> void:
 	last_tab = clampi(tab, 0, TAB_IDS.size() - 1) as Tab
 	_tabs.select(last_tab)
 	for child: Node in _content.get_children():
-		if child != _backpack:
+		if child != _backpack and child != _evolution:
 			_content.remove_child(child)
 			child.queue_free()
 	_backpack.visible = last_tab == Tab.BACKPACK
+	_evolution.visible = last_tab == Tab.EVOLUTION
 	if last_tab == Tab.BACKPACK:
 		_backpack.player = player
 		_backpack.party = party
@@ -132,6 +155,12 @@ func _show_tab(tab: int) -> void:
 		_backpack.open()
 		_lines = PackedStringArray([TAB_NAMES[last_tab]])
 		_lines.append_array(_backpack.lines())
+	elif last_tab == Tab.EVOLUTION:
+		_evolution.player = player
+		_evolution.respec_allowed = respec_allowed
+		_evolution.open()
+		_lines = PackedStringArray([TAB_NAMES[last_tab]])
+		_lines.append_array(_evolution.lines())
 	else:
 		_lines = _tab_text(last_tab)
 		for index: int in _lines.size():
@@ -144,8 +173,6 @@ func _show_tab(tab: int) -> void:
 func _tab_text(tab: Tab) -> PackedStringArray:
 	var lines := PackedStringArray([TAB_NAMES[tab]])
 	match tab:
-		Tab.EVOLUTION:
-			lines.append("Nível, tipos e habilidades: %s." % NOT_YET)
 		Tab.MAP:
 			lines.append(_objective_line())
 			lines.append("Regiões e pontos de descanso: %s." % NOT_YET)
@@ -168,6 +195,10 @@ func _catalog_lines() -> PackedStringArray:
 	for index: int in range(first, found.size()):
 		lines.append("  %s" % found[index])
 	return lines
+
+
+func _on_closed() -> void:
+	respec_allowed = false
 
 
 func _objective_line() -> String:

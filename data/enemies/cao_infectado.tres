@@ -25,3 +25,4 @@ injury_chance = 0.15
 injury_kind = 1
 fragment_types = PackedStringArray("velocidade", "ar")
 fragment_chance = 0.5
+experience = 20

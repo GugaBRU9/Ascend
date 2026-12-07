@@ -99,6 +99,9 @@ const KITCHEN_SIZE := Vector2(1.2, 0.8)
 ## O engaste (CR01): a bancada, uma caixa com fragmentos de todos os tipos e uma caixa de
 ## sucata para desmontar. Na sala, as caixas nunca esvaziam.
 const WORKBENCH_CENTER := Vector2(36.5, 19.6)
+## O caderno de anotações abre a aba Evolução com a redistribuição de pontos (RF05.1). Fica
+## no lugar do menu do ponto de descanso, que chega na etapa 9.
+const NOTEBOOK_CENTER := Vector2(34.4, 19.6)
 const SOCKET_CACHES: Array[Dictionary] = [
 	{
 		"name": "Caixa de fragmentos",
@@ -453,6 +456,10 @@ func _build_workbench(menus: GameMenus) -> void:
 	bench.prompt = "Usar a bancada"
 	bench.interacted.connect(func(_by: Player) -> void: menus.open_socket())
 	_add_kitchen_spot(bench, "Bancada", WORKBENCH_CENTER)
+	var notebook := Interactable.new()
+	notebook.prompt = "Redistribuir pontos"
+	notebook.interacted.connect(func(_by: Player) -> void: menus.open_respec())
+	_add_kitchen_spot(notebook, "Caderno", NOTEBOOK_CENTER)
 	for entry: Dictionary in SOCKET_CACHES:
 		var cache := SupplyCache.new()
 		cache.name = entry["name"]
@@ -467,6 +474,8 @@ func _build_workbench(menus: GameMenus) -> void:
 
 # Um infectado derrotado pode deixar um fragmento no chão (CR01, item 2).
 func _on_enemy_died(infected: Infected) -> void:
+	# Toda morte de infectado conta para o protagonista, não importa quem bateu (RF09).
+	_player.gain_experience(infected.data.experience)
 	var fragment := FragmentDrop.from_infected(infected.data, _drop_rng)
 	if fragment != null:
 		# A morte acontece no meio do passo de física de quem bateu: o item entra depois.

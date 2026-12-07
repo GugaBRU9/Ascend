@@ -25,6 +25,7 @@ var combat: CombatTracker = CombatTracker.new()
 
 var _health: HudHealthBar
 var _dodge: HudPips
+var _abilities: HudAbilities
 var _companions: HudCompanions
 var _threats: HudThreats
 var _objective: HudObjective
@@ -55,8 +56,10 @@ func _ready() -> void:
 	_companions.watch(party)
 	player.hurt.connect(_on_player_hurt)
 	player.attack_struck.connect(_on_attack_struck)
+	player.ability_used.connect(_on_ability_used)
 	_weapon_label.text = player.weapon.display_name if player.weapon != null else ""
 	_quick.player = player
+	_abilities.bind(player)
 	player.quick_slots.changed.connect(_show_quick_items)
 	player.quick_item_pressed.connect(_on_quick_item_pressed)
 	player.survivor.injuries.changed.connect(_on_injuries_changed)
@@ -75,6 +78,15 @@ func is_health_shown() -> bool:
 
 func is_dodge_shown() -> bool:
 	return _dodge.visible
+
+
+## As habilidades equipadas aparecem só em combate (CB07).
+func is_abilities_shown() -> bool:
+	return _abilities.visible
+
+
+func ability_letters() -> PackedStringArray:
+	return _abilities.letters()
 
 
 func is_weapon_shown() -> bool:
@@ -136,6 +148,9 @@ func _process(delta: float) -> void:
 	_health.visible = _health_rule.tick(delta, fighting or ratio < LOW_HEALTH)
 	_dodge.set_counts(player.dodge_charges(), player.tuning.dodge_charges)
 	_dodge.visible = fighting
+	if fighting:
+		_abilities.refresh(InputDevice.is_gamepad())
+	_abilities.visible = fighting and _abilities.has_any()
 	_weapon_panel.visible = fighting and not _weapon_label.text.is_empty()
 	_injuries.visible = _health.visible and not _injuries.text.is_empty()
 	_quick.visible = _quick_rule.tick(delta, fighting) and not player.quick_slots.is_empty()
@@ -186,6 +201,9 @@ func _build() -> void:
 	_dodge = HudPips.new()
 	_dodge.visible = false
 	row.add_child(_dodge)
+	_abilities = HudAbilities.new()
+	_abilities.visible = false
+	row.add_child(_abilities)
 	_injuries = Label.new()
 	_injuries.add_theme_font_size_override("font_size", INJURY_FONT_SIZE)
 	_injuries.add_theme_color_override("font_color", Palette.TEXT)
@@ -243,6 +261,11 @@ func _on_player_hurt(_damage: float) -> void:
 
 
 func _on_attack_struck(_hit: HitInfo, hits: int, _charged: bool) -> void:
+	if hits > 0:
+		combat.note_hit()
+
+
+func _on_ability_used(_ability: AbilityData, _direction: Vector2, hits: int) -> void:
 	if hits > 0:
 		combat.note_hit()
 

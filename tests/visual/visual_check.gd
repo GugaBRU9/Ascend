@@ -48,6 +48,8 @@ const COUNTER_SPOT := Vector2(28.6, 2.6)
 ## O engaste: onde o protagonista fica diante da caixa de fragmentos e da bancada.
 const FRAGMENT_BOX_SPOT := Vector2(38.5, 18.6)
 const WORKBENCH_SPOT := Vector2(36.5, 18.6)
+## Ao lado do caderno, que abre a Evolução para redistribuir (etapa 8).
+const NOTEBOOK_SPOT := Vector2(34.4, 18.6)
 ## Distância do item em que o roteiro para para pegá-lo, em metros.
 const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
@@ -408,6 +410,7 @@ func _play_supplies(caio: Companion) -> void:
 	_player.health.restore_full()
 	await _play_kitchen()
 	await _play_workbench()
+	await _play_evolution()
 	_player.global_position = SUPPLIES_PATH * GameConfig.PX_PER_M
 	await _frames(20)
 
@@ -565,6 +568,64 @@ func _play_workbench() -> void:
 	var core := _player.survivor.weapon_core
 	for slot: int in core.slot_count():
 		core.remove(slot)
+	await _frames(10)
+
+
+# A evolução (RF09, RF12 e CB07): experiência sobe o nível; no caderno, a aba Evolução
+# investe e redistribui; Q e F usam a Labareda e o Tremor, que aparecem no HUD. No fim a
+# evolução volta ao começo, para não mudar as cenas seguintes.
+func _play_evolution() -> void:
+	_player.global_position = NOTEBOOK_SPOT * GameConfig.PX_PER_M
+	await _frames(15)
+	_player.gain_experience(73)
+	await _frames(20)
+	await _capture("nivel_novo")
+	await _tap(InputScheme.INTERACT)
+	await _frames(4)
+	var character := _menus.character
+	if not character.is_open():
+		GameLog.warning("capturas", "O caderno não abriu a aba Evolução.")
+		return
+	var tab := character.evolution_tab()
+	await _capture("evolucao")
+	tab.list().select_id(&"tipo_fogo")
+	await _tap_menu(MenuInput.ACCEPT)
+	for _point: int in 3:
+		await _tap_menu(MenuInput.ACCEPT)
+	await _capture("evolucao_investir")
+	await _tap_menu(MenuInput.BACK)
+	for _point: int in 3:
+		_player.evolution.invest(EvolutionType.Kind.EARTH)
+	_player.evolution.equip(1, &"tremor")
+	tab.list().select_id(&"hab_labareda")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _tap_menu(MenuInput.BACK)
+	await _capture("evolucao_habilidades")
+	await _tap_menu(MenuInput.BACK)
+	await _frames(4)
+	await _close_menus()
+	_player.global_position = FIGHT_SPOT * GameConfig.PX_PER_M
+	var common := (load(COMMON_PATH) as InfectedData).duplicate() as InfectedData
+	common.max_health = 200.0
+	common.vision_range = 0.01
+	common.sense_radius = 0.0
+	for offset: Vector2 in [Vector2(2.2, 0.0), Vector2(2.6, 0.9), Vector2(2.4, -0.9)]:
+		_field.spawn(common, FIGHT_SPOT + offset)
+	_field.spawn(common, FIGHT_SPOT + Vector2(-2.2, 0.0))
+	InputDevice.current = InputDevice.Device.GAMEPAD
+	_player.aim_direction = Vector2.RIGHT
+	await _frames(10)
+	await _tap(InputScheme.ABILITY_1)
+	await _frames(4)
+	await _capture("labareda")
+	await _frames(30)
+	await _tap(InputScheme.ABILITY_2)
+	await _frames(4)
+	await _capture("tremor")
+	InputDevice.current = InputDevice.Device.KEYBOARD_MOUSE
+	_clear_field()
+	_player.set_evolution(EvolutionState.new())
 	await _frames(10)
 
 
