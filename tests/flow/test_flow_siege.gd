@@ -27,7 +27,7 @@ func test_against_the_flow_to_the_open_gate() -> void:
 	var gate := level.piece("Portao") as Exit
 	assert_eq(gate.target_place, &"predio_cerco", "o portão aberto leva à escada")
 	assert_true(gate.is_open(), "alguém saiu e não fechou")
-	var before := level.flow().size()
+	var before: int = level.flow().size()
 	await frames(60 * 3)
 	assert_true(level.flow().size() > before, "o fluxo não para")
 	assert_true((level.piece("Tiros") as NoiseSource).is_active(), "puxados pelos tiros")
