@@ -20,6 +20,7 @@ func test_round_trip() -> void:
 	assert_eq(back.objective.get("id"), "sala_leva", "objetivo")
 	assert_eq(back.quick_slots[0], "curativo", "atalhos")
 	assert_eq(back.members.size(), 1, "uma ficha")
+	assert_eq(back.level_id, &"predio", "o lugar")
 	assert_eq(back.summary(), "Nível 2 · Sala de testes, Fogueira · 12 min · permadeath", "resumo")
 
 
@@ -51,8 +52,26 @@ func test_bad_fields_fall_back_safely() -> void:
 	assert_true(problems.size() >= 4, "e cada correção é apontada")
 
 
+func test_the_place_is_checked() -> void:
+	var legacy := _sample().to_dict()
+	legacy.erase("level")
+	var problems := PackedStringArray()
+	var game := SaveGame.from_dict(legacy, problems)
+	assert_eq(game.level_id, Places.TEST_ROOM, "save de antes dos lugares é da sala de testes")
+	assert_true(problems.is_empty(), "e isso não é um problema")
+	var unknown := _sample().to_dict()
+	unknown["level"] = "../../menus/main_menu"
+	game = SaveGame.from_dict(unknown, problems)
+	assert_eq(game.level_id, Places.START, "lugar desconhecido volta ao começo")
+	assert_eq(problems.size(), 1, "e é apontado")
+	var travel := _sample()
+	travel.entry = &"escada"
+	assert_false(travel.to_dict().has("entry"), "a entrada da viagem não vai para o disco")
+
+
 func _sample() -> SaveGame:
 	var game := SaveGame.new()
+	game.level_id = &"predio"
 	game.saved_at = 1700000000
 	game.playtime = 754.5
 	game.permadeath = true

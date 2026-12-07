@@ -1,0 +1,389 @@
+class_name Level
+extends Node2D
+## A base de todo lugar jogável: monta os sistemas comuns (protagonista, grupo, infectados,
+## barulho, caminhos, itens, HUD, menus, diálogos, salvamento e as cenas sem controle) e
+## liga as peças do cenário que estão na cena (RF03.5).
+##
+## Cada lugar é uma cena feita à mão no editor, com este script (ou um que o estende) na
+## raiz. As peças ficam como filhos: `Block`, `Ground`, `EntryPoint`, `Exit`, `Npc`,
+## `TriggerZone`, `PointOfInterest`, `RestPoint`, `CraftStation`, `SupplyCache`,
+## `Workbench`, `WaterTap` e `NoiseSource`. O roteiro da cena fica no script que estende
+## este, nos ganchos `_setup` (antes de aplicar o save) e `_start` (depois).
+##
+## O grupo vem do save pendente (carregar ou trocar de lugar) ou, numa partida nova, dos
+## marcos `PARTY_FLAGS` da história.
+
+## Emitido quando um diálogo aberto por `talk` termina.
+signal dialogue_finished(dialogue_id: StringName)
+
+const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
+const COMPANION_PATHS: Dictionary = {
+	&"caio": "res://data/companions/caio.tres",
+	&"lia": "res://data/companions/lia.tres",
+}
+## Quem está no grupo numa partida nova: o marco da história que põe cada companheiro.
+const PARTY_FLAGS: Dictionary = {&"caio": &"grupo_caio", &"lia": &"grupo_lia"}
+## Onde os companheiros aparecem em volta do protagonista, em metros.
+const COMPANION_OFFSETS: Array[Vector2] = [Vector2(-1.2, 0.8), Vector2(1.2, 0.8)]
+const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
+const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
+
+## O lugar desta cena em `Places`, gravado nos saves.
+@export var place_id: StringName = &""
+## O nome do lugar, na lista de espaços de salvamento.
+@export var place_name: String = ""
+## A área andável, em metros, a partir de (0, 0): os caminhos dos infectados e o limite de
+## uma posição salva.
+@export var size_m: Vector2 = Vector2(40.0, 24.0)
+
+var player: Player
+var camera: FollowCamera
+var enemies: EnemyField
+var noise: NoiseBus
+var navigator: Navigator
+var party: Party
+var items: ItemField
+var dialogue_box: DialogueBox
+var menus: GameMenus
+var director: SaveDirector
+var hud: GameHud
+var cutscene: Cutscene
+## Verdadeiro quando o lugar abriu de um save (carregado ou troca de lugar): o roteiro não
+## repete a abertura e respeita o que a história já guardou.
+var from_save: bool = false
+## A entrada por onde o grupo chegou de outro lugar, ou vazio.
+var arrival_entry: StringName = &""
+var common_infected: InfectedData
+var infected_dog: InfectedData
+
+# Diálogos já lidos, por nome, para cada arquivo ser conferido uma vez só.
+var _dialogues: Dictionary = {}
+# Sorteio dos fragmentos que os infectados deixam.
+var _drop_rng: RandomNumberGenerator = RandomNumberGenerator.new()
+var _changing_place: bool = false
+
+
+func _ready() -> void:
+	_build_layout()
+	var pending := Session.peek_pending()
+	from_save = pending != null
+	arrival_entry = pending.entry if pending != null else &""
+	common_infected = _load_infected(COMMON_INFECTED_PATH)
+	infected_dog = _load_infected(INFECTED_DOG_PATH)
+	_build_systems()
+	_wire(self)
+	_build_party()
+	_setup()
+	director.begin()
+	_start()
+	GameLog.info("lugar", "Lugar carregado: %s." % _display_name())
+
+
+## Abre o diálogo `dialogue_name` de `data/dialogues`. Devolve o sinal de quando ele
+## terminar, para o roteiro esperar; um arquivo com problema não abre nada (os problemas
+## ficam no log) e o sinal sai no quadro seguinte, para o roteiro não ficar preso.
+func talk(dialogue_name: String) -> Signal:
+	var dialogue := _dialogue(dialogue_name)
+	if dialogue == null or not dialogue_box.open(dialogue, Story.state):
+		_finish_missing_dialogue.call_deferred(dialogue_name)
+	return dialogue_finished
+
+
+## Leva o grupo à entrada `entry` do lugar `place`, como está (vida, mochilas, história).
+## Falso se o lugar não existe ou se já está trocando.
+func go_to(place: StringName, entry: StringName = EntryPoint.START) -> bool:
+	var path := Places.path_of(place)
+	if path.is_empty():
+		GameLog.error("lugar", "Lugar desconhecido: '%s'." % place)
+		return false
+	if _changing_place:
+		return false
+	_changing_place = true
+	Session.hand_over(director.capture_for_travel(place, entry))
+	var error := get_tree().change_scene_to_file(path)
+	if error != OK:
+		_changing_place = false
+		Session.take_pending()
+		GameLog.error("lugar", "Não foi possível abrir %s (erro %d)." % [path, error])
+		return false
+	return true
+
+
+## Põe um companheiro no grupo, ao lado do protagonista, e marca a história. Devolve o
+## companheiro (o que já estava, se estava).
+func join_party(companion_id: StringName) -> Companion:
+	var flag := PARTY_FLAGS.get(companion_id, &"") as StringName
+	if flag != &"":
+		Story.state.set_flag(flag)
+	var present := party.member(companion_id)
+	if present != null:
+		return present
+	return _add_companion(companion_id, party.members().size())
+
+
+## Acha uma peça do cenário pelo nome do nó, em qualquer nível da cena.
+func piece(node_name: String) -> Node:
+	return find_child(node_name, true, false)
+
+
+## Gancho: monta peças por código antes dos sistemas (a sala de testes usa).
+func _build_layout() -> void:
+	pass
+
+
+## Gancho: o roteiro da cena, antes de aplicar o save pendente.
+func _setup() -> void:
+	pass
+
+
+## Gancho: o roteiro da cena, depois de aplicar o save (o grupo já está no lugar certo).
+func _start() -> void:
+	pass
+
+
+## Gancho: quem do grupo está aqui numa partida nova. Por padrão, pelos marcos da história.
+func _party_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	for companion_id: StringName in PARTY_FLAGS:
+		if Story.state.has_flag(PARTY_FLAGS[companion_id] as StringName):
+			ids.append(companion_id)
+	return ids
+
+
+## Gancho: o diálogo que abre ao falar com um companheiro. Vazio: nenhum.
+func _companion_dialogue(_companion_id: StringName) -> String:
+	return ""
+
+
+func _build_systems() -> void:
+	noise = NoiseBus.new()
+	add_child(noise)
+	var rings := NoiseRings.new()
+	rings.listen_to(noise)
+	add_child(rings)
+	navigator = Navigator.new()
+	navigator.area_m = Rect2(Vector2.ZERO, size_m)
+	add_child(navigator)
+	# Os itens do chão ficam embaixo de quem anda.
+	items = ItemField.new()
+	add_child(items)
+	enemies = EnemyField.new()
+	enemies.navigator = navigator
+	enemies.listen_to(noise)
+	add_child(enemies)
+	player = PLAYER_SCENE.instantiate() as Player
+	player.position = _start_position_m() * GameConfig.PX_PER_M
+	player.enemy_field = enemies
+	add_child(player)
+	enemies.add_target(player)
+	party = Party.new()
+	party.leader = player
+	party.enemy_field = enemies
+	party.navigator = navigator
+	add_child(party)
+	items.party = party
+	director = SaveDirector.new()
+	director.player = player
+	director.party = party
+	director.area_m = Rect2(Vector2.ZERO, size_m)
+	director.place_name = place_name
+	director.level_id = place_id
+	add_child(director)
+	_build_interface()
+
+
+func _build_interface() -> void:
+	var prompt := InteractionPrompt.new()
+	prompt.player = player
+	add_child(prompt)
+	camera = FollowCamera.new()
+	camera.target = player
+	add_child(camera)
+	director.camera = camera
+	hud = GameHud.new()
+	hud.player = player
+	hud.enemy_field = enemies
+	hud.party = party
+	add_child(hud)
+	var debug_hud := DebugHud.new()
+	debug_hud.player = player
+	debug_hud.enemy_field = enemies
+	debug_hud.party = party
+	add_child(debug_hud)
+	dialogue_box = DialogueBox.new()
+	add_child(dialogue_box)
+	menus = GameMenus.new()
+	menus.player = player
+	menus.party = party
+	menus.item_field = items
+	menus.save_director = director
+	add_child(menus)
+	cutscene = Cutscene.new()
+	cutscene.player = player
+	add_child(cutscene)
+	menus.objective_peek_requested.connect(hud.peek_objective)
+	menus.main_menu_requested.connect(_on_main_menu_requested)
+	dialogue_box.opened.connect(_on_dialogue_opened)
+	dialogue_box.closed.connect(_on_dialogue_closed)
+	enemies.enemy_died.connect(_on_enemy_died)
+	player.attack_struck.connect(_on_attack_struck)
+	player.hurt.connect(_on_player_hurt)
+	player.noise_made.connect(noise.emit_noise)
+	director.restart_requested.connect(_on_restart_requested)
+	director.main_menu_requested.connect(_on_main_menu_requested)
+
+
+# Liga cada peça do cenário ao sistema dela. O(n) nos nós da cena, uma vez.
+func _wire(root: Node) -> void:
+	for child: Node in root.get_children():
+		_wire_piece(child)
+		_wire(child)
+
+
+func _wire_piece(node: Node) -> void:
+	if node is RestPoint:
+		var point := node as RestPoint
+		director.add_rest_point(point)
+		point.interacted.connect(func(_by: Player) -> void: menus.open_rest(point))
+	elif node is CraftStation:
+		var station := node as CraftStation
+		station.interacted.connect(func(_by: Player) -> void: menus.open_crafting(station))
+	elif node is Workbench:
+		(node as Workbench).interacted.connect(func(_by: Player) -> void: menus.open_socket())
+	elif node is SupplyCache:
+		(node as SupplyCache).item_field = items
+	elif node is WaterTap:
+		(node as WaterTap).party = party
+	elif node is Exit:
+		(node as Exit).travel_requested.connect(go_to)
+	elif node is EntryPoint:
+		director.add_entry(node as EntryPoint)
+	elif node is PointOfInterest:
+		(node as PointOfInterest).party = party
+	elif node is NoiseSource:
+		(node as NoiseSource).bus = noise
+	elif node is Npc:
+		var npc := node as Npc
+		if not npc.dialogue.is_empty():
+			npc.talked.connect(func(_by: Player) -> void: talk(npc.dialogue))
+
+
+# Quem vem de um save (carregar ou trocar de lugar) traz o grupo dele; numa partida nova,
+# vale a história.
+func _build_party() -> void:
+	var ids := _party_ids()
+	var pending := Session.peek_pending()
+	if pending != null:
+		ids.clear()
+		for record: Dictionary in pending.members:
+			var member_id := StringName(record.get("id", "") as String)
+			if COMPANION_PATHS.has(member_id) and not ids.has(member_id):
+				ids.append(member_id)
+	for index: int in ids.size():
+		_add_companion(ids[index], index)
+
+
+func _add_companion(companion_id: StringName, index: int) -> Companion:
+	var path := COMPANION_PATHS.get(companion_id, "") as String
+	var data := load(path) as CompanionData if not path.is_empty() else null
+	if data == null:
+		GameLog.error("lugar", "Companheiro desconhecido: '%s'." % companion_id)
+		return null
+	var offset := COMPANION_OFFSETS[index % COMPANION_OFFSETS.size()]
+	var companion := party.add_companion(data, player.position_m() + offset)
+	if companion != null:
+		companion.talk_requested.connect(_on_talk_requested.bind(companion_id))
+	return companion
+
+
+func _start_position_m() -> Vector2:
+	for child: Node in find_children("*", "EntryPoint", true, false):
+		var entry := child as EntryPoint
+		if entry.entry_id == EntryPoint.START:
+			return entry.position_m()
+	return size_m * 0.5
+
+
+func _display_name() -> String:
+	return place_name if not place_name.is_empty() else String(place_id)
+
+
+func _dialogue(dialogue_name: String) -> DialogueScript:
+	if not _dialogues.has(dialogue_name):
+		var problems := PackedStringArray()
+		var loaded := DialogueLoader.load_named(dialogue_name, problems)
+		if loaded == null:
+			GameLog.error(
+				"lugar", "Diálogo '%s' recusado: %s." % [dialogue_name, "; ".join(problems)]
+			)
+		_dialogues[dialogue_name] = loaded
+	return _dialogues[dialogue_name] as DialogueScript
+
+
+func _finish_missing_dialogue(dialogue_name: String) -> void:
+	dialogue_finished.emit(StringName(dialogue_name))
+
+
+# Um arquivo de dados ausente ou trocado não derruba o lugar: vale o infectado padrão, e o
+# problema fica registrado.
+func _load_infected(path: String) -> InfectedData:
+	var data := load(path) as InfectedData
+	if data == null:
+		GameLog.error("lugar", "Não foi possível ler os dados de infectado em %s." % path)
+		return InfectedData.new()
+	return data
+
+
+func _on_talk_requested(_by: Player, companion_id: StringName) -> void:
+	var dialogue_name := _companion_dialogue(companion_id)
+	if not dialogue_name.is_empty():
+		talk(dialogue_name)
+
+
+# A câmera se aproxima um pouco durante a conversa (MV11).
+func _on_dialogue_opened(_dialogue_id: StringName) -> void:
+	camera.set_dialogue_focus(true)
+
+
+func _on_dialogue_closed(dialogue_id: StringName) -> void:
+	camera.set_dialogue_focus(false)
+	dialogue_finished.emit(dialogue_id)
+
+
+# O tremor da câmera faz parte do retorno visual de cada golpe certeiro (CB06).
+func _on_attack_struck(_hit: HitInfo, hits: int, charged: bool) -> void:
+	if hits == 0:
+		return
+	camera.shake(player.combat.charged_shake if charged else player.combat.light_shake)
+
+
+func _on_player_hurt(_damage: float) -> void:
+	camera.shake(player.combat.hurt_shake)
+
+
+# Um infectado derrotado dá experiência e pode deixar um fragmento no chão (RF09, CR01).
+func _on_enemy_died(infected: Infected) -> void:
+	# Toda morte de infectado conta para o protagonista, não importa quem bateu (RF09).
+	player.gain_experience(infected.data.experience)
+	var fragment := FragmentDrop.from_infected(infected.data, _drop_rng)
+	if fragment != null:
+		# A morte acontece no meio do passo de física de quem bateu: o item entra depois.
+		items.place.call_deferred(fragment.item(), 1, infected.position_m())
+
+
+func _on_main_menu_requested() -> void:
+	var error := get_tree().change_scene_to_file(ScenePaths.MAIN_MENU)
+	if error != OK:
+		GameLog.error("lugar", "Não foi possível voltar ao menu principal (erro %d)." % error)
+
+
+# A morte volta ao último salvamento: o save já está pendente na `Session`, e o lugar dele
+# pode ser outro. Sem save (cena aberta direto), o lugar recomeça do zero.
+func _on_restart_requested() -> void:
+	var error := OK
+	if Session.peek_pending() != null:
+		error = get_tree().change_scene_to_file(Session.scene_to_open())
+	else:
+		error = get_tree().reload_current_scene()
+	if error != OK:
+		GameLog.error("lugar", "Não foi possível recomeçar (erro %d)." % error)

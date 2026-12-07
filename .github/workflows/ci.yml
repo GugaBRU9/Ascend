@@ -67,6 +67,13 @@ jobs:
           cat "$RUNNER_TEMP/sala.log"
           tools/ci_check_log.sh "$RUNNER_TEMP/sala.log" "Sala de testes" "Sala de testes carregada."
 
+      - name: Apartamento por 3 segundos
+        if: ${{ !cancelled() }}
+        run: |
+          godot --headless --path . --quit-after 180 res://src/places/apartamento.tscn > "$RUNNER_TEMP/apartamento.log" 2>&1 || true
+          cat "$RUNNER_TEMP/apartamento.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/apartamento.log" "Apartamento" "Lugar carregado: Apartamento."
+
       - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
         run: |

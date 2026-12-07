@@ -1,0 +1,40 @@
+class_name WaterTap
+extends Interactable
+## Uma torneira (SB09): Interagir enche os recipientes do grupo. A água que ela ainda dá
+## pode acabar (`water_left`); negativa, nunca acaba.
+
+signal ran_dry
+
+## Porções de água que a torneira ainda dá. Negativo: sem fim.
+@export var water_left: int = -1
+
+## O grupo cujos recipientes enche.
+var party: Party
+
+
+func _init() -> void:
+	super()
+	prompt = "Encher recipientes"
+	interacted.connect(_on_interacted)
+
+
+func is_dry() -> bool:
+	return water_left == 0
+
+
+func _on_interacted(by: Player) -> void:
+	if is_dry():
+		SpeechBubble.say_on(by, "Secou.")
+		return
+	if party == null:
+		GameLog.error("agua", "%s: sem grupo, nada para encher." % name)
+		return
+	var added := RestRule.refill(party.survivors(), water_left)
+	if water_left > 0:
+		water_left = maxi(water_left - added, 0)
+	if added > 0:
+		Notices.post("Recipientes cheios: +%d de água" % added)
+	else:
+		Notices.post("Nenhum recipiente para encher")
+	if is_dry():
+		ran_dry.emit()

@@ -84,7 +84,7 @@ func test_reads_requirements_and_effects() -> void:
 
 
 func test_game_files_are_valid() -> void:
-	for dialogue_name: String in ["sala_caio", "sala_lia"]:
+	for dialogue_name: String in ["sala_caio", "sala_lia", "zelia_bom_dia"]:
 		var problems := PackedStringArray()
 		var dialogue := DialogueLoader.load_named(dialogue_name, problems)
 		assert_true(dialogue != null, "o arquivo %s é aceito: %s" % [dialogue_name, problems])

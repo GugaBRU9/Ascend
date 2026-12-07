@@ -58,6 +58,14 @@ const LEVEL_NOTICE: String = "Nível %d: +%d pontos"
 ## Raridade da arma com que ele começa: diz os encaixes e a energia do núcleo (CR01).
 @export var weapon_rarity: FragmentCore.Rarity = FragmentCore.Rarity.COMMON
 
+## Falso nas cenas sem controle do roteiro: os botões não movem nem fazem nada, e uma
+## interação de segurar em andamento é cancelada.
+var controls_enabled: bool = true:
+	set(value):
+		controls_enabled = value
+		if not value and _hold != null:
+			_hold.cancel()
+
 var state: State = State.NORMAL
 var mode: MovementMode.Mode = MovementMode.Mode.RUN
 ## Última direção de movimento pedida. A esquiva sem direção apertada vai para cá.
@@ -149,7 +157,8 @@ func _physics_process(delta: float) -> void:
 	if state == State.DEAD:
 		return
 	_clock += delta
-	_capture_presses()
+	if controls_enabled:
+		_capture_presses()
 	# Pausa de impacto (CB06): o personagem fica parado por alguns quadros. Os apertos
 	# feitos durante a pausa já foram guardados acima.
 	if _freeze_frames > 0:
@@ -158,9 +167,14 @@ func _physics_process(delta: float) -> void:
 	_grace_left = maxf(_grace_left - delta, 0.0)
 	_tick_gear(delta)
 	abilities.tick(delta)
-	var stick := Input.get_vector(
-		InputScheme.MOVE_LEFT, InputScheme.MOVE_RIGHT, InputScheme.MOVE_UP, InputScheme.MOVE_DOWN
-	)
+	var stick := Vector2.ZERO
+	if controls_enabled:
+		stick = Input.get_vector(
+			InputScheme.MOVE_LEFT,
+			InputScheme.MOVE_RIGHT,
+			InputScheme.MOVE_UP,
+			InputScheme.MOVE_DOWN
+		)
 	var wish := stick.normalized()
 	if wish != Vector2.ZERO:
 		facing = wish
@@ -420,7 +434,7 @@ func _step_movement(wish: Vector2, speed: float, delta: float) -> void:
 
 func _update_attack(delta: float) -> void:
 	var was_charging := _attack.is_charging()
-	var held := Input.is_action_pressed(InputScheme.ATTACK)
+	var held := controls_enabled and Input.is_action_pressed(InputScheme.ATTACK)
 	var strike := _attack.tick(delta, held, aim_direction)
 	if strike != AttackModel.Strike.NONE:
 		_resolve_strike(strike == AttackModel.Strike.CHARGED)
@@ -477,7 +491,8 @@ func _update_interaction(delta: float) -> void:
 		_set_focus(_find_interactable())
 	if _hold.is_active():
 		var still_valid := (
-			Input.is_action_pressed(InputScheme.INTERACT)
+			controls_enabled
+			and Input.is_action_pressed(InputScheme.INTERACT)
 			and is_instance_valid(_hold_target)
 			and _hold_target.contains(global_position)
 		)

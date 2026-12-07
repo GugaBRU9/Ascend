@@ -28,8 +28,11 @@ var camera: FollowCamera
 var area_m: Rect2 = Rect2(Vector2.ZERO, Vector2(40.0, 24.0))
 ## O nome do lugar, para a lista de espaços.
 var place_name: String = ""
+## O lugar (`Places`) desta cena, gravado no save.
+var level_id: StringName = Places.START
 
 var _points: Dictionary = {}
+var _entries: Dictionary = {}
 var _discovered: Array[StringName] = []
 var _death: DeathScreen
 var _outcome: String = ""
@@ -49,6 +52,19 @@ func _process(delta: float) -> void:
 ## Registra um ponto de descanso da cena.
 func add_rest_point(point: RestPoint) -> void:
 	_points[point.point_id] = point
+
+
+## Registra uma entrada da cena, onde o grupo aparece ao chegar de outro lugar.
+func add_entry(entry: EntryPoint) -> void:
+	_entries[entry.entry_id] = entry
+
+
+## O jogo de agora, pronto para levar o grupo à entrada `entry` do lugar `place`.
+func capture_for_travel(place: StringName, entry: StringName) -> SaveGame:
+	var game := capture(null)
+	game.level_id = place
+	game.entry = entry
+	return game
 
 
 ## Liga o salvamento à cena, depois de ela estar montada: aplica o save pendente da
@@ -133,6 +149,7 @@ func capture(point: RestPoint) -> SaveGame:
 		game.rest_point = point.point_id
 		place.append(point.display_name)
 	game.place = ", ".join(place)
+	game.level_id = level_id
 	game.position_m = player.position_m()
 	game.discovered = _discovered.duplicate()
 	game.story = Story.state.to_dict()
@@ -150,16 +167,17 @@ func apply(game: SaveGame) -> PackedStringArray:
 	Story.restore(
 		StoryState.from_dict(game.story, problems), Objective.from_dict(game.objective, problems)
 	)
-	_discovered.clear()
-	for point_id: StringName in game.discovered:
-		if _points.has(point_id):
-			_discovered.append(point_id)
+	# Os pontos de outros lugares também ficam: valem para viajar até lá.
+	_discovered = game.discovered.duplicate()
 	player.set_evolution(EvolutionState.from_dict(game.evolution, problems))
 	player.quick_slots.restore(game.quick_slots, problems)
 	for record: Dictionary in game.members:
 		_restore_member(record, problems)
+	var entry := _entries.get(game.entry) as EntryPoint
 	var point := _points.get(game.rest_point) as RestPoint
-	if point != null:
+	if entry != null:
+		_place_group(entry.position_m())
+	elif point != null:
 		_place_group(point.arrival_m())
 	else:
 		var inside := area_m.grow(-1.0)

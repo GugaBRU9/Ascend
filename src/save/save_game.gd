@@ -26,6 +26,10 @@ var playtime: float = 0.0
 var permadeath: bool = false
 ## Onde foi salvo, para a lista de espaços ("Sala de testes, Fogueira").
 var place: String = ""
+## O lugar (`Places`) onde o grupo estava.
+var level_id: StringName = Places.START
+## Só na troca de lugar, nunca no disco: a entrada (`EntryPoint`) onde o grupo aparece.
+var entry: StringName = &""
 ## O ponto de descanso onde foi salvo, ou vazio num save automático fora de um.
 var rest_point: StringName = &""
 ## Onde o protagonista estava, em metros. Vale quando não há ponto de descanso.
@@ -70,6 +74,7 @@ func to_dict() -> Dictionary:
 		"playtime": playtime,
 		"permadeath": permadeath,
 		"place": place,
+		"level": String(level_id),
 		"rest_point": String(rest_point),
 		"position": [position_m.x, position_m.y],
 		"discovered": points,
@@ -98,6 +103,7 @@ static func from_dict(data: Dictionary, problems: PackedStringArray) -> SaveGame
 	game.playtime = clampf(JsonValues.number(data.get("playtime"), 0.0), 0.0, MAX_PLAYTIME)
 	game.permadeath = data.get("permadeath") == true
 	game.place = JsonValues.text(data.get("place"), MAX_PLACE_LENGTH)
+	game.level_id = _level(data, problems)
 	game.rest_point = StringName(JsonValues.text(data.get("rest_point"), 64))
 	game.position_m = _vector(data.get("position"), problems)
 	game.discovered = _points(data.get("discovered"), problems)
@@ -109,6 +115,17 @@ static func from_dict(data: Dictionary, problems: PackedStringArray) -> SaveGame
 	game.quick_slots = _texts(data.get("quick_slots"), QuickSlots.COUNT, problems)
 	game.members = _members(data.get("members"), problems)
 	return game
+
+
+# Um save sem lugar é de antes dos lugares existirem: foi feito na sala de testes.
+static func _level(data: Dictionary, problems: PackedStringArray) -> StringName:
+	if not data.has("level"):
+		return Places.TEST_ROOM
+	var level := StringName(JsonValues.text(data.get("level"), 64))
+	if Places.has(level):
+		return level
+	problems.append("lugar desconhecido '%s'; o jogo volta ao começo" % level)
+	return Places.START
 
 
 static func _section(data: Dictionary, key: String, problems: PackedStringArray) -> Dictionary:

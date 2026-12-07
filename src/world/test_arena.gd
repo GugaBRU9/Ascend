@@ -1,4 +1,4 @@
-extends Node2D
+extends Level
 ## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
 ## combate, barulho, hordas, companheiros, diálogos, HUD, menus, mochilas, ferimentos,
 ## crafting, evolução, pontos de descanso e salvamento.
@@ -9,10 +9,6 @@ extends Node2D
 ## leva aparece. Quando o protagonista morre, o `SaveDirector` mostra a tela da morte e a
 ## sala volta ao último salvamento (CB09); no permadeath, o save é apagado e o jogo volta ao
 ## menu principal (RF10.1).
-
-const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
-const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
-const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 
 ## Tamanho da sala, em metros.
 const SIZE_M := Vector2(40.0, 24.0)
@@ -29,20 +25,8 @@ const HORDE_SPREAD: float = 3.0
 ## O carro com alarme, para distrair os infectados (SB03).
 const CAR_CENTER := Vector2(20.0, 21.0)
 const CAR_SIZE := Vector2(2.2, 1.2)
-## Os companheiros da sala: os dados de cada um, onde começa em relação ao protagonista
-## (em metros) e o diálogo que abre ao falar com ele.
-const COMPANIONS: Array[Dictionary] = [
-	{
-		"path": "res://data/companions/caio.tres",
-		"offset": Vector2(-1.6, 0.8),
-		"dialogue": "sala_caio",
-	},
-	{
-		"path": "res://data/companions/lia.tres",
-		"offset": Vector2(1.6, 1.0),
-		"dialogue": "sala_lia",
-	},
-]
+## Os companheiros da sala e o diálogo que abre ao falar com cada um.
+const COMPANION_DIALOGUES: Dictionary = {&"caio": "sala_caio", &"lia": "sala_lia"}
 ## Marco da história ligado quando a Lia é levantada; muda o que ela diz depois.
 const LIA_ID: StringName = &"lia"
 const LIA_REVIVED_FLAG: StringName = &"lia_ja_caiu"
@@ -136,103 +120,47 @@ const MILESTONE_TALKED: StringName = &"marco_sala_falou_com_caio"
 const MILESTONE_ALARM: StringName = &"marco_sala_alarme"
 const MILESTONE_WAVE: StringName = &"marco_sala_leva_vencida"
 
-var _player: Player
-var _camera: FollowCamera
-var _enemies: EnemyField
-var _noise: NoiseBus
-var _party: Party
 var _car: NoiseSource
-var _dialogue_box: DialogueBox
-var _items: ItemField
-var _director: SaveDirector
-# Diálogos já lidos, por nome, para cada arquivo ser conferido uma vez só.
-var _dialogues: Dictionary = {}
-var _common_infected: InfectedData
-var _infected_dog: InfectedData
-# Sorteio dos fragmentos que os infectados deixam.
-var _drop_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
-func _ready() -> void:
-	# A sala sempre começa com a história em branco.
+func _build_layout() -> void:
+	# A sala sempre começa com a história em branco; um save carregado a troca depois.
 	Story.reset()
+	place_id = Places.TEST_ROOM
+	place_name = PLACE_NAME
+	size_m = SIZE_M
 	_build_walls()
 	_build_obstacles()
-	_common_infected = _load_infected(COMMON_INFECTED_PATH)
-	_infected_dog = _load_infected(INFECTED_DOG_PATH)
-	_noise = NoiseBus.new()
-	add_child(_noise)
-	var rings := NoiseRings.new()
-	rings.listen_to(_noise)
-	add_child(rings)
-	var navigator := Navigator.new()
-	navigator.area_m = Rect2(Vector2.ZERO, SIZE_M)
-	add_child(navigator)
 	_build_car()
-	# Os itens do chão ficam embaixo de quem anda pela sala.
-	_items = ItemField.new()
-	add_child(_items)
-	_enemies = EnemyField.new()
-	_enemies.navigator = navigator
-	_enemies.listen_to(_noise)
-	add_child(_enemies)
-	_player = PLAYER_SCENE.instantiate() as Player
-	_player.position = SIZE_M * 0.5 * GameConfig.PX_PER_M
-	_player.enemy_field = _enemies
-	add_child(_player)
-	_enemies.add_target(_player)
-	_build_party(navigator)
 	_build_board()
-	_build_supplies()
-	_director = SaveDirector.new()
-	_director.player = _player
-	_director.party = _party
-	_director.area_m = Rect2(Vector2.ZERO, SIZE_M)
-	_director.place_name = PLACE_NAME
-	add_child(_director)
-	var prompt := InteractionPrompt.new()
-	prompt.player = _player
-	add_child(prompt)
-	_camera = FollowCamera.new()
-	_camera.target = _player
-	add_child(_camera)
-	_director.camera = _camera
-	var hud := GameHud.new()
-	hud.player = _player
-	hud.enemy_field = _enemies
-	hud.party = _party
-	add_child(hud)
-	var debug_hud := DebugHud.new()
-	debug_hud.player = _player
-	debug_hud.enemy_field = _enemies
-	debug_hud.party = _party
-	add_child(debug_hud)
-	_dialogue_box = DialogueBox.new()
-	add_child(_dialogue_box)
-	var menus := GameMenus.new()
-	menus.player = _player
-	menus.party = _party
-	menus.item_field = _items
-	menus.save_director = _director
-	add_child(menus)
-	menus.objective_peek_requested.connect(hud.peek_objective)
-	menus.main_menu_requested.connect(_on_main_menu_requested)
-	_build_kitchen(menus)
-	_build_workbench(menus)
-	_build_rest_points(menus)
-	_enemies.enemy_died.connect(_on_enemy_died)
-	_dialogue_box.opened.connect(_on_dialogue_opened)
-	_dialogue_box.closed.connect(_on_dialogue_closed)
-	_player.attack_struck.connect(_on_attack_struck)
-	_player.hurt.connect(_on_player_hurt)
-	_player.noise_made.connect(_noise.emit_noise)
-	_enemies.cleared.connect(_on_enemies_cleared)
+	_build_tap()
+	_build_kitchen()
+	_build_workbench()
+	_build_rest_points()
+
+
+func _party_ids() -> Array[StringName]:
+	var ids: Array[StringName] = []
+	ids.assign(COMPANION_DIALOGUES.keys())
+	return ids
+
+
+func _companion_dialogue(companion_id: StringName) -> String:
+	return COMPANION_DIALOGUES.get(companion_id, "") as String
+
+
+func _setup() -> void:
+	_place_supplies()
+	var lia := party.member(LIA_ID)
+	if lia != null:
+		lia.revived.connect(_on_lia_revived)
+	enemies.cleared.connect(_on_enemies_cleared)
 	_car.activated.connect(_on_car_activated)
+	dialogue_finished.connect(_on_dialogue_finished)
 	Story.set_objective(Objective.new(&"sala_falar", "Fale com o Caio."))
-	_director.restart_requested.connect(_on_restart_requested)
-	_director.main_menu_requested.connect(_on_main_menu_requested)
-	# Depois de tudo montado: um save carregado troca história, grupo e lugar.
-	_director.begin()
+
+
+func _start() -> void:
 	_spawn_wave()
 	GameLog.info("arena", "Sala de testes carregada.")
 
@@ -252,33 +180,12 @@ func _draw() -> void:
 
 func _spawn_wave() -> void:
 	for spawn_m: Vector2 in COMMON_SPAWNS:
-		_enemies.spawn(_common_infected, spawn_m)
+		enemies.spawn(common_infected, spawn_m)
 	for spawn_m: Vector2 in DOG_SPAWNS:
-		_enemies.spawn(_infected_dog, spawn_m)
-	_enemies.spawn_horde(_common_infected, HORDE_CENTER, HORDE_SIZE, HORDE_SPREAD)
-	GameLog.info("arena", "Leva de %d infectados em jogo." % _enemies.alive_count())
-	Notices.post("Nova leva: %d infectados" % _enemies.alive_count())
-
-
-# Um arquivo de dados ausente ou trocado não derruba a sala: vale o infectado padrão, e o
-# problema fica registrado.
-func _load_infected(path: String) -> InfectedData:
-	var data := load(path) as InfectedData
-	if data == null:
-		GameLog.error("arena", "Não foi possível ler os dados de infectado em %s." % path)
-		return InfectedData.new()
-	return data
-
-
-# O tremor da câmera faz parte do retorno visual de cada golpe certeiro (CB06).
-func _on_attack_struck(_hit: HitInfo, hits: int, charged: bool) -> void:
-	if hits == 0:
-		return
-	_camera.shake(_player.combat.charged_shake if charged else _player.combat.light_shake)
-
-
-func _on_player_hurt(_damage: float) -> void:
-	_camera.shake(_player.combat.hurt_shake)
+		enemies.spawn(infected_dog, spawn_m)
+	enemies.spawn_horde(common_infected, HORDE_CENTER, HORDE_SIZE, HORDE_SPREAD)
+	GameLog.info("arena", "Leva de %d infectados em jogo." % enemies.alive_count())
+	Notices.post("Nova leva: %d infectados" % enemies.alive_count())
 
 
 func _on_enemies_cleared() -> void:
@@ -287,33 +194,11 @@ func _on_enemies_cleared() -> void:
 		Story.reach_milestone(MILESTONE_WAVE)
 	# O tempo da próxima leva não anda com o jogo pausado.
 	await get_tree().create_timer(NEXT_WAVE_DELAY, false).timeout
-	if is_inside_tree() and not _player.is_dead():
+	if is_inside_tree() and not player.is_dead():
 		_spawn_wave()
 
 
-# Falar com um companheiro abre o diálogo dele. Um arquivo com problema não abre nada: os
-# problemas ficam registrados.
-func _on_talk_requested(_by: Player, dialogue_name: String) -> void:
-	if not _dialogues.has(dialogue_name):
-		var problems := PackedStringArray()
-		var loaded := DialogueLoader.load_named(dialogue_name, problems)
-		if loaded == null:
-			GameLog.error(
-				"arena", "Diálogo '%s' recusado: %s." % [dialogue_name, "; ".join(problems)]
-			)
-		_dialogues[dialogue_name] = loaded
-	var dialogue := _dialogues[dialogue_name] as DialogueScript
-	if dialogue != null:
-		_dialogue_box.open(dialogue, Story.state)
-
-
-# A câmera se aproxima um pouco durante a conversa (MV11).
-func _on_dialogue_opened(_dialogue_id: StringName) -> void:
-	_camera.set_dialogue_focus(true)
-
-
-func _on_dialogue_closed(dialogue_id: StringName) -> void:
-	_camera.set_dialogue_focus(false)
+func _on_dialogue_finished(dialogue_id: StringName) -> void:
 	var talking := Story.objective != null and Story.objective.id == &"sala_falar"
 	if dialogue_id == TALK_DIALOGUE and talking:
 		Story.set_objective(
@@ -326,27 +211,6 @@ func _on_car_activated() -> void:
 	if Story.objective != null and Story.objective.id == &"sala_alarme":
 		Story.set_objective(Objective.new(&"sala_leva", "Acabe com os infectados da sala."))
 		Story.reach_milestone(MILESTONE_ALARM)
-
-
-func _on_tap_used(_by: Player) -> void:
-	var added := RestRule.refill(_party.survivors())
-	if added > 0:
-		Notices.post("Recipientes cheios: +%d de água" % added)
-	else:
-		Notices.post("Nenhum recipiente para encher")
-
-
-func _on_main_menu_requested() -> void:
-	var error := get_tree().change_scene_to_file(ScenePaths.MAIN_MENU)
-	if error != OK:
-		GameLog.error("arena", "Não foi possível voltar ao menu principal (erro %d)." % error)
-
-
-# A morte volta ao último salvamento: o save já está pendente na `Session`.
-func _on_restart_requested() -> void:
-	var error := get_tree().reload_current_scene()
-	if error != OK:
-		GameLog.error("arena", "Não foi possível recomeçar a sala (erro %d)." % error)
 
 
 func _build_walls() -> void:
@@ -388,32 +252,8 @@ func _build_obstacles() -> void:
 	)
 
 
-# O grupo: Caio e Lia começam ao lado do protagonista.
-func _build_party(navigator: Navigator) -> void:
-	_party = Party.new()
-	_party.leader = _player
-	_party.enemy_field = _enemies
-	_party.navigator = navigator
-	add_child(_party)
-	for entry: Dictionary in COMPANIONS:
-		var path := entry["path"] as String
-		var data := load(path) as CompanionData
-		if data == null:
-			GameLog.error("arena", "Não foi possível ler os dados de companheiro em %s." % path)
-			continue
-		var companion := _party.add_companion(
-			data, _player.position_m() + (entry["offset"] as Vector2)
-		)
-		if companion == null:
-			continue
-		companion.talk_requested.connect(_on_talk_requested.bind(entry["dialogue"] as String))
-		if data.id == LIA_ID:
-			companion.revived.connect(_on_lia_revived)
-
-
 func _build_board() -> void:
 	var board := PointOfInterest.new()
-	board.party = _party
 	board.comment = "Um quadro de avisos. Todos os recados são de antes."
 	board.companion_id = &"caio"
 	board.companion_comment = "Ninguém vai voltar pra buscar esses recados."
@@ -426,24 +266,30 @@ func _build_board() -> void:
 	)
 
 
-# Itens no chão e a torneira. Um item que o jogo não conhece fica de fora, com o motivo no
-# log.
-func _build_supplies() -> void:
-	_items.party = _party
+# Itens no chão. Um item que o jogo não conhece fica de fora, com o motivo no log.
+func _place_supplies() -> void:
 	for entry: Dictionary in SUPPLIES:
 		var item := ItemCatalog.find(entry["id"] as StringName)
 		if item == null:
 			GameLog.error("arena", "Item desconhecido na sala: %s." % entry["id"])
 			continue
-		_items.place(item, entry["count"] as int, entry["at"] as Vector2, entry.get("water", -1))
+		items.place(item, entry["count"] as int, entry["at"] as Vector2, entry.get("water", -1))
 	_add_label("Itens: chegue perto e aperte Interagir", SUPPLIES_LABEL_AT)
-	_add_station(TAP_CENTER, TAP_SIZE, "Encher recipientes", 0.0, _on_tap_used)
+
+
+# A torneira enche os recipientes do grupo e nunca seca.
+func _build_tap() -> void:
+	var tap := WaterTap.new()
+	tap.name = "Torneira"
+	tap.position = TAP_CENTER * GameConfig.PX_PER_M
+	tap.add_child(_rect_visual(TAP_SIZE, Palette.INTERACTABLE, Palette.TEXT))
+	add_child(tap)
 	_add_label("Torneira", TAP_CENTER + Vector2(-TAP_SIZE.x * 0.5, -TAP_SIZE.y * 0.5 - 0.7))
 
 
 # A cozinha: a geladeira e o armário põem itens nas mochilas; o fogão e o balcão abrem a
 # tela de crafting pelos menus do jogo.
-func _build_kitchen(menus: GameMenus) -> void:
+func _build_kitchen() -> void:
 	for entry: Dictionary in KITCHEN_CACHES:
 		var cache := SupplyCache.new()
 		cache.name = entry["name"]
@@ -452,22 +298,18 @@ func _build_kitchen(menus: GameMenus) -> void:
 		cache.counts = PackedInt32Array(entry["counts"])
 		cache.comment = entry["comment"]
 		cache.uses = -1
-		cache.item_field = _items
 		_add_kitchen_spot(cache, entry["name"], entry["at"])
 	for entry: Dictionary in KITCHEN_STATIONS:
 		var station := CraftStation.new()
 		station.name = entry["name"]
 		station.prompt = "Usar o %s" % (entry["name"] as String).to_lower()
 		station.station_id = entry["id"]
-		station.interacted.connect(func(_by: Player) -> void: menus.open_crafting(station))
 		_add_kitchen_spot(station, entry["name"], entry["at"])
 
 
 # A bancada abre a tela do engaste; as caixas dão fragmentos e sucata.
-func _build_workbench(menus: GameMenus) -> void:
-	var bench := Interactable.new()
-	bench.prompt = "Usar a bancada"
-	bench.interacted.connect(func(_by: Player) -> void: menus.open_socket())
+func _build_workbench() -> void:
+	var bench := Workbench.new()
 	_add_kitchen_spot(bench, "Bancada", WORKBENCH_CENTER)
 	for entry: Dictionary in SOCKET_CACHES:
 		var cache := SupplyCache.new()
@@ -477,12 +319,11 @@ func _build_workbench(menus: GameMenus) -> void:
 		cache.counts = PackedInt32Array(entry["counts"])
 		cache.comment = entry["comment"]
 		cache.uses = -1
-		cache.item_field = _items
 		_add_kitchen_spot(cache, entry["name"], entry["at"])
 
 
 # Os pontos de descanso abrem o menu deles (SB11).
-func _build_rest_points(menus: GameMenus) -> void:
+func _build_rest_points() -> void:
 	for entry: Dictionary in REST_POINTS:
 		var point := RestPoint.new()
 		point.name = entry["name"]
@@ -490,23 +331,11 @@ func _build_rest_points(menus: GameMenus) -> void:
 		point.display_name = entry["name"]
 		point.position = (entry["at"] as Vector2) * GameConfig.PX_PER_M
 		point.add_child(_rect_visual(REST_SIZE, Palette.REST_POINT, Palette.TEXT))
-		point.interacted.connect(func(_by: Player) -> void: menus.open_rest(point))
 		add_child(point)
-		_director.add_rest_point(point)
 		_add_label(
 			"%s: ponto de descanso" % entry["name"],
 			(entry["at"] as Vector2) + Vector2(-REST_SIZE.x * 0.5, REST_SIZE.y * 0.5 + 0.1)
 		)
-
-
-# Um infectado derrotado pode deixar um fragmento no chão (CR01, item 2).
-func _on_enemy_died(infected: Infected) -> void:
-	# Toda morte de infectado conta para o protagonista, não importa quem bateu (RF09).
-	_player.gain_experience(infected.data.experience)
-	var fragment := FragmentDrop.from_infected(infected.data, _drop_rng)
-	if fragment != null:
-		# A morte acontece no meio do passo de física de quem bateu: o item entra depois.
-		_items.place.call_deferred(fragment.item(), 1, infected.position_m())
 
 
 func _add_kitchen_spot(spot: Interactable, title: String, center_m: Vector2) -> void:
@@ -516,22 +345,8 @@ func _add_kitchen_spot(spot: Interactable, title: String, center_m: Vector2) -> 
 	_add_label(title, center_m + Vector2(-KITCHEN_SIZE.x * 0.5, KITCHEN_SIZE.y * 0.5 + 0.1))
 
 
-# Um ponto do cenário com uma interação só.
-func _add_station(
-	center_m: Vector2, size_m: Vector2, prompt: String, hold_time: float, handler: Callable
-) -> void:
-	var station := Interactable.new()
-	station.prompt = prompt
-	station.hold_time = hold_time
-	station.position = center_m * GameConfig.PX_PER_M
-	station.add_child(_rect_visual(size_m, Palette.INTERACTABLE, Palette.TEXT))
-	station.interacted.connect(handler)
-	add_child(station)
-
-
 func _build_car() -> void:
 	_car = NoiseSource.new()
-	_car.bus = _noise
 	_car.position = CAR_CENTER * GameConfig.PX_PER_M
 	_car.add_child(_rect_visual(CAR_SIZE, Palette.INTERACTABLE, Palette.TEXT))
 	_car.add_child(NoiseSourceVisual.new())
@@ -542,32 +357,32 @@ func _build_car() -> void:
 	)
 
 
-func _add_wall(center_m: Vector2, size_m: Vector2) -> void:
+func _add_wall(center_m: Vector2, extent_m: Vector2) -> void:
 	var wall := StaticBody2D.new()
 	wall.collision_layer = PhysicsLayers.WORLD | PhysicsLayers.SIGHT
 	wall.position = center_m * GameConfig.PX_PER_M
 	var rectangle := RectangleShape2D.new()
-	rectangle.size = size_m * GameConfig.PX_PER_M
+	rectangle.size = extent_m * GameConfig.PX_PER_M
 	var collision := CollisionShape2D.new()
 	collision.shape = rectangle
 	wall.add_child(collision)
-	wall.add_child(_rect_visual(size_m, Palette.WALL, Color(0.0, 0.0, 0.0, 0.0)))
+	wall.add_child(_rect_visual(extent_m, Palette.WALL, Color(0.0, 0.0, 0.0, 0.0)))
 	add_child(wall)
 
 
 func _add_obstacle(
-	kind: MovementTuning.Traversal, center_m: Vector2, size_m: Vector2, color: Color, text: String
+	kind: MovementTuning.Traversal, center_m: Vector2, extent_m: Vector2, color: Color, text: String
 ) -> void:
 	var obstacle := TraversalObstacle.new()
 	obstacle.kind = kind
-	obstacle.size_m = size_m
+	obstacle.size_m = extent_m
 	obstacle.position = center_m * GameConfig.PX_PER_M
-	obstacle.add_child(_rect_visual(size_m, color, Palette.TEXT))
+	obstacle.add_child(_rect_visual(extent_m, color, Palette.TEXT))
 	add_child(obstacle)
 	# O texto identifica o tipo sem depender só da cor (RV03 e RV05).
-	var offset_m := Vector2(size_m.x * 0.5 + 0.3, -size_m.y * 0.5)
-	if size_m.x > size_m.y:
-		offset_m = Vector2(-size_m.x * 0.5, -size_m.y * 0.5 - 0.8)
+	var offset_m := Vector2(extent_m.x * 0.5 + 0.3, -extent_m.y * 0.5)
+	if extent_m.x > extent_m.y:
+		offset_m = Vector2(-extent_m.x * 0.5, -extent_m.y * 0.5 - 0.8)
 	_add_label(text, center_m + offset_m)
 
 
@@ -582,9 +397,9 @@ func _add_label(text: String, position_m: Vector2) -> void:
 	add_child(label)
 
 
-func _rect_visual(size_m: Vector2, color: Color, outline: Color) -> PlaceholderRect:
+func _rect_visual(extent_m: Vector2, color: Color, outline: Color) -> PlaceholderRect:
 	var visual := PlaceholderRect.new()
-	visual.size_px = size_m * GameConfig.PX_PER_M
+	visual.size_px = extent_m * GameConfig.PX_PER_M
 	visual.color = color
 	visual.outline = outline
 	return visual

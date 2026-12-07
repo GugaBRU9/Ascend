@@ -19,8 +19,8 @@ var playtime: float = 0.0
 var _pending: SaveGame
 
 
-## Começa uma partida nova no espaço `new_slot`. O save antigo do espaço só é trocado
-## quando a partida nova salvar pela primeira vez, logo ao começar.
+## Começa uma partida nova no espaço `new_slot`, com a história em branco. O save antigo
+## do espaço só é trocado quando a partida nova salvar pela primeira vez, logo ao começar.
 func start_new(new_slot: int, with_permadeath: bool) -> bool:
 	if not SaveStore.is_slot(new_slot):
 		return false
@@ -28,7 +28,26 @@ func start_new(new_slot: int, with_permadeath: bool) -> bool:
 	permadeath = with_permadeath
 	playtime = 0.0
 	_pending = null
+	Story.reset()
 	return true
+
+
+## Entrega `game` à próxima cena sem passar pelo disco: é a troca de lugar, que leva o
+## grupo como está.
+func hand_over(game: SaveGame) -> void:
+	_pending = game
+
+
+## O save pendente, sem entregá-lo.
+func peek_pending() -> SaveGame:
+	return _pending
+
+
+## A cena que deve abrir agora: a do lugar do save pendente ou, sem ele, a do começo.
+func scene_to_open() -> String:
+	var place := _pending.level_id if _pending != null else Places.START
+	var path := Places.path_of(place)
+	return path if not path.is_empty() else Places.path_of(Places.START)
 
 
 ## Prepara o espaço `from_slot` para a próxima cena do jogo. Devolve falso, com o motivo em

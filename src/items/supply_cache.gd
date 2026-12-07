@@ -13,6 +13,9 @@ extends Interactable
 @export_multiline var empty_comment: String = "Não tem mais nada aqui."
 ## Quantas vezes dá para pegar. Negativo: sem limite (a sala de testes).
 @export var uses: int = 1
+## Marco da história gravado quando o lugar esvazia, para ele continuar vazio depois de
+## carregar um save ou de voltar ao lugar. Vazio: não grava.
+@export var emptied_flag: StringName = &""
 
 ## Para onde vão os itens: as mochilas do grupo de quem interagiu.
 var item_field: ItemField
@@ -23,8 +26,16 @@ func _init() -> void:
 	interacted.connect(_on_interacted)
 
 
+## Diz se não sobrou nada. Lido na hora, e não ao entrar na cena: o save do lugar só
+## restaura a história depois de as peças estarem prontas.
+func is_empty() -> bool:
+	if emptied_flag != &"" and Story.state.has_flag(emptied_flag):
+		uses = 0
+	return uses == 0
+
+
 func _on_interacted(by: Player) -> void:
-	if uses == 0:
+	if is_empty():
 		SpeechBubble.say_on(by, empty_comment)
 		return
 	if not is_instance_valid(item_field):
@@ -32,6 +43,8 @@ func _on_interacted(by: Player) -> void:
 		return
 	if uses > 0:
 		uses -= 1
+		if uses == 0 and emptied_flag != &"":
+			Story.state.set_flag(emptied_flag)
 	if not comment.is_empty():
 		SpeechBubble.say_on(by, comment)
 	for index: int in mini(item_ids.size(), counts.size()):

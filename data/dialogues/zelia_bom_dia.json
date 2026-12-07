@@ -1,0 +1,45 @@
+{
+  "id": "zelia_bom_dia",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Você", "text": "Bom dia, Dona Zélia.", "requires": {"not_flags": ["zelia_bom_dia"]}},
+        {"speaker": "Zélia", "text": "Bom dia, meu filho! Tudo bem?", "requires": {"not_flags": ["zelia_bom_dia"]}},
+        {"speaker": "Zélia", "text": "Vai, menino, que o ônibus não espera. E come alguma coisa!", "requires": {"flags": ["zelia_bom_dia"]}}
+      ],
+      "choices": [
+        {
+          "id": "conversar",
+          "text": "Tudo, e a senhora?",
+          "next": "conversa",
+          "requires": {"not_flags": ["zelia_bom_dia"]},
+          "effects": {"set_flags": ["zelia_bom_dia"]}
+        },
+        {
+          "id": "atrasado",
+          "text": "Tudo. Tô atrasado, Dona Zélia.",
+          "next": "pressa",
+          "requires": {"not_flags": ["zelia_bom_dia"]},
+          "effects": {"set_flags": ["zelia_bom_dia"]}
+        }
+      ]
+    },
+    "conversa": {
+      "lines": [
+        {"speaker": "Zélia", "text": "Tudo indo. Essas plantas é que me dão trabalho."},
+        {"speaker": "Zélia", "text": "(Ela olha por cima dos óculos.) Tá com cara de prova."},
+        {"speaker": "Você", "text": "Eletrodinâmica."},
+        {"speaker": "Zélia", "text": "No meu tempo era só tabuada, e eu já achava difícil."},
+        {"speaker": "Zélia", "text": "(Ela ri.) Vai com Deus, meu filho. E come alguma coisa."},
+        {"speaker": "Você", "text": "Já comi."},
+        {"speaker": "Zélia", "text": "Come mais."}
+      ]
+    },
+    "pressa": {
+      "lines": [
+        {"speaker": "Zélia", "text": "Então vai, vai! Vai com Deus, meu filho. E come alguma coisa!"}
+      ]
+    }
+  }
+}

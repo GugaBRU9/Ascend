@@ -1,3 +1,4 @@
+@tool
 class_name PlaceholderRect
 extends Node2D
 ## Arte provisória (RV01): um retângulo colorido centrado no nó, com contorno opcional.

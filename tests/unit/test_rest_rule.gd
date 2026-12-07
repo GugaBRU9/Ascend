@@ -74,3 +74,11 @@ func test_taps_fill_every_container() -> void:
 	assert_eq(RestRule.water(_group), 2, "balde vazio, panela com 1 e uma garrafa")
 	assert_eq(RestRule.refill(_group), 8, "encher põe 6 no balde e 2 na panela")
 	assert_eq(RestRule.water(_group), 10, "e o grupo passa a ter 10 porções")
+
+
+func test_refill_shares_a_limited_source() -> void:
+	_you.backpack.add(ItemCatalog.find(&"panela"), 1, 0)
+	_caio.backpack.add(ItemCatalog.find(&"panela"), 1, 0)
+	assert_eq(RestRule.refill(_group, 4), 4, "uma fonte com 4 porções enche só 4 (SB09)")
+	assert_eq(RestRule.water(_group), 4, "repartidas entre as mochilas")
+	assert_eq(RestRule.refill(_group), 2, "sem limite, enche o que falta")

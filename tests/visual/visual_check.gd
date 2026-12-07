@@ -10,6 +10,17 @@ extends Node
 
 const ARENA_SCENE: PackedScene = preload("res://src/world/test_arena.tscn")
 const MAIN_MENU_SCENE: PackedScene = preload("res://src/menus/main_menu.tscn")
+## Os lugares das cenas 1 e 2 do prólogo, capturados depois da sala.
+const APARTMENT_SCENE: PackedScene = preload("res://src/places/apartamento.tscn")
+const BUILDING_SCENE: PackedScene = preload("res://src/places/predio.tscn")
+const STREET_SCENE: PackedScene = preload("res://src/places/rua_de_casa.tscn")
+## Quadros até a abertura de cada lugar terminar, com folga.
+const APARTMENT_OPENING: int = 280
+const BUILDING_OPENING: int = 170
+## Quadros entre chegar ao ponto e o ônibus parar, com folga.
+const BUS_ARRIVAL: int = 360
+const BUS_STOP_SPOT := Vector2(22.0, 3.2)
+const KITCHEN_VIEW_SPOT := Vector2(13.5, 3.0)
 const COMMON_PATH: String = "res://data/enemies/infectado_comum.tres"
 const DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 const OUT_PREFIX: String = "--out="
@@ -133,6 +144,7 @@ func _ready() -> void:
 	arena.queue_free()
 	await _frames(3)
 	await _capture_load_menu()
+	await _capture_places()
 	GameLog.info("capturas", "Capturas salvas: %d." % _count)
 	get_tree().quit(0)
 
@@ -175,6 +187,54 @@ func _capture_load_menu() -> void:
 	await _capture("menu_carregar")
 	menu.queue_free()
 	await _frames(2)
+
+
+# As cenas 1 e 2 do prólogo: a abertura do apartamento, a cozinha, o corredor com a Dona
+# Zélia e a rua com o ônibus no ponto. Cada lugar começa como numa partida nova.
+func _capture_places() -> void:
+	Session.reset()
+	Story.reset()
+	var home := APARTMENT_SCENE.instantiate() as Level
+	add_child(home)
+	await _frames(20)
+	await _capture("apartamento_abertura")
+	await _frames(APARTMENT_OPENING)
+	await _capture("apartamento")
+	_move_player(home, KITCHEN_VIEW_SPOT)
+	await _frames(20)
+	await _capture("apartamento_cozinha")
+	home.queue_free()
+	await _frames(2)
+	Story.reset()
+	var hall := BUILDING_SCENE.instantiate() as Level
+	add_child(hall)
+	await _frames(BUILDING_OPENING)
+	await _capture("predio")
+	(hall.piece("Zelia") as Npc).talked.emit(hall.player)
+	await _frames(10)
+	await _capture("predio_zelia")
+	for _try: int in 16:
+		if not hall.dialogue_box.is_open():
+			break
+		await _tap(InputScheme.INTERACT)
+		await _frames(2)
+	hall.queue_free()
+	await _frames(2)
+	var street := STREET_SCENE.instantiate() as Level
+	add_child(street)
+	await _frames(20)
+	await _capture("rua_de_casa")
+	_move_player(street, BUS_STOP_SPOT)
+	await _frames(BUS_ARRIVAL)
+	await _capture("rua_onibus")
+	street.queue_free()
+	await _frames(2)
+
+
+func _move_player(level: Level, at_m: Vector2) -> void:
+	level.player.global_position = at_m * GameConfig.PX_PER_M
+	level.player.reset_physics_interpolation()
+	level.camera.snap()
 
 
 # A morte (CB09 e RF10): a tela diz que o jogo volta ao último salvamento. O roteiro não

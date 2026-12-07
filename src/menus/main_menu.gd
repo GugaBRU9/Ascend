@@ -201,7 +201,7 @@ func _on_slots_changed() -> void:
 
 
 func _start_game() -> void:
-	var error := get_tree().change_scene_to_file(ScenePaths.GAME)
+	var error := get_tree().change_scene_to_file(Session.scene_to_open())
 	if error != OK:
 		GameLog.error("menu", "Não foi possível abrir o jogo (erro %d)." % error)
 

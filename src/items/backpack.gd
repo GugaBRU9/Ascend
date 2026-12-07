@@ -223,13 +223,20 @@ func take_food(portions: int) -> int:
 	return portions - maxi(left, 0)
 
 
-## Enche os recipientes da mochila. Devolve quantas porções entraram. O(n).
-func refill() -> int:
+## Enche os recipientes da mochila, com no máximo `limit` porções (negativo: sem limite).
+## Devolve quantas porções entraram. O(n).
+func refill(limit: int = -1) -> int:
 	var added := 0
 	for stack: ItemStack in _slots:
-		if stack != null and stack.item.refillable:
-			added += stack.item.water_portions - stack.water_left
-			stack.water_left = stack.item.water_portions
+		if stack == null or not stack.item.refillable:
+			continue
+		var room := stack.item.water_portions - stack.water_left
+		if limit >= 0:
+			room = mini(room, limit - added)
+		if room <= 0:
+			continue
+		added += room
+		stack.water_left += room
 	if added > 0:
 		changed.emit()
 	return added

@@ -37,11 +37,15 @@ static func food(group: Array[Survivor]) -> int:
 	return total
 
 
-## Enche os recipientes de todas as mochilas (SB09). Devolve quantas porções entraram.
-static func refill(group: Array[Survivor]) -> int:
+## Enche os recipientes de todas as mochilas (SB09), com no máximo `limit` porções
+## (negativo: sem limite). Devolve quantas porções entraram.
+static func refill(group: Array[Survivor], limit: int = -1) -> int:
 	var added := 0
 	for survivor: Survivor in group:
-		added += survivor.backpack.refill()
+		var left := -1 if limit < 0 else limit - added
+		if left == 0:
+			break
+		added += survivor.backpack.refill(left)
 	return added
 
 

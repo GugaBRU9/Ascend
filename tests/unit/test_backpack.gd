@@ -88,6 +88,16 @@ func test_containers_keep_their_level_and_can_be_refilled() -> void:
 	assert_eq(_backpack.stack_at(2).water_left, 1, "um recipiente pode chegar pela metade")
 
 
+func test_refill_respects_a_limit() -> void:
+	var pan := _water(&"panela", 3, 1, true)
+	_backpack.add(pan, 2, 0)
+	assert_eq(_backpack.refill(4), 4, "com limite de 4 porções, entram só 4")
+	assert_eq(_backpack.stack_at(0).water_left, 3, "a primeira enche")
+	assert_eq(_backpack.stack_at(1).water_left, 1, "a segunda fica com o resto")
+	assert_eq(_backpack.refill(0), 0, "limite zero não enche nada")
+	assert_eq(_backpack.refill(-1), 2, "negativo: sem limite")
+
+
 func test_food_is_counted_and_spent() -> void:
 	var bar := _item(&"barra_cereal")
 	bar.food_portions = 1
