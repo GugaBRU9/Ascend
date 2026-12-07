@@ -77,7 +77,7 @@ func _setup() -> void:
 	alarm.activated.connect(_on_alarm)
 	player.combat_enabled = has_crowbar()
 	player.attack_refused.connect(_on_attack_refused)
-	enemies.enemy_died.connect(_on_enemy_died)
+	enemies.enemy_died.connect(_on_infected_died)
 	_bus_check = Timer.new()
 	_bus_check.wait_time = 0.5
 	_bus_check.timeout.connect(_check_bus)
@@ -323,7 +323,7 @@ func _on_apron_zone(_by: Player) -> void:
 	Story.set_objective(Objective.new(DEFEND, "Defenda a Lia."))
 
 
-func _on_enemy_died(infected: Infected) -> void:
+func _on_infected_died(infected: Infected) -> void:
 	if infected == _apron and _apron != null:
 		_apron = null
 		_after_apron()

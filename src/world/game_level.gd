@@ -171,6 +171,14 @@ func remove_piece(node: Node) -> void:
 		node.queue_free()
 
 
+## Remonta o mapa de caminhos no próximo passo de física, depois que o cenário mudou (uma
+## porta aberta, móveis afastados). O(células), uma vez.
+func refresh_paths() -> void:
+	await get_tree().physics_frame
+	if is_instance_valid(navigator):
+		navigator.rebuild()
+
+
 ## Fecha o trecho jogável: a tela escurece com o aviso de que o prólogo continua na
 ## próxima entrega. Vale para uma saída para um lugar que ainda não existe.
 func end_of_stretch(next_place: String) -> void:

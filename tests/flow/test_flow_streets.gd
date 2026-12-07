@@ -48,7 +48,7 @@ func test_the_car_alarm_frees_the_bus() -> void:
 	(level.piece("PertoDoOnibus") as TriggerZone).entered.emit(level.player)
 	await frames(80)
 	assert_true(level.dialogue_box.is_open(), "o Caio puxa a conversa do ônibus")
-	await _finish_dialogue(level, 0)
+	await finish_dialogue(level, 0)
 	assert_true(Story.state.has_flag(&"ajudar_onibus"), "escolheu ajudar")
 	assert_true(alarm.interactable.enabled, "o alarme libera")
 	assert_eq(Story.objective.id, &"disparar_o_alarme", "o objetivo é o alarme")
@@ -73,7 +73,7 @@ func test_following_past_the_bus_silences_caio() -> void:
 	var trust := Story.state.trust_of(&"caio")
 	(level.piece("PertoDoOnibus") as TriggerZone).entered.emit(level.player)
 	await frames(80)
-	await _finish_dialogue(level, 1)
+	await finish_dialogue(level, 1)
 	assert_true(Story.state.has_flag(&"seguiu_onibus"), "escolheu seguir")
 	assert_true(Story.state.trust_of(&"caio") < trust, "a confiança do Caio cai")
 	assert_true(Story.state.has_flag(&"marco_onibus"), "a escolha é um marco")
@@ -92,12 +92,17 @@ func test_the_apron_woman_needs_a_second_hit() -> void:
 	assert_true(apron != null, "ela sai de trás de um carro")
 	assert_eq(Story.objective.id, &"defender_a_lia", "o objetivo é defender a Lia")
 	assert_false(level.party.member(&"lia").fights, "a luta é só do protagonista")
+	var evolution := level.player.evolution
+	var before := evolution.level * 100000 + evolution.xp
 	var hit := enemy_hit(20.0, level.player.position_m())
 	apron.take_hit(hit)
 	assert_true(apron.brain.is_downed(), "o primeiro golpe só derruba: ela cai")
 	assert_false(apron.brain.is_dead(), "e tenta levantar")
 	apron.take_hit(enemy_hit(20.0, level.player.position_m()))
 	assert_true(apron.brain.is_dead(), "o segundo golpe termina")
+	assert_true(
+		evolution.level * 100000 + evolution.xp > before, "a morte dela conta experiência (RF09)"
+	)
 	await frames(AFTER_APRON_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_mulher_de_avental"), "a luta é um marco")
 	assert_true(level.party.member(&"lia").fights, "os companheiros voltam a lutar")
@@ -108,7 +113,7 @@ func test_the_apron_woman_needs_a_second_hit() -> void:
 
 func test_the_horn_pulls_the_pack_away() -> void:
 	_party_flags()
-	var level := _open(BACK_STREETS)
+	var level := open_level(BACK_STREETS)
 	await frames(2)
 	var horn := (level.piece("Buzina") as Node2D).global_position / GameConfig.PX_PER_M
 	var found: Array[Infected] = []
@@ -124,7 +129,7 @@ func test_the_horn_pulls_the_pack_away() -> void:
 func test_clearing_the_overturned_car_frees_the_man() -> void:
 	_party_flags()
 	Story.state.set_flag(&"marco_ruas_de_tras")
-	var level := _open(BACK_STREETS)
+	var level := open_level(BACK_STREETS)
 	await frames(2)
 	assert_eq(level.car_crowd().alive(), 3, "três infectados rodeiam o carro")
 	for infected: Infected in level.car_crowd().members():
@@ -138,7 +143,7 @@ func test_clearing_the_overturned_car_frees_the_man() -> void:
 func test_leaving_the_man_behind() -> void:
 	_party_flags()
 	Story.state.set_flag(&"marco_ruas_de_tras")
-	var level := _open(BACK_STREETS)
+	var level := open_level(BACK_STREETS)
 	await frames(2)
 	var trust := Story.state.trust_of(&"caio")
 	(level.piece("Esquina") as TriggerZone).entered.emit(level.player)
@@ -155,29 +160,9 @@ func _avenue(crowbar: bool) -> GameLevel:
 	Story.state.set_flag(&"marco_chegou_a_avenida")
 	if crowbar:
 		Story.state.set_flag(&"ficou_com_pe_de_cabra")
-	return _open(AVENUE)
+	return open_level(AVENUE)
 
 
 func _party_flags() -> void:
 	Story.state.set_flag(&"grupo_caio")
 	Story.state.set_flag(&"grupo_lia")
-
-
-# Avança a conversa até ela fechar, escolhendo a opção `choice` quando houver.
-func _finish_dialogue(level: GameLevel, choice: int) -> void:
-	for _try: int in 30:
-		if not level.dialogue_box.is_open():
-			return
-		if choice > 0 and not level.dialogue_box.choice_texts().is_empty():
-			for _step: int in choice:
-				await tap(InputScheme.MOVE_DOWN)
-				await frames(1)
-		await tap(InputScheme.INTERACT)
-		await frames(2)
-
-
-func _open(scene: PackedScene) -> GameLevel:
-	var level := scene.instantiate() as GameLevel
-	level.acts_on_travel = false
-	world.add_child(level)
-	return level

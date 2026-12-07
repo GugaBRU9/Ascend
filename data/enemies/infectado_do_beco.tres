@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="InfectedData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/enemies/infected_data.gd" id="1_infected"]
+
+[resource]
+script = ExtResource("1_infected")
+display_name = "Infectado do beco"
+max_health = 30.0
+chase_speed = 3.0
+attack_windup = 0.8
+attack_damage = 6.0
+falls_on_any_hit = true
+downed_time = 4.0
+experience = 10

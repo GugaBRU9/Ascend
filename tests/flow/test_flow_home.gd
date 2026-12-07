@@ -6,13 +6,14 @@ extends FlowCase
 const STREET: PackedScene = preload("res://src/places/rua_de_casa_tarde.tscn")
 const HALL: PackedScene = preload("res://src/places/predio_tarde.tscn")
 const HOME: PackedScene = preload("res://src/places/apartamento_tarde.tscn")
+const HOME_SCRIPT: GDScript = preload("res://src/places/apartamento_tarde.gd")
 ## Da recusa do ataque até a porta da Dona Zélia bater (as falas e a caminhada), com folga.
 const ZELIA_FRAMES: int = 480
 
 
 func test_calling_pipoca_makes_him_turn() -> void:
 	_party_flags()
-	var level := _open(STREET)
+	var level := open_level(STREET)
 	await frames(2)
 	assert_eq(Story.objective.id, &"chegar_ao_portao", "o objetivo é o portão")
 	(level.piece("Pipoca") as Npc).talked.emit(level.player)
@@ -25,7 +26,7 @@ func test_calling_pipoca_makes_him_turn() -> void:
 
 func test_passing_by_pipoca_also_turns_him_and_the_gate_leads_upstairs() -> void:
 	_party_flags()
-	var level := _open(STREET)
+	var level := open_level(STREET)
 	await frames(2)
 	var asked: Array[StringName] = []
 	level.place_change_requested.connect(
@@ -43,7 +44,7 @@ func test_passing_by_pipoca_also_turns_him_and_the_gate_leads_upstairs() -> void
 
 func test_zelia_cannot_be_attacked_and_lia_steps_in() -> void:
 	_party_flags()
-	var level := _open(HALL)
+	var level := open_level(HALL)
 	await frames(2)
 	var door := level.piece("PortaDoApartamento") as Exit
 	assert_false(door.is_open(), "a porta de casa espera")
@@ -90,7 +91,7 @@ func test_companions_nearby_help_to_push() -> void:
 
 func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	_party_flags()
-	var level := _open(HOME)
+	var level := open_level(HOME)
 	await frames(2)
 	var barricade: Barricade = level.barricade()
 	assert_eq(Story.objective.id, &"montar_a_barricada", "o objetivo é a barricada")
@@ -120,9 +121,13 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 		furniture.moved.emit()
 	assert_true(barricade.is_complete(), "com o sofá e a geladeira, a barricada fica pronta")
 	assert_almost(barricade.hold_time(), 9.0 * 20.0, "aguenta pelo peso dos móveis", 0.01)
-	await frames(60 * 5)
 	assert_true(Story.state.has_flag(&"marco_barricada"), "a barricada pronta é um marco")
-	assert_eq(level.cutscene.title_text(), "Fim do trecho jogável", "e o grupo finalmente para")
+	await frames(60 * 4)
+	assert_true(level.dialogue_box.is_open(), "a Lia fala da água")
+	await finish_dialogue(level)
+	assert_eq(level.stage(), HOME_SCRIPT.Stage.WATER, "a noite segue com a água")
+	assert_eq(Story.objective.id, &"encher_de_agua", "o objetivo é encher tudo")
+	assert_true((level.piece("Torneira") as Interactable).enabled, "a torneira libera")
 
 
 func _furniture(at_m: Vector2, weight: int) -> PushableFurniture:
@@ -137,10 +142,3 @@ func _furniture(at_m: Vector2, weight: int) -> PushableFurniture:
 func _party_flags() -> void:
 	Story.state.set_flag(&"grupo_caio")
 	Story.state.set_flag(&"grupo_lia")
-
-
-func _open(scene: PackedScene) -> GameLevel:
-	var level := scene.instantiate() as GameLevel
-	level.acts_on_travel = false
-	world.add_child(level)
-	return level

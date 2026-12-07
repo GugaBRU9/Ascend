@@ -12,7 +12,7 @@ const OPENING_FRAMES: int = 280
 
 func test_the_apartment_opens_in_the_dark_and_hands_over_control() -> void:
 	Session.start_new(0, false)
-	var level := _open(APARTMENT)
+	var level := open_level(APARTMENT)
 	await frames(1)
 	assert_vector_almost(
 		position_m(level.player), Vector2(2.6, 1.6), "acorda ao lado da cama", 0.05
@@ -34,7 +34,7 @@ func test_the_apartment_opens_in_the_dark_and_hands_over_control() -> void:
 
 func test_breakfast_and_the_coffee_unlock_the_door() -> void:
 	Session.start_new(0, false)
-	var level := _open(APARTMENT)
+	var level := open_level(APARTMENT)
 	await frames(1)
 	var door := level.piece("PortaDeSaida") as Exit
 	assert_false(door.is_open(), "de barriga vazia, a porta não leva a lugar nenhum")
@@ -52,7 +52,7 @@ func test_breakfast_and_the_coffee_unlock_the_door() -> void:
 
 
 func test_the_fridge_gives_once_and_stays_empty() -> void:
-	var level := _open(APARTMENT)
+	var level := open_level(APARTMENT)
 	await frames(1)
 	var fridge := level.get_node("Pontos/Geladeira") as SupplyCache
 	fridge.interact(level.player)
@@ -66,7 +66,7 @@ func test_the_fridge_gives_once_and_stays_empty() -> void:
 	# Voltar ao apartamento (outra cena, a mesma história): a geladeira continua vazia.
 	level.queue_free()
 	await frames(1)
-	var again := _open(APARTMENT)
+	var again := open_level(APARTMENT)
 	await frames(1)
 	var same_fridge := again.get_node("Pontos/Geladeira") as SupplyCache
 	assert_true(same_fridge.is_empty(), "a geladeira continua vazia")
@@ -74,7 +74,7 @@ func test_the_fridge_gives_once_and_stays_empty() -> void:
 
 func test_travel_takes_the_group_as_it_is_to_the_entry() -> void:
 	Session.start_new(0, false)
-	var home := _open(APARTMENT)
+	var home := open_level(APARTMENT)
 	await frames(1)
 	Story.state.set_flag(&"tentou_cafe")
 	Story.state.set_flag(ItemActions.ATE_FLAG)
@@ -83,7 +83,7 @@ func test_travel_takes_the_group_as_it_is_to_the_entry() -> void:
 	Session.hand_over(home.director.capture_for_travel(&"predio", &"porta_apartamento"))
 	home.queue_free()
 	await frames(1)
-	var hall := _open(BUILDING)
+	var hall := open_level(BUILDING)
 	await frames(2)
 	assert_vector_almost(position_m(hall.player), Vector2(2.5, 1.6), "chega pela porta", 0.05)
 	assert_eq(hall.player.survivor.backpack.count_of(&"pao"), 2, "com a mochila como estava")
@@ -97,7 +97,7 @@ func test_travel_takes_the_group_as_it_is_to_the_entry() -> void:
 
 
 func test_dona_zelia_talks_once_with_two_answers() -> void:
-	var hall := _open(BUILDING)
+	var hall := open_level(BUILDING)
 	await frames(1)
 	var zelia := hall.piece("Zelia") as Npc
 	zelia.talked.emit(hall.player)
@@ -126,7 +126,7 @@ func test_dona_zelia_talks_once_with_two_answers() -> void:
 
 
 func test_the_bus_comes_to_the_stop_and_takes_the_group_to_campus() -> void:
-	var street := _open(STREET)
+	var street := open_level(STREET)
 	await frames(1)
 	var board := street.piece("Embarcar") as Interactable
 	assert_false(board.enabled, "sem ônibus, nada para embarcar")
@@ -152,7 +152,7 @@ func test_the_bus_comes_to_the_stop_and_takes_the_group_to_campus() -> void:
 
 
 func test_a_missing_place_ends_the_playable_stretch() -> void:
-	var street := _open(STREET)
+	var street := open_level(STREET)
 	await frames(1)
 	street.end_of_stretch("avenida")
 	await frames(70)
@@ -177,10 +177,3 @@ func test_a_limited_tap_runs_dry() -> void:
 	assert_eq(dried[0], 1, "avisando uma vez")
 	tap.interact(player)
 	assert_eq(player.survivor.backpack.water(), 4, "seca, não dá mais nada")
-
-
-func _open(scene: PackedScene) -> GameLevel:
-	var level := scene.instantiate() as GameLevel
-	level.acts_on_travel = false
-	world.add_child(level)
-	return level

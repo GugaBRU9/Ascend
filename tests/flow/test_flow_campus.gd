@@ -17,14 +17,14 @@ const RESCUE_FRAMES: int = 420
 func test_caio_joins_after_the_coffee_and_guides_to_the_stairs() -> void:
 	# Sem a abertura (o marco dela já passou), para o controle estar com o jogador.
 	Story.state.set_flag(&"marco_chegou_ao_instituto")
-	var level := _open(INSTITUTE)
+	var level := open_level(INSTITUTE)
 	await frames(1)
 	assert_eq(level.party.members().size(), 0, "o Caio ainda é uma pessoa na porta")
 	var stairs := level.piece("SubirEscada") as Exit
 	assert_false(stairs.is_open(), "a escada espera a conversa")
 	(level.get_node("Pontos/Caio") as Npc).talked.emit(level.player)
 	assert_true(level.dialogue_box.is_open(), "falar com ele abre a conversa dos cafés")
-	await _finish_dialogue(level, 0)
+	await finish_dialogue(level, 0)
 	var caio := level.party.member(&"caio")
 	assert_true(caio != null, "depois da conversa, ele entra no grupo")
 	assert_true(Story.state.has_flag(&"grupo_caio"), "e a história marca isso")
@@ -40,7 +40,7 @@ func test_caio_joins_after_the_coffee_and_guides_to_the_stairs() -> void:
 
 func test_sitting_sends_lia_away_and_the_exam_turns() -> void:
 	Story.state.set_flag(&"grupo_caio")
-	var level := _open(EXAM_ROOM)
+	var level := open_level(EXAM_ROOM)
 	await frames(1)
 	var caio := level.party.member(&"caio")
 	assert_true(caio != null and caio.is_guiding(), "o Caio vai para a carteira dele")
@@ -83,7 +83,7 @@ func test_keeping_the_crowbar_at_the_lab_door_hurts_caio_and_wins_lia() -> void:
 	var before := Story.state.trust_of(&"lia")
 	(level.piece("PortaDoLab") as Interactable).interact(level.player)
 	assert_true(level.dialogue_box.is_open(), "com o pé de cabra, a escolha de quem fica com ele")
-	await _finish_dialogue(level, 0)
+	await finish_dialogue(level, 0)
 	await frames(RESCUE_FRAMES)
 	assert_eq(level.rescue(), COLLAPSE_SCRIPT.Rescue.LIA, "o protagonista abriu a porta")
 	assert_eq(level.player.survivor.injuries.count(), 0, "com o pé de cabra, sem se machucar")
@@ -103,7 +103,7 @@ func test_the_professor_stays_at_the_fire_door() -> void:
 	level.player.reset_physics_interpolation()
 	await frames(240)
 	assert_true(level.dialogue_box.is_open(), "na porta, o professor fala")
-	await _finish_dialogue(level, -1)
+	await finish_dialogue(level, -1)
 	await frames(2)
 	assert_true(exit.is_open(), "a escada de incêndio libera")
 	var abel := level.piece("Abel") as Npc
@@ -139,7 +139,7 @@ func test_the_parking_lot_guides_to_the_hole_in_the_fence() -> void:
 	Story.state.set_flag(&"grupo_caio")
 	Story.state.set_flag(&"grupo_lia")
 	Story.state.set_flag(&"marco_chegou_ao_estacionamento")
-	var level := _open(PARKING)
+	var level := open_level(PARKING)
 	await frames(2)
 	var caio := level.party.member(&"caio")
 	assert_true(caio != null and caio.is_guiding(), "o Caio vai na frente até a grade")
@@ -162,12 +162,12 @@ func test_leaving_alone_regroups_with_low_trust() -> void:
 	Story.state.set_flag(&"saiu_sozinho")
 	Story.state.set_flag(&"marco_chegou_ao_estacionamento")
 	Story.state.add_trust(&"caio", -3)
-	var level := _open(PARKING)
+	var level := open_level(PARKING)
 	await frames(2)
 	assert_eq(level.party.members().size(), 0, "quem saiu sozinho chega sozinho")
 	await frames(int((6.0 + 1.2) * 60.0) + 20)
 	assert_true(level.dialogue_box.is_open(), "o Caio e a Lia chegam e cobram")
-	await _finish_dialogue(level, 0)
+	await finish_dialogue(level, 0)
 	assert_eq(level.party.members().size(), 2, "o grupo segue junto")
 	assert_true(Story.state.chose(&"caio_foi_embora", &"professor"), "perguntou do professor")
 	assert_true(Story.state.trust_of(&"caio") < 0, "com a confiança lá embaixo")
@@ -197,27 +197,6 @@ func test_leaving_alone_from_the_collapse() -> void:
 func _collapse() -> GameLevel:
 	Story.state.set_flag(&"grupo_caio")
 	Story.state.set_flag(&"marco_clarao")
-	var level := _open(COLLAPSE)
+	var level := open_level(COLLAPSE)
 	await frames(2)
-	return level
-
-
-# Avança a conversa até ela fechar, escolhendo a opção `choice` quando houver (-1: só
-# avançar).
-func _finish_dialogue(level: GameLevel, choice: int) -> void:
-	for _try: int in 30:
-		if not level.dialogue_box.is_open():
-			return
-		if choice > 0 and not level.dialogue_box.choice_texts().is_empty():
-			for _step: int in choice:
-				await tap(InputScheme.MOVE_DOWN)
-				await frames(1)
-		await tap(InputScheme.INTERACT)
-		await frames(2)
-
-
-func _open(scene: PackedScene) -> GameLevel:
-	var level := scene.instantiate() as GameLevel
-	level.acts_on_travel = false
-	world.add_child(level)
 	return level

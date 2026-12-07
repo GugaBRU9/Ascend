@@ -1,6 +1,6 @@
 class_name PlaceTour
 extends RefCounted
-## A parte do roteiro de capturas que passa pelos lugares do prólogo (cenas 1 a 7), um de
+## A parte do roteiro de capturas que passa pelos lugares do prólogo (cenas 1 a 9), um de
 ## cada vez, como numa partida nova. Fica fora do roteiro da sala de testes para cada
 ## arquivo ter um assunto só.
 ##
@@ -35,6 +35,11 @@ const BUILDING_OPENING: int = 170
 const BUS_ARRIVAL: int = 360
 const BUS_STOP_SPOT := Vector2(22.0, 3.2)
 const KITCHEN_VIEW_SPOT := Vector2(13.5, 3.0)
+const MORNING_HALL_SCENE: PackedScene = preload("res://src/places/predio_manha.tscn")
+const MORNING_STREET_SCENE: PackedScene = preload("res://src/places/rua_de_casa_manha.tscn")
+const PHARMACY_SCENE: PackedScene = preload("res://src/places/farmacia.tscn")
+## A caminhonete chega e os saqueadores entram, com folga.
+const LOOTERS_ARRIVAL: int = 300
 
 var _host: Node
 var _frames: Callable
@@ -187,6 +192,66 @@ func _capture_streets() -> void:
 	await _frames.call(20)
 	await _capture.call("barricada")
 	home.queue_free()
+	await _frames.call(2)
+	await _capture_first_night()
+
+
+# As cenas 8 e 9: a noite no apartamento, o corredor e a rua da manhã, a coleta na
+# farmácia, os saqueadores e o beco.
+func _capture_first_night() -> void:
+	for flag: StringName in [&"marco_barricada", &"marco_agua", &"marco_jantar"]:
+		Story.state.set_flag(flag)
+	Story.state.set_flag(&"conversa_da_noite")
+	var night := AFTERNOON_HOME_SCENE.instantiate() as GameLevel
+	_host.add_child(night)
+	await _frames.call(10)
+	_move_player(night, Vector2(8.0, 1.8))
+	await _frames.call(20)
+	await _capture.call("noite")
+	night.queue_free()
+	await _frames.call(2)
+	for flag: StringName in [&"mancha_no_braco", &"marco_amanhecer"]:
+		Story.state.set_flag(flag)
+	var hall := MORNING_HALL_SCENE.instantiate() as GameLevel
+	_host.add_child(hall)
+	await _frames.call(20)
+	_move_player(hall, Vector2(9.0, 2.0))
+	await _frames.call(20)
+	await _capture.call("predio_manha")
+	hall.queue_free()
+	await _frames.call(2)
+	var street := MORNING_STREET_SCENE.instantiate() as GameLevel
+	_host.add_child(street)
+	await _frames.call(10)
+	_move_player(street, Vector2(16.0, 10.8))
+	await _frames.call(30)
+	await _capture.call("rua_de_casa_manha")
+	street.queue_free()
+	await _frames.call(2)
+	var pharmacy := PHARMACY_SCENE.instantiate() as GameLevel
+	_host.add_child(pharmacy)
+	await _frames.call(10)
+	_move_player(pharmacy, Vector2(12.0, 9.5))
+	await _frames.call(20)
+	await _capture.call("farmacia")
+	pharmacy.call("_engine")
+	await _frames.call(LOOTERS_ARRIVAL)
+	await _capture.call("saqueadores")
+	pharmacy.queue_free()
+	await _frames.call(2)
+	Story.state.set_flag(&"saqueadores_partiram")
+	var alley := PHARMACY_SCENE.instantiate() as GameLevel
+	_host.add_child(alley)
+	await _frames.call(10)
+	_move_player(alley, Vector2(9.0, 20.4))
+	var caio := alley.party.member(&"caio")
+	if caio != null:
+		caio.global_position = Vector2(10.6, 20.0) * GameConfig.PX_PER_M
+		caio.reset_physics_interpolation()
+	(alley.piece("Beco") as TriggerZone).entered.emit(alley.player)
+	await _frames.call(40)
+	await _capture.call("beco")
+	alley.queue_free()
 	await _frames.call(2)
 
 

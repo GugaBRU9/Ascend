@@ -20,6 +20,9 @@ const SCENES: Dictionary = {
 	&"rua_de_casa_tarde": "res://src/places/rua_de_casa_tarde.tscn",
 	&"predio_tarde": "res://src/places/predio_tarde.tscn",
 	&"apartamento_tarde": "res://src/places/apartamento_tarde.tscn",
+	&"predio_manha": "res://src/places/predio_manha.tscn",
+	&"rua_de_casa_manha": "res://src/places/rua_de_casa_manha.tscn",
+	&"farmacia": "res://src/places/farmacia.tscn",
 	&"sala_de_testes": "res://src/world/test_arena.tscn",
 }
 

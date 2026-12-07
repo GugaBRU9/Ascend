@@ -180,3 +180,26 @@ func add_obstacle(
 ## Posição de um nó, em metros.
 func position_m(node: Node2D) -> Vector2:
 	return node.global_position / GameConfig.PX_PER_M
+
+
+## Abre um lugar do jogo no mundo do teste, sem trocar a cena de verdade nas saídas (o
+## pedido de troca fica no sinal place_change_requested).
+func open_level(scene: PackedScene) -> GameLevel:
+	var level := scene.instantiate() as GameLevel
+	level.acts_on_travel = false
+	world.add_child(level)
+	return level
+
+
+## Avança a conversa aberta até ela fechar, escolhendo a opção `choice` (contada de zero)
+## sempre que houver escolhas. Desiste depois de `taps` toques.
+func finish_dialogue(level: GameLevel, choice: int = 0, taps: int = 30) -> void:
+	for _try: int in taps:
+		if not level.dialogue_box.is_open():
+			return
+		if choice > 0 and not level.dialogue_box.choice_texts().is_empty():
+			for _step: int in choice:
+				await tap(InputScheme.MOVE_DOWN)
+				await frames(1)
+		await tap(InputScheme.INTERACT)
+		await frames(2)

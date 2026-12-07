@@ -22,6 +22,19 @@ func is_dry() -> bool:
 	return water_left == 0
 
 
+## Gasta até `amount` porções sem recipiente (encher a pia, a bacia). Devolve quanto saiu;
+## secar avisa `ran_dry`.
+func take(amount: int) -> int:
+	if is_dry() or amount <= 0:
+		return 0
+	var taken := amount if water_left < 0 else mini(amount, water_left)
+	if water_left > 0:
+		water_left -= taken
+		if is_dry():
+			ran_dry.emit()
+	return taken
+
+
 func _on_interacted(by: Player) -> void:
 	if is_dry():
 		SpeechBubble.say_on(by, "Secou.")
