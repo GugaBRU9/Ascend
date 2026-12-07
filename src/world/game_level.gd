@@ -77,6 +77,9 @@ var _drop_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _changing_place: bool = false
 var _furniture: Array[PushableFurniture] = []
 var _barricades: Array[Barricade] = []
+var _rest_points: Array[RestPoint] = []
+# O que não muda no retrato do lugar para a aba Mapa, montado na primeira abertura.
+var _map_layout: PlaceMap
 
 
 func _ready() -> void:
@@ -92,6 +95,8 @@ func _ready() -> void:
 	_build_party()
 	_setup()
 	director.begin()
+	# Depois do save aplicado: a história carregada já traz as visitas de antes.
+	Story.state.visit(place_id, place_name)
 	_start()
 	GameLog.info("lugar", "Lugar carregado: %s." % _display_name())
 
@@ -169,6 +174,25 @@ func remove_piece(node: Node) -> void:
 	if node != null and is_instance_valid(node) and node.get_parent() != null:
 		node.get_parent().remove_child(node)
 		node.queue_free()
+		_map_layout = null
+
+
+## O retrato do lugar para a aba Mapa: o cenário, os pontos de descanso já descobertos, o
+## objetivo e o protagonista. O cenário é lido da cena uma vez (O(n) nos nós) e guardado.
+func place_map() -> PlaceMap:
+	if _map_layout == null:
+		_map_layout = PlaceMap.new()
+		_map_layout.place_name = _display_name()
+		_map_layout.size_m = size_m
+		_draw_on_map(self, _map_layout)
+	var map := _map_layout.layout_copy()
+	map.player_m = player.position_m()
+	if Story.objective != null and Story.objective.has_target:
+		map.set_objective(Story.objective.target_m)
+	for point: RestPoint in _rest_points:
+		if is_instance_valid(point) and director.is_discovered(point.point_id):
+			map.add_rest_point(point.display_name, point.global_position / GameConfig.PX_PER_M)
+	return map
 
 
 ## Remonta o mapa de caminhos no próximo passo de física, depois que o cenário mudou (uma
@@ -283,6 +307,7 @@ func _build_interface() -> void:
 	menus.party = party
 	menus.item_field = items
 	menus.save_director = director
+	menus.character.map_source = place_map
 	add_child(menus)
 	cutscene = Cutscene.new()
 	cutscene.player = player
@@ -310,6 +335,7 @@ func _wire_piece(node: Node) -> void:
 	if node is RestPoint:
 		var point := node as RestPoint
 		director.add_rest_point(point)
+		_rest_points.append(point)
 		point.interacted.connect(func(_by: Player) -> void: menus.open_rest(point))
 	elif node is CraftStation:
 		var station := node as CraftStation
@@ -334,7 +360,7 @@ func _wire_piece(node: Node) -> void:
 		(node as NoiseSource).bus = noise
 	elif node is Npc:
 		var npc := node as Npc
-		npc.talked.connect(func(_by: Player) -> void: _on_npc_talked(npc))
+		npc.talked.connect(func(_by: Player) -> void: _on_npc_talked_base(npc))
 	elif node is PushableFurniture:
 		(node as PushableFurniture).party = party
 		_furniture.append(node as PushableFurniture)
@@ -425,6 +451,34 @@ func _on_travel_requested(place: StringName, entry: StringName) -> void:
 
 func _on_debris_landed(_hit_player: bool) -> void:
 	camera.shake(DEBRIS_SHAKE)
+
+
+# Quem conversa com alguém (uma pessoa com diálogo, não um balão solto) passa a conhecê-lo
+# (aba Diário, RF13); depois, o gancho do lugar.
+func _on_npc_talked_base(npc: Npc) -> void:
+	var named := not String(npc.npc_id).is_empty() and not npc.display_name.is_empty()
+	if named and not npc.dialogue.is_empty():
+		Story.state.meet(npc.npc_id, npc.display_name)
+	_on_npc_talked(npc)
+
+
+# Os pedaços de chão, as paredes e os nomes da cena, em metros. O(n) nos nós.
+func _draw_on_map(root: Node, map: PlaceMap) -> void:
+	for child: Node in root.get_children():
+		if child is Ground:
+			var ground := child as Ground
+			var corner := ground.global_position / GameConfig.PX_PER_M
+			map.add_area(Rect2(corner, ground.size_m), Ground.COLORS.get(ground.look) as Color)
+		elif child is Block:
+			var block := child as Block
+			var center := block.global_position / GameConfig.PX_PER_M
+			var rect := Rect2(center - block.size_m / 2.0, block.size_m)
+			map.add_wall(rect, Block.COLORS.get(block.look) as Color)
+		elif child is WorldLabel:
+			var label := child as WorldLabel
+			map.add_label(label.text, label.global_position / GameConfig.PX_PER_M)
+		if child is Node2D:
+			_draw_on_map(child, map)
 
 
 ## Gancho: falar com uma pessoa do cenário. Por padrão, abre o diálogo dela, se tem.

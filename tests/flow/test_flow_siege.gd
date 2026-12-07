@@ -145,13 +145,17 @@ func test_the_stain_opens_the_evolution_screen() -> void:
 	(level.piece("Braco") as Interactable).interact(level.player)
 	await frames(ARM_FRAMES)
 	assert_true(Story.state.has_flag(&"prologo_concluido"), "o prólogo acaba")
+	var asked: Array[StringName] = []
+	level.place_change_requested.connect(
+		func(place: StringName, entry: StringName) -> void: asked.append_array([place, entry])
+	)
 	var menu := level.menus.character
 	assert_true(menu.is_open(), "a tela de evolução abre pela primeira vez")
 	assert_eq(menu.current_tab(), CharacterMenu.Tab.EVOLUTION, "na aba Evolução")
 	assert_true(level.player.evolution.unspent() > 0, "com pontos para distribuir")
 	menu.close_menu()
 	await frames(60 * 7)
-	assert_eq(level.cutscene.title_text(), "Fim do trecho jogável", "depois, o bairro")
+	assert_eq(asked, [&"bairro", &"inicio"] as Array[StringName], "depois, o bairro aberto")
 
 
 func _party_flags() -> void:

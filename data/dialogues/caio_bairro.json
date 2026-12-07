@@ -1,0 +1,70 @@
+{
+  "id": "caio_bairro",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Caio",
+          "text": "Mercado primeiro. Se a gente não comer, o resto não importa.",
+          "requires": {
+            "not_flags": [
+              "marco_acougueiro"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "E vai devagar lá dentro. Mercado fechado com coisa viva dentro, eu não gosto.",
+          "requires": {
+            "not_flags": [
+              "mercado_entrou"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "O seu Tonho. Eu comprava linguiça com ele todo sábado.",
+          "requires": {
+            "flags": [
+              "marco_acougueiro"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "Tem gente viva no bairro, cara. Dá pra ajudar um pouco. Um pouco.",
+          "requires": {
+            "flags": [
+              "marco_acougueiro"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "O braço. Tá doendo?",
+          "requires": {
+            "flags": [
+              "prologo_concluido"
+            ],
+            "trust_at_least": {
+              "caio": "alta"
+            }
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "Valeu por ontem. Pelo ônibus.",
+          "requires": {
+            "flags": [
+              "ajudou_onibus"
+            ],
+            "trust_at_least": {
+              "caio": "neutra"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

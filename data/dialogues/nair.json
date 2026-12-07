@@ -1,0 +1,144 @@
+{
+  "id": "nair",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Professora Nair",
+          "text": "Shh. Eles dormem quando tá quieto.",
+          "requires": {
+            "not_flags": [
+              "missao_escola"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "Sou a Nair, professora daqui. Fiquei com quatro que os pais não vieram buscar.",
+          "requires": {
+            "not_flags": [
+              "missao_escola"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "A caixa d'água da escola furou. Faz um dia que eles bebem o que sobrou da cantina.",
+          "requires": {
+            "not_flags": [
+              "missao_escola"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "Três garrafas de água. Com três garrafas eu aguento até alguém vir.",
+          "requires": {
+            "not_flags": [
+              "missao_escola"
+            ]
+          }
+        },
+        {
+          "speaker": "Lia",
+          "text": "(A Lia olha para as crianças por muito tempo.)",
+          "requires": {
+            "flags": [
+              "grupo_lia"
+            ],
+            "not_flags": [
+              "missao_escola"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "Três garrafas. Tem um bar perto da praça, e as vans de entrega às vezes ficam pela rua.",
+          "requires": {
+            "flags": [
+              "missao_escola"
+            ],
+            "not_flags": [
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "Vocês são da federal? Conheciam o professor Abel? Ele começou aqui, sabia.",
+          "requires": {
+            "flags": [
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Lia",
+          "text": "Ele ficou na porta. Pra gente descer.",
+          "requires": {
+            "flags": [
+              "grupo_lia",
+              "marco_professor_ficou",
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "...É a cara dele.",
+          "requires": {
+            "flags": [
+              "marco_professor_ficou",
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Você",
+          "text": "(Eu não sei o que aconteceu com ele. Eu não olhei para trás.)",
+          "requires": {
+            "flags": [
+              "saiu_sozinho",
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Professora Nair",
+          "text": "Obrigada. Por eles.",
+          "requires": {
+            "flags": [
+              "escola_agua_entregue"
+            ]
+          }
+        }
+      ],
+      "choices": [
+        {
+          "id": "aceitar",
+          "text": "A gente traz.",
+          "requires": {
+            "not_flags": [
+              "missao_escola"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "missao_escola"
+            ]
+          }
+        },
+        {
+          "id": "recusar",
+          "text": "Não dá agora.",
+          "requires": {
+            "not_flags": [
+              "missao_escola"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

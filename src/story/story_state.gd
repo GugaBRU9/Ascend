@@ -1,7 +1,8 @@
 class_name StoryState
 extends RefCounted
 ## O que a história guarda sobre o jogador (RF14.4, RF02.1 e CP05): as escolhas feitas, os
-## marcos alcançados e a confiança de cada companheiro.
+## marcos alcançados, a confiança de cada companheiro, os lugares visitados (aba Mapa) e as
+## pessoas conhecidas (aba Diário, RF13).
 ##
 ## Regra pura, sem nó. A confiança é um número inteiro que nunca aparece na tela: as falas
 ## e as opções mudam conforme o nível dela (baixa, neutra ou alta). `to_dict` e `from_dict`
@@ -14,6 +15,8 @@ enum TrustLevel { LOW, NEUTRAL, HIGH }
 const TRUST_MIN: int = -5
 const TRUST_MAX: int = 5
 const MAX_DISCOVERY_LENGTH: int = 120
+## Tamanho máximo do nome de um lugar ou de uma pessoa guardado na história.
+const MAX_NAME_LENGTH: int = 48
 ## A confiança é baixa até este valor e alta a partir de `TRUST_HIGH_FROM`.
 const TRUST_LOW_UNTIL: int = -2
 const TRUST_HIGH_FROM: int = 2
@@ -29,6 +32,9 @@ var _trust: Dictionary = {}
 var _choices: Array[Dictionary] = []
 # O catálogo de descobertas (CR05): o `id` de cada combinação e o texto, na ordem.
 var _discoveries: Dictionary = {}
+# Os lugares visitados e as pessoas conhecidas: o `id` de cada um e o nome, na ordem.
+var _places: Dictionary = {}
+var _people: Dictionary = {}
 
 
 ## Marca um marco da história (por exemplo, "professor_resgatado").
@@ -90,11 +96,7 @@ func choice_count() -> int:
 
 ## Registra uma combinação descoberta no catálogo (CR05). Devolve falso se ela já estava.
 func discover(discovery_id: StringName, text: String) -> bool:
-	if String(discovery_id).is_empty() or _discoveries.has(discovery_id):
-		return false
-	_discoveries[discovery_id] = text.left(MAX_DISCOVERY_LENGTH)
-	changed.emit()
-	return true
+	return _record(_discoveries, discovery_id, text, MAX_DISCOVERY_LENGTH)
 
 
 func has_discovery(discovery_id: StringName) -> bool:
@@ -103,10 +105,35 @@ func has_discovery(discovery_id: StringName) -> bool:
 
 ## Os textos do catálogo, na ordem em que foram descobertos.
 func discoveries() -> PackedStringArray:
-	var texts := PackedStringArray()
-	for discovery_id: StringName in _discoveries:
-		texts.append(_discoveries[discovery_id] as String)
-	return texts
+	return _names_of(_discoveries)
+
+
+## Registra a primeira visita a um lugar (aba Mapa). Devolve falso se ele já estava.
+func visit(place_id: StringName, place_name: String) -> bool:
+	return _record(_places, place_id, place_name, MAX_NAME_LENGTH)
+
+
+func has_visited(place_id: StringName) -> bool:
+	return _places.has(place_id)
+
+
+## Os nomes dos lugares visitados, na ordem da primeira visita.
+func visited_places() -> PackedStringArray:
+	return _names_of(_places)
+
+
+## Registra alguém que o protagonista conheceu (aba Diário, RF13). Falso se já conhecia.
+func meet(person_id: StringName, person_name: String) -> bool:
+	return _record(_people, person_id, person_name, MAX_NAME_LENGTH)
+
+
+func has_met(person_id: StringName) -> bool:
+	return _people.has(person_id)
+
+
+## Os nomes das pessoas conhecidas, na ordem em que apareceram.
+func people() -> PackedStringArray:
+	return _names_of(_people)
 
 
 ## Copia o estado para um dicionário só com tipos simples, pronto para virar JSON.
@@ -118,11 +145,13 @@ func to_dict() -> Dictionary:
 	var trust := {}
 	for companion: StringName in _trust:
 		trust[String(companion)] = _trust[companion]
-	var found: Array[Dictionary] = []
-	for discovery_id: StringName in _discoveries:
-		found.append({"id": String(discovery_id), "text": _discoveries[discovery_id]})
 	return {
-		"flags": flags, "trust": trust, "choices": _choices.duplicate(true), "discoveries": found
+		"flags": flags,
+		"trust": trust,
+		"choices": _choices.duplicate(true),
+		"discoveries": _records_to_list(_discoveries),
+		"places": _records_to_list(_places),
+		"people": _records_to_list(_people),
 	}
 
 
@@ -165,16 +194,10 @@ static func from_dict(
 				problems.append("escolha inválida ignorada")
 	else:
 		problems.append("'choices' não é uma lista")
-	var found: Variant = data.get("discoveries", [])
-	if found is Array:
-		for entry: Variant in found:
-			var item := entry as Dictionary if entry is Dictionary else {}
-			if item.get("id") is String and item.get("text") is String:
-				state.discover(StringName(item["id"] as String), item["text"] as String)
-			else:
-				problems.append("descoberta inválida ignorada")
-	else:
-		problems.append("'discoveries' não é uma lista")
+	_read_records(data, "discoveries", problems, state._discoveries, MAX_DISCOVERY_LENGTH)
+	# Saves de antes dos lugares e das pessoas não têm essas listas: ficam vazias.
+	_read_records(data, "places", problems, state._places, MAX_NAME_LENGTH)
+	_read_records(data, "people", problems, state._people, MAX_NAME_LENGTH)
 	return state
 
 
@@ -183,3 +206,46 @@ static func _is_choice_entry(entry: Variant) -> bool:
 		return false
 	var choice := entry as Dictionary
 	return choice.get("dialogue") is String and choice.get("choice") is String
+
+
+# Guarda `text` em `records` pelo `id`, uma vez só. Falso para `id` vazio ou repetido.
+func _record(records: Dictionary, id: StringName, text: String, max_length: int) -> bool:
+	if String(id).is_empty() or records.has(id):
+		return false
+	records[id] = text.strip_edges().left(max_length)
+	changed.emit()
+	return true
+
+
+static func _names_of(records: Dictionary) -> PackedStringArray:
+	var texts := PackedStringArray()
+	for id: StringName in records:
+		texts.append(records[id] as String)
+	return texts
+
+
+static func _records_to_list(records: Dictionary) -> Array[Dictionary]:
+	var list: Array[Dictionary] = []
+	for id: StringName in records:
+		list.append({"id": String(id), "text": records[id]})
+	return list
+
+
+# Lê uma lista de pares `{"id", "text"}` de `data[key]` para `records`. Uma chave ausente
+# vale lista vazia; entradas com o tipo errado ficam de fora, listadas em `problems`.
+static func _read_records(
+	data: Dictionary, key: String, problems: PackedStringArray, records: Dictionary, max_length: int
+) -> void:
+	var list: Variant = data.get(key, [])
+	if not list is Array:
+		problems.append("'%s' não é uma lista" % key)
+		return
+	for entry: Variant in list:
+		var item := entry as Dictionary if entry is Dictionary else {}
+		var id: Variant = item.get("id")
+		var text: Variant = item.get("text")
+		if id is String and not (id as String).is_empty() and text is String:
+			if not records.has(StringName(id as String)):
+				records[StringName(id as String)] = (text as String).left(max_length)
+		else:
+			problems.append("entrada inválida em '%s' ignorada" % key)

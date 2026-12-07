@@ -1,0 +1,136 @@
+{
+  "id": "marcao",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Marcão",
+          "text": "Vocês viram um cara magro, de camisa azul? O Rogério. Meu cunhado.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "Saiu ontem de manhã pra buscar a mulher e não voltou.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "(O Caio olha para você. Não diz nada.)",
+          "requires": {
+            "flags": [
+              "grupo_caio",
+              "deixou_homem_do_carro"
+            ],
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "O carro tá pronto, só falta bateria. A loja do posto tem.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "Com essa perna eu não chego nem na bomba.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "A loja do posto, do outro lado da rua.",
+          "requires": {
+            "flags": [
+              "missao_bateria"
+            ],
+            "not_flags": [
+              "bateria_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "Se vocês virem o Rogério, falam pra ele que o carro tá pronto.",
+          "requires": {
+            "flags": [
+              "missao_bateria"
+            ],
+            "not_flags": [
+              "bateria_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "Agora eu tenho um carro e ninguém pra levar.",
+          "requires": {
+            "flags": [
+              "bateria_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Marcão",
+          "text": "Obrigado. De verdade.",
+          "requires": {
+            "flags": [
+              "bateria_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Você",
+          "text": "(Camisa azul. Eu vi a camisa azul.)",
+          "requires": {
+            "flags": [
+              "viu_rogerio_virado",
+              "bateria_entregue"
+            ]
+          }
+        }
+      ],
+      "choices": [
+        {
+          "id": "aceitar",
+          "text": "A gente traz a bateria.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "id": "recusar",
+          "text": "Agora não dá.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

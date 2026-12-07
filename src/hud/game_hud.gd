@@ -34,6 +34,7 @@ var _weapon_panel: PanelContainer
 var _weapon_label: Label
 var _injuries: Label
 var _quick: HudQuickItems
+var _boss: HudBossBar
 var _health_rule: LingerVisibility = LingerVisibility.new(HEALTH_LINGER)
 var _quick_rule: LingerVisibility = LingerVisibility.new(QUICK_LINGER)
 var _poll_left: float = 0.0
@@ -70,6 +71,16 @@ func _ready() -> void:
 ## Personagem é segurado.
 func peek_objective() -> void:
 	_objective.peek()
+
+
+## Mostra a barra de vida do chefe `boss` no alto da tela até ele morrer (RF07.4).
+func show_boss(boss: Infected, title: String) -> void:
+	_boss.track(boss, title)
+
+
+## O nome do chefe na barra, ou vazio sem barra na tela.
+func boss_text() -> String:
+	return _boss.text()
 
 
 func is_health_shown() -> bool:
@@ -212,6 +223,12 @@ func _build() -> void:
 	_injuries.visible = false
 	row.add_child(_injuries)
 	_build_right_corner()
+	_boss = HudBossBar.new()
+	_boss.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_boss.offset_left = -HudBossBar.BAR_SIZE.x / 2.0
+	_boss.offset_right = HudBossBar.BAR_SIZE.x / 2.0
+	_boss.offset_top = HudBossBar.TOP
+	add_child(_boss)
 	_notices = HudNotices.new()
 	_notices.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_notices.grow_horizontal = Control.GROW_DIRECTION_BEGIN

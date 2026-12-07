@@ -1,0 +1,110 @@
+{
+  "id": "rogerio",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Rogério",
+          "text": "Ô! Vocês! A lanterna tá servindo?",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "Eu cheguei até a oficina do Marcão. O Marcão não estava. Ninguém estava.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "O carro dele tá aqui, inteiro. Só falta bateria.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "Tem bateria nova na loja do posto de gasolina. Mas o posto tá cheio deles.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "Minha mulher tá em Contagem. Com bateria, eu saio daqui hoje.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "A loja do posto, do outro lado da rua. Cuidado com as bombas: eles ficam ali em volta.",
+          "requires": {
+            "flags": [
+              "missao_bateria"
+            ],
+            "not_flags": [
+              "bateria_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "Pegou! Ela pega de primeira, olha só.",
+          "requires": {
+            "flags": [
+              "bateria_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Rogério",
+          "text": "Se der, eu volto. Se não der... foi bom ter caído no carro perto de vocês.",
+          "requires": {
+            "flags": [
+              "bateria_entregue"
+            ]
+          }
+        }
+      ],
+      "choices": [
+        {
+          "id": "aceitar",
+          "text": "A gente traz a bateria.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "missao_bateria"
+            ]
+          }
+        },
+        {
+          "id": "recusar",
+          "text": "Agora não dá.",
+          "requires": {
+            "not_flags": [
+              "missao_bateria"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

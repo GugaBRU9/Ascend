@@ -42,6 +42,7 @@ const SIEGE_STREET_SCENE: PackedScene = preload("res://src/places/rua_de_casa_ce
 const SIEGE_HOME_SCENE: PackedScene = preload("res://src/places/apartamento_cerco.tscn")
 const SURGE_HALL_SCENE: PackedScene = preload("res://src/places/predio_surto.tscn")
 const ROOF_SCENE: PackedScene = preload("res://src/places/terraco.tscn")
+const NEIGHBORHOOD_SCENE: PackedScene = preload("res://src/places/bairro.tscn")
 ## A Dona Zélia agarra o braço e o surto começa, com folga.
 const SURGE_START: int = 520
 ## A caminhonete chega e os saqueadores entram, com folga.
@@ -260,6 +261,7 @@ func _capture_first_night() -> void:
 	alley.queue_free()
 	await _frames.call(2)
 	await _capture_siege()
+	await _capture_neighborhood()
 
 
 # As cenas 10 e 11: contra o fluxo, a conversa do Caio, o surto e o terraço ao anoitecer.
@@ -305,6 +307,28 @@ func _capture_siege() -> void:
 	await _frames.call(30)
 	await _capture.call("terraco_noite")
 	night.queue_free()
+	await _frames.call(2)
+
+
+# O bairro aberto: a praça, a aba Mapa e o Açougueiro no fundo do mercado.
+func _capture_neighborhood() -> void:
+	Story.state.set_flag(&"prologo_concluido")
+	var town := NEIGHBORHOOD_SCENE.instantiate() as GameLevel
+	_host.add_child(town)
+	await _frames.call(10)
+	_move_player(town, Vector2(46.0, 26.0))
+	await _frames.call(200)
+	await _capture.call("bairro")
+	town.menus.character.open_tab(CharacterMenu.Tab.MAP)
+	await _frames.call(10)
+	await _capture.call("bairro_mapa")
+	town.menus.character.close_menu()
+	await _frames.call(10)
+	_move_player(town, Vector2(73.8, 48.8))
+	(town.piece("Acougue") as TriggerZone).entered.emit(town.player)
+	await _frames.call(70)
+	await _capture.call("acougueiro")
+	town.queue_free()
 	await _frames.call(2)
 
 

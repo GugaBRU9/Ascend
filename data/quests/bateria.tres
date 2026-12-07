@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/story/quest_data.gd" id="1_quest"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"bateria"
+title = "A bateria"
+giver = "na oficina da rua de baixo"
+main = false
+start_flag = &"missao_bateria"
+step_texts = PackedStringArray("Achar uma bateria de carro no posto de gasolina.", "Levar a bateria para a oficina.")
+step_flags = PackedStringArray("bateria_achada", "bateria_entregue")

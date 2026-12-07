@@ -5,8 +5,10 @@ extends MenuLayer
 ## aba.
 ##
 ## A Mochila mostra as mochilas do grupo e deixa usar, passar e largar itens (SB06). A
-## Evolução mostra o nível, os 9 tipos e as habilidades (RF12). O Mapa e o Diário mostram
-## só o que o jogo já tem; o mapa entra na etapa 10.
+## Evolução mostra o nível, os 9 tipos e as habilidades (RF12). O Mapa desenha o lugar atual
+## com os pontos de descanso descobertos e o objetivo, e lista a região e os lugares já
+## visitados. O Diário mostra o objetivo, as missões, as pessoas conhecidas e o catálogo de
+## descobertas.
 
 enum Tab { BACKPACK, EVOLUTION, MAP, JOURNAL }
 
@@ -17,10 +19,11 @@ const TAB_ICONS: Array[StringName] = [
 ]
 const TAB_WIDTH: float = 170.0
 const CONTENT_SIZE := Vector2(860.0, 340.0)
-const NOT_YET: String = "ainda não disponível nesta versão"
 const NO_OBJECTIVE: String = "Sem objetivo no momento."
+## A única região do MVP (RF03).
+const REGION: String = "Região 1: o bairro, o campus e as ruas entre eles"
 ## Quantas descobertas a aba Diário mostra, das mais recentes.
-const CATALOG_LINES: int = 6
+const CATALOG_LINES: int = 4
 
 ## A última aba usada, guardada entre uma abertura e outra e entre cenas (UI07).
 static var last_tab: Tab = Tab.BACKPACK
@@ -30,6 +33,10 @@ static var last_tab: Tab = Tab.BACKPACK
 ## Onde os itens largados pela Mochila vão parar (SB07).
 @export var item_field: ItemField
 
+## Quem monta o retrato do lugar para a aba Mapa: uma função sem argumentos que devolve um
+## `PlaceMap`. Sem ela, a aba mostra só o texto.
+var map_source: Callable = Callable()
+
 ## Ligado por quem abre o menu num ponto de descanso: deixa tirar pontos (RF05.1). Volta a
 ## falso quando o menu fecha.
 var respec_allowed: bool = false
@@ -38,6 +45,7 @@ var _tabs: MenuList = MenuList.new()
 var _content: VBoxContainer
 var _backpack: BackpackTab = BackpackTab.new()
 var _evolution: EvolutionTab = EvolutionTab.new()
+var _map: MapTab = MapTab.new()
 var _hint: Label
 var _lines: PackedStringArray = PackedStringArray()
 
@@ -62,6 +70,8 @@ func _init() -> void:
 	_evolution.visible = false
 	_evolution.level_changed.connect(_refresh_hint)
 	_content.add_child(_evolution)
+	_map.visible = false
+	_content.add_child(_map)
 	closed.connect(_on_closed)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
@@ -90,6 +100,10 @@ func backpack_tab() -> BackpackTab:
 
 func evolution_tab() -> EvolutionTab:
 	return _evolution
+
+
+func map_tab() -> MapTab:
+	return _map
 
 
 ## 1 numa aba e 2 no detalhe de um item da Mochila: nunca mais que dois níveis (UI05).
@@ -143,11 +157,12 @@ func _show_tab(tab: int) -> void:
 	last_tab = clampi(tab, 0, TAB_IDS.size() - 1) as Tab
 	_tabs.select(last_tab)
 	for child: Node in _content.get_children():
-		if child != _backpack and child != _evolution:
+		if child != _backpack and child != _evolution and child != _map:
 			_content.remove_child(child)
 			child.queue_free()
 	_backpack.visible = last_tab == Tab.BACKPACK
 	_evolution.visible = last_tab == Tab.EVOLUTION
+	_map.visible = last_tab == Tab.MAP
 	if last_tab == Tab.BACKPACK:
 		_backpack.player = player
 		_backpack.party = party
@@ -167,6 +182,8 @@ func _show_tab(tab: int) -> void:
 			var heading := index == 0
 			var size := MenuStyle.TITLE_SIZE if heading else MenuStyle.TEXT_SIZE
 			_content.add_child(MenuStyle.label(_lines[index], size))
+		# O desenho do Mapa fica embaixo do texto.
+		_content.move_child(_map, -1)
 	_refresh_hint()
 
 
@@ -174,13 +191,30 @@ func _tab_text(tab: Tab) -> PackedStringArray:
 	var lines := PackedStringArray([TAB_NAMES[tab]])
 	match tab:
 		Tab.MAP:
-			lines.append(_objective_line())
-			lines.append("Regiões e pontos de descanso: %s." % NOT_YET)
+			lines.append_array(_map_lines())
 		Tab.JOURNAL:
 			lines.append(_objective_line())
+			var quests := QuestLog.journal_lines(Story.state)
+			lines.append("Missões:" if not quests.is_empty() else "Missões: nenhuma ainda.")
+			lines.append_array(quests)
 			lines.append("Pessoas: %s" % _people())
-			lines.append("Missões: %s." % NOT_YET)
 			lines.append_array(_catalog_lines())
+	return lines
+
+
+# O texto da aba Mapa, e o desenho do lugar atual, se há quem o monte.
+func _map_lines() -> PackedStringArray:
+	var map: PlaceMap = null
+	if map_source.is_valid():
+		map = map_source.call() as PlaceMap
+	_map.show_map(map)
+	var lines := PackedStringArray([_objective_line(), REGION])
+	var places := Story.state.visited_places()
+	if not places.is_empty():
+		lines.append("Lugares: %s" % ", ".join(places))
+	if map != null:
+		var points := ", ".join(map.rest_names) if not map.rest_names.is_empty() else "nenhum"
+		lines.append("%s. Pontos de descanso descobertos: %s." % [map.place_name, points])
 	return lines
 
 
@@ -207,9 +241,13 @@ func _objective_line() -> String:
 	return "Objetivo: %s" % Story.objective.text
 
 
+# O grupo primeiro, depois quem o protagonista conheceu pelo caminho (RF13).
 func _people() -> String:
 	var names := PackedStringArray()
 	if is_instance_valid(party):
 		for companion: Companion in party.members():
 			names.append(companion.data.display_name)
+	for person: String in Story.state.people():
+		if not names.has(person):
+			names.append(person)
 	return ", ".join(names) if not names.is_empty() else "ninguém ainda"

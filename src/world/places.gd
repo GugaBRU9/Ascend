@@ -28,6 +28,7 @@ const SCENES: Dictionary = {
 	&"apartamento_cerco": "res://src/places/apartamento_cerco.tscn",
 	&"predio_surto": "res://src/places/predio_surto.tscn",
 	&"terraco": "res://src/places/terraco.tscn",
+	&"bairro": "res://src/places/bairro.tscn",
 	&"sala_de_testes": "res://src/world/test_arena.tscn",
 }
 
