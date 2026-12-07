@@ -140,7 +140,7 @@ func _capture_streets() -> void:
 	_host.add_child(avenue)
 	await _frames.call(AVENUE_OPENING)
 	await _capture.call("avenida")
-	_move_player(avenue, Vector2(70.0, 18.0))
+	_move_player(avenue, Vector2(66.0, 11.0))
 	await _frames.call(20)
 	await _capture.call("avenida_onibus")
 	Story.state.set_flag(&"marco_onibus")

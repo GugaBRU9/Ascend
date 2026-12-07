@@ -16,6 +16,9 @@ extends Interactable
 ## Marco da história gravado quando o lugar esvazia, para ele continuar vazio depois de
 ## carregar um save ou de voltar ao lugar. Vazio: não grava.
 @export var emptied_flag: StringName = &""
+## Ligado, os recipientes de água saem vazios (as panelas e o balde da cena 8, para encher
+## na torneira); desligado, saem cheios.
+@export var empty_containers: bool = false
 
 ## Para onde vão os itens: as mochilas do grupo de quem interagiu.
 var item_field: ItemField
@@ -52,7 +55,8 @@ func _on_interacted(by: Player) -> void:
 		if item == null:
 			GameLog.error("itens", "%s: item desconhecido '%s'." % [name, item_ids[index]])
 			continue
-		var left := counts[index] - item_field.give(item, counts[index], by)
+		var water := 0 if empty_containers and item.tracks_water() else -1
+		var left := counts[index] - item_field.give(item, counts[index], by, water)
 		# O que não coube fica no chão, ao lado de quem abriu (SB07).
 		if left > 0:
-			item_field.drop(item, left, by.position_m())
+			item_field.drop(item, left, by.position_m(), water)

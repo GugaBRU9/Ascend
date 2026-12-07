@@ -92,7 +92,7 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	_party_flags()
 	var level := _open(HOME)
 	await frames(2)
-	var barricade := level.barricade()
+	var barricade: Barricade = level.barricade()
 	assert_eq(Story.objective.id, &"montar_a_barricada", "o objetivo é a barricada")
 	assert_eq(barricade.weight(), 0, "nada na frente da porta")
 	assert_eq(

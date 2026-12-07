@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=15 format=3]
 
 [ext_resource type="Script" path="res://src/places/apartamento_tarde.gd" id="1_apartamento_"]
 [ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
@@ -7,10 +7,13 @@
 [ext_resource type="Script" path="res://src/world/placeholder_rect.gd" id="5_placeholder_"]
 [ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="6_point_of_int"]
 [ext_resource type="Script" path="res://src/crafting/craft_station.gd" id="7_craft_statio"]
-[ext_resource type="Script" path="res://src/world/exit.gd" id="8_exit"]
-[ext_resource type="Script" path="res://src/world/barricade.gd" id="9_barricade"]
-[ext_resource type="Script" path="res://src/world/entry_point.gd" id="10_entry_point"]
-[ext_resource type="Script" path="res://src/world/world_label.gd" id="11_world_label"]
+[ext_resource type="Script" path="res://src/world/water_tap.gd" id="8_water_tap"]
+[ext_resource type="Script" path="res://src/interaction/interactable.gd" id="9_interactable"]
+[ext_resource type="Script" path="res://src/items/supply_cache.gd" id="10_supply_cache"]
+[ext_resource type="Script" path="res://src/world/exit.gd" id="11_exit"]
+[ext_resource type="Script" path="res://src/world/barricade.gd" id="12_barricade"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="13_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="14_world_label"]
 
 [node name="ApartamentoTarde" type="Node2D"]
 script = ExtResource("1_apartamento_")
@@ -18,6 +21,9 @@ place_id = &"apartamento_tarde"
 place_name = "Apartamento"
 size_m = Vector2(16, 11)
 peaceful = false
+
+[node name="Luz" type="CanvasModulate" parent="."]
+color = Color(1, 1, 1, 1)
 
 [node name="Chao" type="Node2D" parent="."]
 
@@ -181,6 +187,18 @@ position = Vector2(352, 217.6)
 size_m = Vector2(0.6, 3.3)
 look = 2
 
+[node name="PiaDaCozinha" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(467.2, 14.4)
+size_m = Vector2(1, 0.6)
+look = 2
+
+[node name="BaciaDeRoupa" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(326.4, 102.4)
+size_m = Vector2(0.8, 0.6)
+look = 2
+
 [node name="Sofa" type="CharacterBody2D" parent="Moveis"]
 script = ExtResource("4_pushable_fur")
 position = Vector2(160, 268.8)
@@ -243,17 +261,105 @@ script = ExtResource("6_point_of_int")
 position = Vector2(20.8, 240)
 comment = "Presente da Ana. Ela adorava arte... Como será que ela tá?"
 
-[node name="Fogao" type="Area2D" parent="Pontos"]
-script = ExtResource("7_craft_statio")
+[node name="Fogao" type="Node2D" parent="Pontos"]
+script = ExtResource("6_point_of_int")
 position = Vector2(492.8, 128)
 prompt = "Usar o fogão"
-station_id = &"fogao"
+comment = "Sem luz, sem gás, sem chance."
 
 [node name="Balcao" type="Area2D" parent="Pontos"]
 script = ExtResource("7_craft_statio")
 position = Vector2(352, 217.6)
 prompt = "Usar o balcão"
 station_id = &"balcao"
+
+[node name="Torneira" type="Area2D" parent="Pontos"]
+script = ExtResource("8_water_tap")
+position = Vector2(483.2, 28.8)
+prompt = "Abrir a torneira"
+water_left = 11
+enabled = false
+
+[node name="PiaDaCozinha" type="Area2D" parent="Pontos"]
+script = ExtResource("9_interactable")
+position = Vector2(451.2, 28.8)
+prompt = "Tampar o ralo e encher a pia"
+enabled = false
+
+[node name="Bacia" type="Area2D" parent="Pontos"]
+script = ExtResource("9_interactable")
+position = Vector2(326.4, 115.2)
+prompt = "Encher a bacia"
+enabled = false
+
+[node name="Panelas" type="Area2D" parent="Pontos"]
+script = ExtResource("10_supply_cache")
+position = Vector2(409.6, 19.2)
+prompt = "Pegar as panelas"
+item_ids = PackedStringArray("panela")
+counts = PackedInt32Array(2)
+empty_containers = true
+comment = "Duas panelas."
+empty_comment = "Já peguei."
+uses = 1
+emptied_flag = &"panelas_pegas"
+enabled = false
+
+[node name="Balde" type="Area2D" parent="Pontos"]
+script = ExtResource("10_supply_cache")
+position = Vector2(316.8, 144)
+prompt = "Pegar o balde"
+item_ids = PackedStringArray("balde")
+counts = PackedInt32Array(1)
+empty_containers = true
+comment = "O balde de limpeza."
+empty_comment = "Já peguei."
+uses = 1
+emptied_flag = &"balde_pego"
+enabled = false
+
+[node name="Garrafas" type="Area2D" parent="Pontos"]
+script = ExtResource("10_supply_cache")
+position = Vector2(204.8, 188.8)
+prompt = "Pegar as garrafas"
+item_ids = PackedStringArray("garrafa_agua")
+counts = PackedInt32Array(4)
+empty_containers = true
+comment = "Quatro garrafas vazias."
+empty_comment = "Já peguei."
+uses = 1
+emptied_flag = &"garrafas_pegas"
+enabled = false
+
+[node name="Sobras" type="Area2D" parent="Pontos"]
+script = ExtResource("10_supply_cache")
+position = Vector2(374.4, 256)
+prompt = "Ver as sobras"
+item_ids = PackedStringArray("pao", "manteiga")
+counts = PackedInt32Array(3, 1)
+comment = "O pão que sobrou da manhã e meio pote de manteiga."
+empty_comment = "Acabou."
+uses = 1
+emptied_flag = &"sobras_pegas"
+enabled = false
+
+[node name="Gaveta" type="Node2D" parent="Pontos"]
+script = ExtResource("6_point_of_int")
+position = Vector2(374.4, 176)
+prompt = "Abrir a gaveta"
+comment = "Velas de aniversário, com os números 2 e 1. É o que tem."
+
+[node name="PiaDoBanheiro" type="Area2D" parent="Pontos"]
+script = ExtResource("9_interactable")
+position = Vector2(256, 28.8)
+prompt = "Lavar os braços"
+enabled = false
+
+[node name="Sentar" type="Area2D" parent="Pontos"]
+script = ExtResource("9_interactable")
+position = Vector2(416, 265.6)
+prompt = "Sentar com o grupo"
+enabled = false
 
 [node name="Relogio" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
@@ -268,14 +374,14 @@ prompt = "Ver a TV"
 comment = "Sem sinal. Só o chiado."
 
 [node name="PortaDeSaida" type="Area2D" parent="Pontos"]
-script = ExtResource("8_exit")
+script = ExtResource("11_exit")
 position = Vector2(416, 334.4)
 prompt = "Sair"
 locked = true
 locked_comment = "Não. Lá fora não."
 
 [node name="Barricada" type="Node2D" parent="Pontos"]
-script = ExtResource("9_barricade")
+script = ExtResource("12_barricade")
 position = Vector2(416, 316.8)
 size_m = Vector2(5.6, 2.2)
 required_weight = 9
@@ -283,53 +389,53 @@ required_weight = 9
 [node name="Entradas" type="Node2D" parent="."]
 
 [node name="Inicio" type="Marker2D" parent="Entradas"]
-script = ExtResource("10_entry_point")
+script = ExtResource("13_entry_point")
 position = Vector2(416, 307.2)
 entry_id = &"inicio"
 
 [node name="Porta" type="Marker2D" parent="Entradas"]
-script = ExtResource("10_entry_point")
+script = ExtResource("13_entry_point")
 position = Vector2(416, 307.2)
 entry_id = &"porta"
 
 [node name="Nomes" type="Node2D" parent="."]
 
 [node name="Quarto" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(83.2, 134.4)
 text = "Quarto"
 
 [node name="Banheiro" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(256, 134.4)
 text = "Banheiro"
 
 [node name="Sala" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(243.2, 326.4)
 text = "Sala"
 
 [node name="Cozinha" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(403.2, 44.8)
 text = "Cozinha"
 
 [node name="Geladeira" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(467.2, 236.8)
 text = "Geladeira"
 
 [node name="Armario" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(390.4, 25.6)
 text = "Armário"
 
 [node name="Fogao" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(470.4, 150.4)
 text = "Fogão"
 
 [node name="Balcao" type="Label" parent="Nomes"]
-script = ExtResource("11_world_label")
+script = ExtResource("14_world_label")
 position = Vector2(364.8, 272)
 text = "Balcão"

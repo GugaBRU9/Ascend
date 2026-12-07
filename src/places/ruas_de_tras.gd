@@ -16,7 +16,7 @@ const HELPED_MAN_FLAG: StringName = &"ajudou_homem_do_carro"
 const LEFT_MAN_FLAG: StringName = &"deixou_homem_do_carro"
 const CAIO: StringName = &"caio"
 const FLASHLIGHT: StringName = &"lanterna"
-const PACK_CENTER := Vector2(14.0, 12.0)
+const PACK_CENTER := Vector2(19.0, 11.5)
 const PACK_SIZE: int = 5
 const PACK_SPREAD: float = 1.8
 const CAR_CENTER := Vector2(44.0, 12.4)
@@ -56,14 +56,15 @@ func _start() -> void:
 		_man_timer.start()
 	else:
 		remove_piece(piece("HomemDoCarro"))
-	_guide()
-	if Story.state.has_flag(ARRIVED_MILESTONE):
-		return
-	Story.set_objective(Objective.new(GO_HOME_QUIETLY, "Chegue em casa sem chamar atenção."))
-	Story.reach_milestone(ARRIVED_MILESTONE)
-	await _play_opening()
+	if not Story.state.has_flag(ARRIVED_MILESTONE):
+		Story.set_objective(Objective.new(GO_HOME_QUIETLY, "Chegue em casa sem chamar atenção."))
+		Story.reach_milestone(ARRIVED_MILESTONE)
+		await _play_opening()
+	# A buzina toca a cada chegada: é ela que tira o bando do caminho. O Caio só sai na
+	# frente depois dela.
 	await cutscene.wait(HORN_DELAY)
-	_horn()
+	await _horn()
+	_guide()
 
 
 ## Diz se o destino do homem do carro já foi decidido (ajudado ou deixado).

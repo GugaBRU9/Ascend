@@ -50,7 +50,7 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
    permadeath, apaga o save. Os saves podem ser exportados e importados por uma pasta,
    sem internet.
 
-10. Prólogo jogável, em andamento. Prontas as cenas 1 a 5:
+10. Prólogo jogável, em andamento. Prontas as cenas 1 a 7:
     - Cena 1, o apartamento: o crafting do café da manhã.
     - Cena 2, o caminho: a conversa com a Dona Zélia, com escolha, e o ônibus que chega
       ao ponto.
@@ -63,7 +63,14 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
       professor na porta corta-fogo. Descer pela escada principal antes de ajudar alguém
       é sair sozinho.
     - Cena 5, o estacionamento: o portão tomado, a moça da cantina e o buraco na grade.
-      Passar por ele fecha o trecho jogável por enquanto.
+    - Cena 6, a avenida: o infectado de perna torta (correr não cansa), o homem de terno
+      que vira, a Lia que tosse, o pé de cabra devolvido, a escolha do ônibus (o alarme de
+      um carro tira os infectados de perto dele) e a mulher de avental, que precisa de dois
+      golpes.
+    - Cena 7, a volta para casa: a buzina que puxa o bando e a furtividade pelas ruas de
+      trás, o homem no carro capotado (ajudar dá uma lanterna), o Pipoca até o portão, a
+      Dona Zélia (o ataque não sai) e a barricada com o sofá, a mesa e a geladeira. A
+      barricada pronta fecha o trecho jogável por enquanto.
 
 O jogo abre no menu principal. "Novo jogo" começa o prólogo no apartamento, às 6h40 do
 dia 0: a tela abre no escuro, com a data, e o objetivo é tomar café da manhã. Comer algo
@@ -106,6 +113,8 @@ salvamento e os momentos sem controle) e liga as peças que estão na cena:
 | `Npc` | Pessoa ou bicho do cenário que não luta: abre um diálogo ou diz uma frase |
 | `TriggerZone` | Área invisível que avisa o roteiro quando o protagonista entra |
 | `FallingDebris` | Um pedaço do teto que cai: a sombra avisa antes, e a esquiva na hora certa passa ilesa |
+| `PushableFurniture` | Móvel pesado: encostar e segurar a direção empurra a 1 m/s, mais rápido com companheiros por perto (MV09) |
+| `Barricade` | A área diante de uma porta: pronta quando os móveis dentro dela somam o peso pedido, e aguenta pelo peso (SB10) |
 | `PointOfInterest`, `SupplyCache`, `CraftStation`, `Workbench`, `WaterTap`, `RestPoint`, `NoiseSource` | Examinar, pegar itens, cozinhar, a bancada, a torneira, o ponto de descanso e o alarme |
 | `WorldLabel` | Um texto curto no cenário |
 

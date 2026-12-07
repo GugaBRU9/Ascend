@@ -88,7 +88,7 @@ func test_the_apron_woman_needs_a_second_hit() -> void:
 	var level := _avenue(true)
 	await frames(2)
 	(level.piece("Avental") as TriggerZone).entered.emit(level.player)
-	var apron := level.apron()
+	var apron: Infected = level.apron()
 	assert_true(apron != null, "ela sai de trás de um carro")
 	assert_eq(Story.objective.id, &"defender_a_lia", "o objetivo é defender a Lia")
 	assert_false(level.party.member(&"lia").fights, "a luta é só do protagonista")
