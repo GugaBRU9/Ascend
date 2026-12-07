@@ -68,3 +68,16 @@ func test_texts_follow_the_requirements_table() -> void:
 		Injury.treatments(Injury.Kind.STRAINED_BACK).size(), 2, "costas: dois remédios servem"
 	)
 	assert_eq(Injury.treatments(Injury.Kind.CUT)[0].size(), 2, "corte: dois itens juntos")
+
+
+func test_save_round_trip() -> void:
+	var injuries := InjurySet.new()
+	injuries.add(Injury.Kind.CUT)
+	injuries.add(Injury.Kind.SCRATCH)
+	var copy := InjurySet.new()
+	var problems := PackedStringArray()
+	copy.restore(injuries.to_list(), problems)
+	assert_eq(copy.kinds(), injuries.kinds(), "os mesmos ferimentos, na mesma ordem")
+	copy.restore(["corte", "corte", "inventado", 3], problems)
+	assert_eq(copy.count(), 1, "repetidos e desconhecidos ficam de fora")
+	assert_eq(problems.size(), 3, "e são apontados")

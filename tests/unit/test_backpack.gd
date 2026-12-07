@@ -100,6 +100,49 @@ func test_food_is_counted_and_spent() -> void:
 	assert_eq(_backpack.count_of(&"gaze"), 2, "e o que não é comida fica como estava")
 
 
+func test_save_round_trip_keeps_each_slot() -> void:
+	var gauze := ItemCatalog.find(&"gaze")
+	var bucket := ItemCatalog.find(&"balde")
+	_backpack.add(gauze, 3)
+	_backpack.add(bucket, 1, 2)
+	_backpack.remove_at(0, 3)
+	var saved := _backpack.to_list()
+	assert_eq(saved.size(), Backpack.SLOTS, "uma entrada por espaço")
+	assert_eq(saved[0], null, "o espaço vazio fica vazio")
+	var copy := Backpack.new()
+	var problems := PackedStringArray()
+	copy.restore(saved, problems)
+	assert_true(problems.is_empty(), "sem problemas")
+	assert_eq(copy.stack_at(0), null, "o espaço 1 segue vazio")
+	assert_eq(copy.stack_at(1).item.id, &"balde", "o balde no espaço 2")
+	assert_eq(copy.stack_at(1).water_left, 2, "com a água que tinha")
+
+
+func test_bad_saved_slots_are_left_out() -> void:
+	var problems := PackedStringArray()
+	(
+		_backpack
+		. restore(
+			[
+				{"item": "gaze", "count": 2},
+				{"item": "nao_existe", "count": 1},
+				{"item": "gaze", "count": 99},
+				"lixo",
+				{"item": "balde", "count": 1, "water": 50},
+			],
+			problems
+		)
+	)
+	assert_eq(_backpack.stack_at(0).count, 2, "a pilha boa entra")
+	assert_eq(_backpack.stack_at(1), null, "item desconhecido fica de fora")
+	assert_eq(_backpack.stack_at(2), null, "quantidade acima da pilha também")
+	assert_eq(_backpack.stack_at(3), null, "e o que não é uma pilha")
+	assert_eq(_backpack.stack_at(4).water_left, 0, "água fora da faixa vira 0")
+	assert_eq(problems.size(), 4, "cada problema é apontado")
+	_backpack.restore("nada", problems)
+	assert_true(_backpack.is_empty(), "sem lista, a mochila fica vazia")
+
+
 func _item(id: StringName) -> ItemData:
 	var item := ItemData.new()
 	item.id = id

@@ -2,6 +2,9 @@ class_name PauseMenu
 extends MenuLayer
 ## Menu de Pausa (UI03): Continuar, Opções e Voltar ao menu principal. Abre com Esc ou
 ## Start e fecha com o mesmo botão ou com Voltar (UI04).
+##
+## Voltar ao menu principal perde o que não foi salvo (RF10), então pede confirmação: o
+## primeiro aperto só avisa ao lado da opção.
 
 ## Pedido de voltar ao menu principal. A cena do jogo é quem troca de cena.
 signal main_menu_requested
@@ -9,6 +12,7 @@ signal main_menu_requested
 const CONTINUE := &"continuar"
 const OPTIONS := &"opcoes"
 const MAIN_MENU := &"menu_principal"
+const CONFIRM_LEAVE: String = "confirme: o que não foi salvo se perde"
 
 var _list: MenuList = MenuList.new()
 var _root: VBoxContainer
@@ -49,11 +53,16 @@ func selected_id() -> StringName:
 	return _options.selected_id() if _options.visible else _list.selected_id()
 
 
+func list() -> MenuList:
+	return _list
+
+
 func options() -> OptionsScreen:
 	return _options
 
 
 func _on_opened() -> void:
+	_disarm()
 	_show_root()
 	_list.select_first()
 
@@ -67,8 +76,10 @@ func _read_input() -> void:
 		close_menu()
 	elif MenuInput.up():
 		_list.move(-1)
+		_disarm()
 	elif MenuInput.down():
 		_list.move(1)
+		_disarm()
 	elif MenuInput.accept():
 		_activate(_list.selected_id())
 
@@ -92,4 +103,11 @@ func _activate(id: StringName) -> void:
 			_root.visible = false
 			_options.open()
 		MAIN_MENU:
-			main_menu_requested.emit()
+			if _list.value_of(MAIN_MENU) == CONFIRM_LEAVE:
+				main_menu_requested.emit()
+			else:
+				_list.set_value(MAIN_MENU, CONFIRM_LEAVE)
+
+
+func _disarm() -> void:
+	_list.set_value(MAIN_MENU, "")

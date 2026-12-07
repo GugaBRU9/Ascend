@@ -47,6 +47,30 @@ func kinds() -> Array[Injury.Kind]:
 	return copy
 
 
+## Os ids dos ferimentos, para o salvamento.
+func to_list() -> Array[String]:
+	var ids: Array[String] = []
+	for kind: Injury.Kind in _kinds:
+		ids.append(Injury.IDS[kind])
+	return ids
+
+
+## Troca os ferimentos pelos de uma lista salva. Id desconhecido ou repetido fica de fora e
+## vai para `problems`.
+func restore(data: Variant, problems: PackedStringArray) -> void:
+	_kinds.clear()
+	if not data is Array:
+		problems.append("ferimentos não são uma lista")
+	else:
+		for entry: Variant in data as Array:
+			var kind := Injury.from_id(entry as String) if entry is String else -1
+			if kind < 0 or _kinds.has(kind):
+				problems.append("ferimento inválido ignorado")
+			else:
+				_kinds.append(kind as Injury.Kind)
+	changed.emit()
+
+
 func clear() -> void:
 	if _kinds.is_empty():
 		return

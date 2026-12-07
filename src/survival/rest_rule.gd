@@ -69,12 +69,17 @@ static func rest(group: Array[Survivor]) -> Result:
 static func summary(result: Result) -> String:
 	if result.supplied:
 		return "Descanso: -%d água, -%d comida" % [result.water_used, result.food_used]
+	return "Sem descanso: falta %s" % missing_text(result)
+
+
+## O que faltou para o descanso valer: "1 de água e 2 de comida".
+static func missing_text(result: Result) -> String:
 	var missing := PackedStringArray()
 	if result.water_missing > 0:
 		missing.append("%d de água" % result.water_missing)
 	if result.food_missing > 0:
 		missing.append("%d de comida" % result.food_missing)
-	return "Sem descanso: falta %s" % " e ".join(missing)
+	return " e ".join(missing)
 
 
 static func _take(group: Array[Survivor], portions: int, is_water: bool) -> int:

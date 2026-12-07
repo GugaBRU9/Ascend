@@ -25,6 +25,10 @@ func begin_flow(scene_tree: SceneTree) -> void:
 	tree = scene_tree
 	world = Node2D.new()
 	tree.root.add_child(world)
+	# Os saves dos testes ficam numa pasta só deles, vazia a cada teste.
+	Session.reset()
+	Session.store = TestSaves.store()
+	TestSaves.clear()
 	# Alinha o teste com o intervalo entre dois passos de física.
 	await tree.process_frame
 
@@ -39,6 +43,8 @@ func end_flow() -> void:
 	tree.paused = false
 	Settings.restore_defaults()
 	Story.reset()
+	Session.reset()
+	TestSaves.clear()
 	world.queue_free()
 	world = null
 	await tree.physics_frame

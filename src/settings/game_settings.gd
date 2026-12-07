@@ -87,7 +87,7 @@ static func from_dict(
 	else:
 		problems.append("tela cheia precisa ser verdadeiro ou falso")
 	var limit: Variant = data.get("fps_limit")
-	if _is_whole_number(limit) and FPS_LIMITS.has(int(limit)):
+	if JsonValues.is_whole(limit) and FPS_LIMITS.has(int(limit)):
 		settings.fps_limit = int(limit)
 	else:
 		problems.append("limite de FPS ausente ou fora da lista")
@@ -104,16 +104,6 @@ static func _as_resolution(value: Variant) -> Vector2i:
 	if not value is Array:
 		return Vector2i.ZERO
 	var pair := value as Array
-	if pair.size() != 2 or not _is_whole_number(pair[0]) or not _is_whole_number(pair[1]):
+	if pair.size() != 2 or not JsonValues.is_whole(pair[0]) or not JsonValues.is_whole(pair[1]):
 		return Vector2i.ZERO
 	return Vector2i(int(pair[0]), int(pair[1]))
-
-
-# O JSON entrega todo número como real; só vale o que é inteiro de verdade.
-static func _is_whole_number(value: Variant) -> bool:
-	if value is int:
-		return true
-	if value is float:
-		var number := value as float
-		return is_finite(number) and number == floorf(number) and absf(number) < 1000000.0
-	return false

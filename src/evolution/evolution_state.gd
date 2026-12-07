@@ -208,12 +208,12 @@ func _read_points(raw_points: Variant, raw_unspent: Variant, problems: PackedStr
 	if valid:
 		for index: int in _points.size():
 			var value: Variant = (raw_points as Array)[index]
-			if not _is_whole(value) or int(value) < 0:
+			if not JsonValues.is_whole(value) or int(value) < 0:
 				valid = false
 				break
 			_points[index] = int(value)
 			sum += int(value)
-	var unspent := int(raw_unspent) if _is_whole(raw_unspent) else -1
+	var unspent := int(raw_unspent) if JsonValues.is_whole(raw_unspent) else -1
 	if not valid or unspent < 0 or sum + unspent != total:
 		problems.append("pontos não batem com o nível; todos voltam para distribuir")
 		_points.fill(0)
@@ -224,17 +224,10 @@ func _read_points(raw_points: Variant, raw_unspent: Variant, problems: PackedStr
 static func _int_in(
 	value: Variant, low: int, high: int, what: String, problems: PackedStringArray
 ) -> int:
-	if not _is_whole(value):
+	if not JsonValues.is_whole(value):
 		problems.append("%s inválido" % what)
 		return low
 	var number := int(value)
 	if number < low or number > high:
 		problems.append("%s fora da faixa" % what)
 	return clampi(number, low, high)
-
-
-# Números do JSON chegam como float: vale só o que é inteiro.
-static func _is_whole(value: Variant) -> bool:
-	if value is int:
-		return true
-	return value is float and is_finite(value) and value == floorf(value) and absf(value) < 1e15

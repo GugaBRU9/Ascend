@@ -3,10 +3,14 @@ extends Control
 ## Menu principal (UI03), a primeira tela do jogo: Continuar, Novo jogo, Carregar,
 ## Importar ou exportar save, Opções e Sair.
 ##
-## O salvamento chega na etapa 9. Até lá, Continuar, Carregar e Importar ou exportar
-## aparecem apagados e são pulados.
+## Continuar carrega o jogo salvo por último e só vale com algum save. Novo jogo, Carregar
+## e Importar ou exportar abrem os espaços de salvamento (`SaveSlotsScreen`); Carregar só
+## vale com algum save. Antes de trocar de cena, a partida fica pronta na `Session`.
 
+## Uma partida nova foi preparada na `Session` (espaço e modo escolhidos).
 signal new_game_requested
+## Um jogo salvo foi preparado na `Session` para a cena do jogo aplicar.
+signal load_requested
 signal quit_requested
 
 const CONTINUE := &"continuar"
@@ -25,6 +29,7 @@ var acts_on_requests: bool = true
 var _list: MenuList = MenuList.new()
 var _root: VBoxContainer
 var _options: OptionsScreen
+var _slots: SaveSlotsScreen
 var _hint: Label
 var _armed: bool = false
 
@@ -40,10 +45,10 @@ func _init() -> void:
 	_root.add_theme_constant_override("separation", 12)
 	column.add_child(_root)
 	_root.add_child(MenuStyle.label(GAME_TITLE, GAME_TITLE_SIZE))
-	_list.add(CONTINUE, "Continuar", MenuIcons.CONTINUE, false)
+	_list.add(CONTINUE, "Continuar", MenuIcons.CONTINUE)
 	_list.add(NEW_GAME, "Novo jogo", MenuIcons.NEW_GAME)
-	_list.add(LOAD, "Carregar", MenuIcons.LOAD, false)
-	_list.add(TRANSFER, "Importar ou exportar save", MenuIcons.TRANSFER, false)
+	_list.add(LOAD, "Carregar", MenuIcons.LOAD)
+	_list.add(TRANSFER, "Importar ou exportar save", MenuIcons.TRANSFER)
 	_list.add(OPTIONS, "Opções", MenuIcons.OPTIONS)
 	_list.add(QUIT, "Sair", MenuIcons.QUIT)
 	var view := MenuListView.new()
@@ -53,6 +58,11 @@ func _init() -> void:
 	_options = OptionsScreen.new()
 	_options.section_changed.connect(_refresh_hint)
 	column.add_child(_options)
+	_slots = SaveSlotsScreen.new()
+	_slots.section_changed.connect(_on_slots_changed)
+	_slots.start_requested.connect(_start_new)
+	_slots.load_requested.connect(_load)
+	column.add_child(_slots)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
 
@@ -61,19 +71,31 @@ func _ready() -> void:
 	# Quem chega aqui vindo do jogo pausado não traz a pausa junto.
 	GamePause.reset()
 	InputDevice.device_changed.connect(_on_device_changed)
+	_refresh_enabled()
+	_list.select_first()
 	_refresh_hint()
 	GameLog.info("menu", "Menu principal carregado.")
 
 
-## 0 na lista do menu, 1 na lista das Opções e 2 no detalhe de uma opção (UI05).
+## 0 na lista do menu; 1 na lista das Opções ou dos espaços; 2 no detalhe (UI05).
 func level() -> int:
+	if _slots.visible:
+		return 1 + _slots.level()
 	if not _options.visible:
 		return 0
 	return 1 if _options.section == OptionsScreen.Section.LIST else 2
 
 
 func selected_id() -> StringName:
+	if _slots.visible:
+		var active := _slots.list() if _slots.level() == 0 else _slots.action_list()
+		return active.selected_id()
 	return _options.selected_id() if _options.visible else _list.selected_id()
+
+
+## A tela dos espaços de salvamento, para os testes.
+func slots() -> SaveSlotsScreen:
+	return _slots
 
 
 ## Os nomes das opções ligadas, na ordem em que aparecem.
@@ -95,6 +117,10 @@ func _process(_delta: float) -> void:
 		if not _options.read_input():
 			_root.visible = true
 		return
+	if _slots.visible:
+		if not _slots.read_input():
+			_show_root()
+		return
 	if MenuInput.up():
 		_list.move(-1)
 	elif MenuInput.down():
@@ -105,10 +131,19 @@ func _process(_delta: float) -> void:
 
 func _activate(id: StringName) -> void:
 	match id:
+		CONTINUE:
+			var problems := PackedStringArray()
+			if Session.continue_latest(problems):
+				_announce_load()
+			else:
+				GameLog.warning("menu", "Continuar falhou: %s." % "; ".join(problems))
+				_refresh_enabled()
 		NEW_GAME:
-			new_game_requested.emit()
-			if acts_on_requests:
-				_start_game()
+			_open_slots(SaveSlotsScreen.Mode.NEW_GAME)
+		LOAD:
+			_open_slots(SaveSlotsScreen.Mode.LOAD)
+		TRANSFER:
+			_open_slots(SaveSlotsScreen.Mode.TRANSFER)
 		OPTIONS:
 			_root.visible = false
 			_options.open()
@@ -116,6 +151,53 @@ func _activate(id: StringName) -> void:
 			quit_requested.emit()
 			if acts_on_requests:
 				get_tree().quit()
+
+
+func _open_slots(mode: SaveSlotsScreen.Mode) -> void:
+	_root.visible = false
+	_slots.open(mode)
+
+
+func _show_root() -> void:
+	_root.visible = true
+	_refresh_enabled()
+	_refresh_hint()
+
+
+# Continuar e Carregar só valem com algum save (UX: o que não funciona fica apagado).
+func _refresh_enabled() -> void:
+	var store := Session.store
+	var any := false
+	for slot: int in SaveStore.SLOT_COUNT:
+		any = any or store.has(slot)
+	_list.set_enabled(CONTINUE, any)
+	_list.set_enabled(LOAD, any)
+
+
+func _start_new(slot: int, permadeath: bool) -> void:
+	if not Session.start_new(slot, permadeath):
+		return
+	new_game_requested.emit()
+	if acts_on_requests:
+		_start_game()
+
+
+func _load(slot: int) -> void:
+	var problems := PackedStringArray()
+	if Session.load_slot(slot, problems):
+		_announce_load()
+	else:
+		_slots.show_feedback("Não abriu: %s." % "; ".join(problems))
+
+
+func _announce_load() -> void:
+	load_requested.emit()
+	if acts_on_requests:
+		_start_game()
+
+
+func _on_slots_changed() -> void:
+	_refresh_hint()
 
 
 func _start_game() -> void:

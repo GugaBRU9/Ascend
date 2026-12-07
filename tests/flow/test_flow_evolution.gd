@@ -2,7 +2,7 @@ extends FlowCase
 ## Fluxo da etapa 8: a evolução (RF05, RF09, RF12 e CB07). A experiência sobe o nível com
 ## aviso; a aba Evolução investe pontos e equipa habilidades; Q e F usam as habilidades,
 ## que aparecem no HUD em combate; os pontos mudam o protagonista; tirar ponto só vale no
-## caderno (ponto de descanso) e custa experiência. Entrada simulada e física real.
+## ponto de descanso e custa experiência. Entrada simulada e física real.
 
 const START := Vector2(20.0, 20.0)
 const FIRE := EvolutionType.Kind.FIRE
@@ -115,7 +115,7 @@ func test_points_change_the_protagonist() -> void:
 
 func test_respec_at_the_notebook_costs_experience() -> void:
 	_player.evolution.invest(FIRE)
-	assert_true(_menus.open_respec(), "o caderno abre a Evolução para redistribuir")
+	assert_true(_menus.open_respec(), "o ponto de descanso abre a Evolução para redistribuir")
 	await frames(3)
 	var tab := _menus.character.evolution_tab()
 	tab.list().select_id(&"tipo_fogo")

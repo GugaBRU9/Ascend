@@ -66,6 +66,14 @@ func _physics_process(delta: float) -> void:
 	global_position = global_position.lerp(wanted_position, _blend(follow_sharpness, delta))
 
 
+## Leva a câmera direto ao alvo, sem a transição suave: ao viajar ou carregar um save.
+func snap() -> void:
+	_lookahead = Vector2.ZERO
+	if target != null:
+		global_position = target.global_position
+	reset_physics_interpolation()
+
+
 ## Faz a câmera tremer com a força dada, em metros. O tremor some sozinho em poucos
 ## quadros; um tremor mais fraco não substitui um mais forte em curso.
 func shake(strength_m: float) -> void:

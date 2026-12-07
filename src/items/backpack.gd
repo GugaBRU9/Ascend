@@ -87,6 +87,37 @@ func add(item: ItemData, count: int = 1, water: int = -1) -> int:
 	return count - left
 
 
+## Copia a mochila para uma lista de 12 entradas de tipos simples, para o salvamento.
+## Espaço vazio vira `null`; um recipiente guarda também a água que resta.
+func to_list() -> Array:
+	var result: Array = []
+	for stack: ItemStack in _slots:
+		if stack == null:
+			result.append(null)
+			continue
+		var entry := {"item": String(stack.item.id), "count": stack.count}
+		if stack.item.tracks_water():
+			entry["water"] = stack.water_left
+		result.append(entry)
+	return result
+
+
+## Troca o conteúdo pelo de uma lista salva, espaço por espaço. Item desconhecido,
+## quantidade fora da faixa ou espaço a mais ficam de fora e vão para `problems`. O(n).
+func restore(data: Variant, problems: PackedStringArray) -> void:
+	for slot: int in SLOTS:
+		_slots[slot] = null
+	if not data is Array:
+		problems.append("mochila não é uma lista")
+	else:
+		var entries := data as Array
+		if entries.size() > SLOTS:
+			problems.append("espaços a mais na mochila ignorados")
+		for slot: int in mini(entries.size(), SLOTS):
+			_slots[slot] = _stack_from(entries[slot], problems)
+	changed.emit()
+
+
 ## Tira até `count` unidades do espaço `slot`. Devolve quantas saíram.
 func remove_at(slot: int, count: int = 1) -> int:
 	var stack := stack_at(slot)
@@ -202,3 +233,23 @@ func refill() -> int:
 	if added > 0:
 		changed.emit()
 	return added
+
+
+# Uma pilha salva, conferida contra o catálogo, ou `null`.
+static func _stack_from(entry: Variant, problems: PackedStringArray) -> ItemStack:
+	if entry == null:
+		return null
+	var record := entry as Dictionary if entry is Dictionary else {}
+	var item_id := JsonValues.text(record.get("item"), 64)
+	var item := ItemCatalog.find(StringName(item_id)) if not item_id.is_empty() else null
+	var count := JsonValues.whole(record.get("count"), 0)
+	if item == null or count < 1 or count > item.max_stack:
+		problems.append("pilha inválida na mochila ignorada ('%s')" % item_id)
+		return null
+	var water := -1
+	if item.tracks_water():
+		water = JsonValues.whole(record.get("water"), -1)
+		if water < 0 or water > item.water_portions:
+			problems.append("água inválida em %s; fica vazio" % item.display_name)
+			water = 0
+	return ItemStack.new(item, count, water)

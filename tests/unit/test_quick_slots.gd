@@ -38,3 +38,17 @@ func test_cycling_walks_through_the_free_slots() -> void:
 	assert_eq(_slots.cycle(&"curativo", -1), 2, "para trás, do 4 vai ao 3")
 	assert_eq(_slots.cycle(&"curativo", -1), 0, "e pula o 2 de novo")
 	assert_eq(_slots.cycle(&"curativo", -1), QuickSlots.NONE, "até sair dos atalhos")
+
+
+func test_save_round_trip() -> void:
+	_slots.assign(2, &"curativo")
+	var copy := QuickSlots.new()
+	var problems := PackedStringArray()
+	copy.restore(_slots.to_list(), problems)
+	assert_eq(copy.id_at(2), &"curativo", "o atalho 3 volta com o curativo")
+	assert_true(problems.is_empty(), "sem problemas")
+	copy.restore(["inventado", "curativo", "curativo", ""], problems)
+	assert_eq(copy.id_at(0), &"", "item desconhecido fica vazio")
+	assert_eq(copy.id_at(1), &"curativo", "o primeiro curativo entra")
+	assert_eq(copy.id_at(2), &"", "o repetido, não")
+	assert_eq(problems.size(), 2, "e os dois problemas são apontados")

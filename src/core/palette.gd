@@ -29,6 +29,8 @@ const ENEMY_TELEGRAPH := Color("ff9a52", 0.5)
 const HIT_FLASH := Color("ffffff")
 const ITEM := Color("f0e442")
 const INTERACTABLE := Color("cc79a7")
+## Ponto de descanso (SB11): uma cor quente própria, para achar de longe.
+const REST_POINT := Color("e8a87c")
 const NOISE := Color("e69f00")
 
 const FLOOR := Color("1d2026")

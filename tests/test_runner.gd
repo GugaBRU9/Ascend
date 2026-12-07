@@ -19,6 +19,8 @@ var _check_count: int = 0
 ## Corrotina: os testes de fluxo esperam passos de física, então o laço principal da
 ## engine continua rodando até o `quit` no fim.
 func run(tree: SceneTree) -> void:
+	# Nenhum teste grava na pasta de saves de quem joga.
+	Session.store = TestSaves.store()
 	var files := _test_files()
 	if files.is_empty():
 		_failures.append("Nenhum arquivo de teste encontrado.")

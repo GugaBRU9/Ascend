@@ -34,10 +34,10 @@ const ROOM_CENTER := Vector2(20.0, 12.0)
 const BOARD_CENTER := Vector2(15.0, 16.5)
 ## Onde nasce o infectado da cena do alerta de ameaça: dentro da sala, fora da tela.
 const THREAT_SPOT := Vector2(38.0, 12.0)
-## Os itens da sala de testes: o corredor até eles, o primeiro item, o colchonete e a
-## torneira, em metros.
+## Os itens da sala de testes: o corredor até eles, o primeiro item, a fogueira (ponto de
+## descanso) e a torneira, em metros.
 const SUPPLIES_PATH := Vector2(24.0, 15.5)
-const REST_SPOT := Vector2(36.2, 15.5)
+const REST_SPOT := Vector2(36.2, 16.4)
 const TAP_SPOT := Vector2(37.9, 15.5)
 ## A cozinha da sala, junto à parede de cima: onde o protagonista fica diante da
 ## geladeira, do armário, do fogão e do balcão, em metros.
@@ -48,8 +48,11 @@ const COUNTER_SPOT := Vector2(28.6, 2.6)
 ## O engaste: onde o protagonista fica diante da caixa de fragmentos e da bancada.
 const FRAGMENT_BOX_SPOT := Vector2(38.5, 18.6)
 const WORKBENCH_SPOT := Vector2(36.5, 18.6)
-## Ao lado do caderno, que abre a Evolução para redistribuir (etapa 8).
-const NOTEBOOK_SPOT := Vector2(34.4, 18.6)
+## Um ponto livre ao lado da bancada, para as cenas da evolução.
+const EVOLUTION_SPOT := Vector2(34.4, 18.6)
+## Os saves das capturas, longe dos saves de quem joga.
+const SAVES_DIR: String = "user://capturas/saves"
+const EXPORTS_DIR: String = "user://capturas/exportados"
 ## Distância do item em que o roteiro para para pegá-lo, em metros.
 const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
@@ -74,6 +77,8 @@ var _dialogue_box: DialogueBox
 var _menus: GameMenus
 var _items: ItemField
 var _debug_hud: DebugHud
+var _director: SaveDirector
+var _tent: RestPoint
 var _count: int = 0
 
 
@@ -88,7 +93,10 @@ func _ready() -> void:
 		return
 	# O cursor fica num canto, para não marcar sozinho uma opção de diálogo.
 	Input.warp_mouse(Vector2(4.0, 4.0))
+	_prepare_saves()
 	await _capture_main_menu()
+	# Uma partida nova no espaço 1, como pelo menu principal.
+	Session.start_new(0, false)
 	var arena := ARENA_SCENE.instantiate()
 	add_child(arena)
 	for child: Node in arena.get_children():
@@ -110,6 +118,10 @@ func _ready() -> void:
 			_items = child as ItemField
 		elif child is DebugHud:
 			_debug_hud = child as DebugHud
+		elif child is SaveDirector:
+			_director = child as SaveDirector
+		elif child is RestPoint and (child as RestPoint).point_id == &"barraca":
+			_tent = child as RestPoint
 	if _player == null or _field == null:
 		GameLog.error("capturas", "A sala de testes não tem protagonista ou campo de infectados.")
 		get_tree().quit(1)
@@ -117,6 +129,10 @@ func _ready() -> void:
 	# No roteiro, os ferimentos só aparecem na cena deles, não por sorte.
 	_field.injury_scale = 0.0
 	await _play()
+	await _play_death()
+	arena.queue_free()
+	await _frames(3)
+	await _capture_load_menu()
 	GameLog.info("capturas", "Capturas salvas: %d." % _count)
 	get_tree().quit(0)
 
@@ -131,6 +147,46 @@ func _capture_main_menu() -> void:
 	await _capture("menu_principal")
 	menu.queue_free()
 	await _frames(2)
+
+
+# As capturas salvam numa pasta só delas, que começa vazia.
+func _prepare_saves() -> void:
+	Session.store = SaveStore.new(SAVES_DIR, EXPORTS_DIR)
+	for folder_path: String in [SAVES_DIR, EXPORTS_DIR]:
+		var folder := DirAccess.open(folder_path)
+		if folder == null:
+			continue
+		for file_name: String in folder.get_files():
+			DirAccess.remove_absolute(folder_path.path_join(file_name))
+
+
+# O menu principal depois de jogar (RF11): Carregar mostra o espaço salvo.
+func _capture_load_menu() -> void:
+	var menu := MAIN_MENU_SCENE.instantiate() as MainMenu
+	menu.acts_on_requests = false
+	add_child(menu)
+	await _frames(10)
+	await _tap(InputScheme.MOVE_DOWN)
+	await _frames(2)
+	await _tap(InputScheme.MOVE_DOWN)
+	await _frames(2)
+	await _tap(MenuInput.ACCEPT)
+	await _frames(6)
+	await _capture("menu_carregar")
+	menu.queue_free()
+	await _frames(2)
+
+
+# A morte (CB09 e RF10): a tela diz que o jogo volta ao último salvamento. O roteiro não
+# confirma, para a sala não recomeçar.
+func _play_death() -> void:
+	_clear_field()
+	var knockout := HitInfo.new()
+	knockout.damage = 9999.0
+	_player.take_hit(knockout)
+	await _wait_for(func() -> bool: return _director.death_screen().is_open())
+	await _frames(6)
+	await _capture("morte")
 
 
 # O roteiro: o HUD, o grupo, os diálogos e os menus; depois, sozinho, o alerta de ameaça,
@@ -394,16 +450,7 @@ func _play_supplies(caio: Companion) -> void:
 	await _tap(InputScheme.QUICK_1)
 	await _frames(10)
 	await _capture("item_rapido")
-	await _walk_to(REST_SPOT, PICKUP_TOLERANCE)
-	await _frames(10)
-	Input.action_press(InputScheme.INTERACT)
-	await _wait_for(func() -> bool: return _player.interact_progress() >= 0.5)
-	await _capture("descansando")
-	await _frames(45)
-	Input.action_release(InputScheme.INTERACT)
-	# Os avisos de antes ficaram parados com o menu aberto; o do descanso entra na fila.
-	await _frames(90)
-	await _capture("descanso")
+	await _play_rest_point(caio)
 
 	_player.survivor.injuries.clear()
 	caio.survivor.injuries.clear()
@@ -412,6 +459,44 @@ func _play_supplies(caio: Companion) -> void:
 	await _play_workbench()
 	await _play_evolution()
 	_player.global_position = SUPPLIES_PATH * GameConfig.PX_PER_M
+	await _frames(20)
+
+
+# O ponto de descanso (SB08, SB11, SB12 e RF11.1): Interagir na fogueira abre o menu;
+# Descansar gasta água e comida, devolve a vida e salva; Viajar leva o grupo à barraca. No
+# fim, o grupo volta para perto da fogueira.
+func _play_rest_point(caio: Companion) -> void:
+	# Água e comida para o descanso e para a viagem, de 3 pessoas cada.
+	caio.survivor.backpack.add(ItemCatalog.find(&"garrafa_agua"), 6)
+	caio.survivor.backpack.add(ItemCatalog.find(&"barra_cereal"), 6)
+	if _director != null and _tent != null:
+		_director.discover(_tent)
+	await _walk_to(REST_SPOT, PICKUP_TOLERANCE)
+	await _frames(10)
+	await _tap(InputScheme.INTERACT)
+	await _frames(6)
+	var rest := _menus.rest
+	if not rest.is_open():
+		GameLog.warning("capturas", "A fogueira não abriu o menu do ponto de descanso.")
+		return
+	await _capture("ponto_de_descanso")
+	rest.list().select_id(RestMenu.REST)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("descanso")
+	rest.list().select_id(RestMenu.TRAVEL)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("viajar")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _frames(40)
+	await _capture("viagem")
+	_player.global_position = REST_SPOT * GameConfig.PX_PER_M
+	var index := 0
+	for companion: Companion in _party.members():
+		var spot := REST_SPOT + Vector2(-1.0 + 2.0 * index, 0.8)
+		companion.global_position = spot * GameConfig.PX_PER_M
+		index += 1
+	if _camera != null:
+		_camera.snap()
 	await _frames(20)
 
 
@@ -571,20 +656,20 @@ func _play_workbench() -> void:
 	await _frames(10)
 
 
-# A evolução (RF09, RF12 e CB07): experiência sobe o nível; no caderno, a aba Evolução
-# investe e redistribui; Q e F usam a Labareda e o Tremor, que aparecem no HUD. No fim a
-# evolução volta ao começo, para não mudar as cenas seguintes.
+# A evolução (RF09, RF12 e CB07): experiência sobe o nível; aberta como pelo ponto de
+# descanso, a aba Evolução investe e redistribui; Q e F usam a Labareda e o Tremor, que
+# aparecem no HUD. No fim a evolução volta ao começo, para não mudar as cenas seguintes.
 func _play_evolution() -> void:
-	_player.global_position = NOTEBOOK_SPOT * GameConfig.PX_PER_M
+	_player.global_position = EVOLUTION_SPOT * GameConfig.PX_PER_M
 	await _frames(15)
 	_player.gain_experience(73)
 	await _frames(20)
 	await _capture("nivel_novo")
-	await _tap(InputScheme.INTERACT)
+	_menus.open_respec()
 	await _frames(4)
 	var character := _menus.character
 	if not character.is_open():
-		GameLog.warning("capturas", "O caderno não abriu a aba Evolução.")
+		GameLog.warning("capturas", "A redistribuição não abriu a aba Evolução.")
 		return
 	var tab := character.evolution_tab()
 	await _capture("evolucao")

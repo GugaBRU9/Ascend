@@ -25,6 +25,7 @@ GamePause="*res://src/core/game_pause.gd"
 Settings="*res://src/settings/settings_store.gd"
 Notices="*res://src/hud/notices.gd"
 Story="*res://src/story/story.gd"
+Session="*res://src/save/session.gd"
 
 [debug]
 

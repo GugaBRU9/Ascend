@@ -22,6 +22,8 @@ const MAX_HEALTH_SCALE: float = 0.9
 const COMPANION_SPEED_SCALE: float = 0.85
 const COMPANION_WINDUP_SCALE: float = 1.5
 
+## Ids estáveis de cada ferimento, para o salvamento.
+const IDS: Array[String] = ["costas_distendidas", "corte", "queimadura", "arranhao"]
 const NAMES: Array[String] = ["Costas distendidas", "Corte", "Queimadura", "Arranhão"]
 const EFFECTS: Array[String] = [
 	"recarga da esquiva 50% mais lenta",
@@ -38,6 +40,11 @@ const TREATMENT_TEXTS: Array[String] = [
 const TREATED_TEXTS: Array[String] = [
 	"costas distendidas tratadas", "corte tratado", "queimadura tratada", "arranhão tratado"
 ]
+
+
+## O ferimento com o id `id`, ou -1.
+static func from_id(id: String) -> int:
+	return IDS.find(id)
 
 
 static func display_name(kind: Kind) -> String:

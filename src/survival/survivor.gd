@@ -30,3 +30,37 @@ func is_down() -> bool:
 # O arranhão diminui a vida máxima enquanto não é tratado (SB05).
 func _apply_max_health() -> void:
 	health.max_health_scale = injuries.max_health_scale()
+
+
+## Copia a ficha para um dicionário de tipos simples, para o salvamento: vida, ferimentos,
+## mochila e núcleo da arma.
+func to_dict() -> Dictionary:
+	return {
+		"id": String(id),
+		"health": health.current,
+		"injuries": injuries.to_list(),
+		"backpack": backpack.to_list(),
+		"core": weapon_core.to_dict(),
+	}
+
+
+## Restaura ferimentos, mochila e vida de um dicionário salvo. A vida entra por último,
+## depois dos ferimentos (que mudam a vida máxima), e fica entre `min_health` e o máximo.
+## O núcleo não é trocado aqui: quem o usa precisa acompanhar a troca (`core_from`).
+func restore(data: Dictionary, problems: PackedStringArray, min_health: float) -> void:
+	injuries.restore(data.get("injuries", []), problems)
+	backpack.restore(data.get("backpack", []), problems)
+	var saved := JsonValues.number(data.get("health"), -1.0)
+	if saved < 0.0:
+		problems.append("vida de %s inválida; volta cheia" % display_name)
+		saved = health.max_health()
+	health.current = clampf(saved, minf(min_health, health.max_health()), health.max_health())
+
+
+## O núcleo salvo em `data`, conferido; um núcleo comum vazio se faltar.
+static func core_from(data: Dictionary, problems: PackedStringArray) -> FragmentCore:
+	var core: Variant = data.get("core")
+	if not core is Dictionary:
+		problems.append("núcleo ausente; volta vazio")
+		return FragmentCore.new()
+	return FragmentCore.from_dict(core as Dictionary, problems)

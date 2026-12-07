@@ -73,3 +73,30 @@ func cycle(item_id: StringName, step: int) -> int:
 			return slot
 	unassign(item_id)
 	return NONE
+
+
+## Os 4 atalhos como textos, para o salvamento. Atalho vazio vira "".
+func to_list() -> Array[String]:
+	var ids: Array[String] = []
+	for id: StringName in _ids:
+		ids.append(String(id))
+	return ids
+
+
+## Troca os atalhos pelos de uma lista salva. Item desconhecido ou repetido fica vazio e
+## vai para `problems`.
+func restore(data: Variant, problems: PackedStringArray) -> void:
+	for slot: int in COUNT:
+		_ids[slot] = &""
+	var entries := data as Array if data is Array else []
+	if not data is Array or entries.size() > COUNT:
+		problems.append("atalhos inválidos")
+	for slot: int in mini(entries.size(), COUNT):
+		var id := StringName(JsonValues.text(entries[slot], 64))
+		if id == &"":
+			continue
+		if ItemCatalog.find(id) == null or _ids.has(id):
+			problems.append("atalho %d inválido" % (slot + 1))
+		else:
+			_ids[slot] = id
+	changed.emit()

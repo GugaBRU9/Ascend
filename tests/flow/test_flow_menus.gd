@@ -146,10 +146,17 @@ func test_back_to_main_menu_is_requested_not_done_here() -> void:
 	await _tap_ui(InputScheme.MOVE_UP)
 	assert_eq(_menus.pause.selected_id(), PauseMenu.MAIN_MENU, "subir da primeira dá a volta")
 	await _tap_ui(MenuInput.ACCEPT)
+	assert_false(_events.has("menu principal"), "o primeiro aperto só avisa (RF10)")
+	assert_eq(
+		_menus.pause.list().value_of(PauseMenu.MAIN_MENU),
+		PauseMenu.CONFIRM_LEAVE,
+		"que o que não foi salvo se perde"
+	)
+	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(
 		_events[_events.size() - 1],
 		"menu principal",
-		"o menu pede a troca de cena a quem cuida dela"
+		"o segundo pede a troca de cena a quem cuida dela"
 	)
 
 
@@ -242,21 +249,20 @@ func test_pause_has_one_owner_at_a_time() -> void:
 
 
 func test_main_menu_lists_what_works_and_asks_for_a_new_game() -> void:
-	var menu := (load(ScenePaths.MAIN_MENU) as PackedScene).instantiate() as MainMenu
-	menu.acts_on_requests = false
+	var menu := _main_menu()
 	var requests: PackedStringArray = PackedStringArray()
 	menu.new_game_requested.connect(func() -> void: requests.append("novo jogo"))
 	menu.quit_requested.connect(func() -> void: requests.append("sair"))
-	world.add_child(menu)
 	await frames(3)
 	assert_eq(
 		menu.enabled_labels(),
-		PackedStringArray(["Novo jogo", "Opções", "Sair"]),
-		"sem salvamento, só valem Novo jogo, Opções e Sair"
+		PackedStringArray(["Novo jogo", "Importar ou exportar save", "Opções", "Sair"]),
+		"sem save, Continuar e Carregar ficam apagados"
 	)
 	assert_eq(menu.selected_id(), MainMenu.NEW_GAME, "a marca começa na primeira opção que vale")
 	await _tap_ui(InputScheme.MOVE_DOWN)
-	assert_eq(menu.selected_id(), MainMenu.OPTIONS, "descer pula as opções apagadas")
+	assert_eq(menu.selected_id(), MainMenu.TRANSFER, "descer pula as opções apagadas")
+	await _tap_ui(InputScheme.MOVE_DOWN)
 	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(menu.level(), 1, "as Opções abrem dentro do menu principal")
 	await _tap_ui(MenuInput.BACK)
@@ -267,8 +273,60 @@ func test_main_menu_lists_what_works_and_asks_for_a_new_game() -> void:
 	await _tap_ui(InputScheme.MOVE_DOWN)
 	assert_eq(menu.selected_id(), MainMenu.NEW_GAME, "a lista dá a volta")
 	await _tap_ui(MenuInput.ACCEPT)
-	assert_eq(requests, PackedStringArray(["sair", "novo jogo"]), "Novo jogo pede o começo do jogo")
+	assert_eq(menu.level(), 1, "Novo jogo abre os 3 espaços")
+	assert_eq(menu.slots().list().value_of(&"espaco_0"), "vazio", "cada um diz o que tem")
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(menu.level(), 2, "o espaço abre as ações, o último nível (UI05)")
+	await _tap_ui(InputScheme.MOVE_DOWN)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(requests, PackedStringArray(["sair", "novo jogo"]), "Começar pede o jogo")
+	assert_eq(Session.slot, 0, "no espaço 1")
+	assert_true(Session.permadeath, "em permadeath, a opção escolhida (RF10.1)")
 	assert_false(tree.paused, "o menu principal não pausa nada")
+
+
+func test_main_menu_continues_loads_and_trades_saves() -> void:
+	Session.store.write(0, _saved_game(100))
+	Session.store.write(2, _saved_game(200))
+	var menu := _main_menu()
+	var loads: Array[int] = []
+	menu.load_requested.connect(func() -> void: loads.append(Session.slot))
+	await frames(3)
+	assert_true(menu.enabled_labels().has("Continuar"), "com save, Continuar vale")
+	assert_eq(menu.selected_id(), MainMenu.CONTINUE, "e vem marcado")
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(loads.size(), 1, "Continuar carrega")
+	assert_eq(loads[0], 2, "o save mais novo")
+	await _open_from_root(menu, MainMenu.LOAD)
+	var slots := menu.slots()
+	assert_false(_is_enabled(slots.list(), &"espaco_1"), "espaço vazio não carrega")
+	await _tap_ui(MenuInput.ACCEPT)
+	slots.action_list().select_id(SaveSlotsScreen.ERASE)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_true(Session.store.has(0), "apagar pede confirmação")
+	assert_eq(
+		slots.action_list().value_of(SaveSlotsScreen.ERASE),
+		SaveSlotsScreen.CONFIRM_AGAIN,
+		"e diz isso ao lado"
+	)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_false(Session.store.has(0), "a segunda vez apaga")
+	assert_eq(slots.feedback_text(), "Espaço 1 apagado.", "com retorno")
+	await _tap_ui(MenuInput.BACK)
+	await _open_from_root(menu, MainMenu.TRANSFER)
+	slots.list().select_id(&"exportar_2")
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_true(slots.feedback_text().begins_with("Espaço 3 exportado para"), "exporta (RF11.3)")
+	assert_true(slots.detail_text().begins_with("Pasta: "), "e mostra a pasta")
+	assert_true(slots.list().select_id(&"importar_0"), "o arquivo exportado aparece para importar")
+	await _tap_ui(MenuInput.ACCEPT)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_eq(
+		slots.feedback_text(),
+		"fragmentos_espaco_3.json importado para o espaço 1.",
+		"e importa para um espaço vazio"
+	)
+	assert_eq(Session.store.read(0, PackedStringArray()).saved_at, 200, "o mesmo save")
 
 
 func test_closed_menus_do_not_read_the_buttons() -> void:
@@ -347,3 +405,34 @@ func _open_pause() -> void:
 func _tap_ui(action: StringName) -> void:
 	await tap(action)
 	await frames(1)
+
+
+func _main_menu() -> MainMenu:
+	var menu := (load(ScenePaths.MAIN_MENU) as PackedScene).instantiate() as MainMenu
+	menu.acts_on_requests = false
+	world.add_child(menu)
+	return menu
+
+
+func _open_from_root(menu: MainMenu, id: StringName) -> void:
+	while menu.level() > 0:
+		await _tap_ui(MenuInput.BACK)
+	for _step: int in 8:
+		if menu.selected_id() == id:
+			break
+		await _tap_ui(InputScheme.MOVE_DOWN)
+	await _tap_ui(MenuInput.ACCEPT)
+
+
+func _saved_game(saved_at: int) -> SaveGame:
+	var game := SaveGame.new()
+	game.saved_at = saved_at
+	game.evolution = EvolutionState.new().to_dict()
+	return game
+
+
+func _is_enabled(list: MenuList, id: StringName) -> bool:
+	for index: int in list.size():
+		if list.item_at(index).id == id:
+			return list.item_at(index).enabled
+	return false

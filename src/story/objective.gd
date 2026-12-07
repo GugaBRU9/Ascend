@@ -25,3 +25,32 @@ func at(position_m: Vector2) -> Objective:
 	has_target = true
 	target_m = position_m
 	return self
+
+
+## Copia o objetivo para um dicionário de tipos simples; vazio para nenhum objetivo.
+static func to_dict(objective: Objective) -> Dictionary:
+	if objective == null:
+		return {}
+	var data := {"id": String(objective.id), "text": objective.text}
+	if objective.has_target:
+		data["target"] = [objective.target_m.x, objective.target_m.y]
+	return data
+
+
+## O objetivo salvo em `data`, ou `null` se não há nenhum ou se ele é inválido.
+static func from_dict(data: Dictionary, problems: PackedStringArray) -> Objective:
+	if data.is_empty():
+		return null
+	var id := JsonValues.text(data.get("id"), 64)
+	var line := JsonValues.text(data.get("text"), MAX_TEXT_LENGTH)
+	if id.is_empty() or line.is_empty():
+		problems.append("objetivo inválido ignorado")
+		return null
+	var objective := Objective.new(StringName(id), line)
+	var target: Variant = data.get("target")
+	if target is Array and (target as Array).size() == 2:
+		var x := JsonValues.number((target as Array)[0], NAN)
+		var y := JsonValues.number((target as Array)[1], NAN)
+		if is_finite(x) and is_finite(y):
+			objective.at(Vector2(x, y))
+	return objective
