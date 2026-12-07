@@ -6,8 +6,13 @@ extends Area2D
 ## É uma área redonda na camada de interações, com o raio do alcance. Entre as que contêm
 ## o centro dele, o `Player` escolhe a de maior prioridade e, no empate, a mais próxima;
 ## mostra o aviso (RF14.1) e chama `interact`. Quem usa este nó escuta `interacted`.
+##
+## Quem interage chega como `Node2D` (na prática, sempre o `Player`), para este script não
+## depender do `Player`, que depende dele: um ciclo de dependência entre scripts os deixa
+## presos na memória até o jogo fechar.
 
-signal interacted(by: Player)
+## `by` é quem interagiu: o protagonista.
+signal interacted(by: Node2D)
 
 ## Texto curto do que a interação faz, para o aviso na tela (RF14.1 e UI08).
 @export var prompt: String = ""
@@ -46,6 +51,6 @@ func contains(point_px: Vector2) -> bool:
 	return enabled and global_position.distance_to(point_px) <= _circle.radius
 
 
-func interact(by: Player) -> void:
+func interact(by: Node2D) -> void:
 	if enabled:
 		interacted.emit(by)

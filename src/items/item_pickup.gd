@@ -1,7 +1,12 @@
 class_name ItemPickup
 extends Node2D
 ## Um item no chão (SB07): chegar perto mostra o aviso de Interagir, e interagir o leva
-## para as mochilas do grupo. Criado e recolhido pelo `ItemField`.
+## para as mochilas do grupo. Criado e recolhido pelo `ItemField`, que escuta
+## `collect_requested` (um sinal, e não uma referência ao campo, para os dois scripts não se
+## prenderem um ao outro).
+
+## Alguém interagiu com o item: quem criou o nó decide o que vai para as mochilas.
+signal collect_requested(pickup: ItemPickup, by: Player)
 
 const ICON_SIZE: float = 20.0
 const COUNT_FONT_SIZE: int = 11
@@ -11,7 +16,6 @@ var item: ItemData
 var count: int = 1
 ## Água de um recipiente que não está cheio (-1: cheio).
 var water_left: int = -1
-var field: ItemField
 
 var _interactable: Interactable = Interactable.new()
 
@@ -55,5 +59,4 @@ func _draw() -> void:
 
 
 func _on_interacted(by: Player) -> void:
-	if field != null:
-		field.collect(self, by)
+	collect_requested.emit(self, by)

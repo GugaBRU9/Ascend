@@ -5,11 +5,12 @@ extends RefCounted
 
 
 ## O efeito de um fragmento, sem o gatilho: "golpes queimam: 4 de dano por segundo por
-## 3 s".
+## 3 s". `passive` diz se o gatilho é o Passivo (os outros três são pulsos); recebe um
+## booleano, e não o gatilho do `Fragment`, para este script não depender daquele.
 static func effect(
-	kind: EvolutionType.Kind, trigger: Fragment.Trigger, power: int, t: FragmentTuning
+	kind: EvolutionType.Kind, passive: bool, power: int, t: FragmentTuning
 ) -> String:
-	if trigger == Fragment.Trigger.PASSIVE:
+	if passive:
 		return _passive(kind, power, t)
 	return _pulse(kind, power, t)
 

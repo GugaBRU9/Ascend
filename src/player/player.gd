@@ -131,6 +131,7 @@ var _hold: InteractionHold = InteractionHold.new()
 var _hold_target: Interactable
 var _focus_countdown: int = 0
 var _interact_query: PhysicsPointQueryParameters2D
+var _wielder: Wielder = Wielder.new()
 
 @onready var _shape: CollisionShape2D = $CollisionShape2D
 
@@ -158,6 +159,8 @@ func _ready() -> void:
 	survivor.injuries.changed.connect(_apply_modifiers)
 	gear = GearEffects.new()
 	gear.changed.connect(_apply_modifiers)
+	_wielder.pulsed.connect(gear_pulsed.emit)
+	_wielder.dodge_restored.connect(restore_dodge_charge)
 	set_weapon_core(FragmentCore.new(weapon_rarity))
 	set_evolution(EvolutionState.new())
 	_buffer = InputBuffer.new(tuning.input_buffer_window)
@@ -284,7 +287,7 @@ func take_hit(hit: HitInfo) -> bool:
 	if health.is_dead():
 		_die()
 	else:
-		GearApplier.apply_pulses(gear.on_hurt(), self, enemy_field)
+		GearApplier.apply_pulses(gear.on_hurt(), _as_wielder(), enemy_field)
 	return true
 
 
@@ -331,7 +334,7 @@ func cast_ability(slot: int) -> bool:
 	if state != State.NORMAL or _attack.is_committed():
 		return false
 	var power := evolution_bonuses.ability_power(ability.type())
-	var hits := AbilityCaster.cast(ability, power, self, enemy_field)
+	var hits := AbilityCaster.cast(ability, power, _as_wielder(), enemy_field)
 	abilities.start_cooldown(slot, ability.cooldown * evolution_bonuses.cooldown_scale)
 	_make_noise(ability.noise_radius)
 	ability_used.emit(ability, aim_direction, hits)
@@ -533,7 +536,7 @@ func _resolve_strike(charged: bool) -> void:
 		hits = enemy_field.strike(hit, struck)
 	if hits > 0:
 		_freeze_frames = combat.hit_stop_frames
-		GearApplier.on_strike(self, hit, struck, charged, enemy_field)
+		GearApplier.on_strike(_as_wielder(), hit, struck, charged, enemy_field)
 	attack_struck.emit(hit, hits, charged)
 	_make_noise(weapon.noise_radius)
 
@@ -731,7 +734,12 @@ func _tick_gear(delta: float) -> void:
 		and enemy_field != null
 		and enemy_field.nearest_threat(position_m(), COMBAT_RANGE_M) != null
 	)
-	GearApplier.apply_pulses(gear.tick(delta, in_combat), self, enemy_field)
+	GearApplier.apply_pulses(gear.tick(delta, in_combat), _as_wielder(), enemy_field)
+
+
+# O protagonista como o engaste e as habilidades o veem, com a posição e a mira de agora.
+func _as_wielder() -> Wielder:
+	return _wielder.refresh(gear, health, abilities, position_m(), aim_direction)
 
 
 func _mode_speed() -> float:

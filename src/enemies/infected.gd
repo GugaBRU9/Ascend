@@ -4,8 +4,9 @@ extends CharacterBody2D
 ##
 ## O comportamento fica no modelo puro. Este nó informa a posição e se o alvo está à
 ## vista, move o corpo físico e avisa a aparência pelos sinais (RV02). Os nós são criados e
-## reaproveitados pelo `EnemyField` (CD07): `activate` põe um infectado em jogo e
-## `deactivate` o guarda de volta.
+## reaproveitados pelo `EnemyField` (CD07), que também põe a aparência, o
+## `InfectedVisual`, como filho: `activate` põe um infectado em jogo e `deactivate` o
+## guarda de volta. Do campo, ele só conhece a parte `InfectedHost`.
 
 signal activated
 signal hit_taken(result: InfectedBrain.HitResult)
@@ -32,7 +33,7 @@ static var _injury_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 var data: InfectedData
 var brain: InfectedBrain
-var field: EnemyField
+var field: InfectedHost
 ## Índice deste infectado no `EnemyField` e na grade espacial.
 var slot: int = -1
 ## Horda a que ele pertence, ou -1 se anda sozinho.
@@ -59,7 +60,6 @@ func _init() -> void:
 	var collision := CollisionShape2D.new()
 	collision.shape = _circle
 	add_child(collision)
-	add_child(InfectedVisual.new())
 	set_physics_process(false)
 	visible = false
 
@@ -143,7 +143,7 @@ func _settle(result: InfectedBrain.HitResult) -> void:
 		collision_mask = 0
 		_despawn_left = DESPAWN_TIME
 		ailments.clear()
-		field.on_killed(self)
+		field.slot_died(slot)
 		died.emit()
 	hit_taken.emit(result)
 
@@ -159,7 +159,7 @@ func _physics_process(delta: float) -> void:
 	if brain.is_dead():
 		_despawn_left -= delta
 		if _despawn_left <= 0.0:
-			field.release(self)
+			field.release_slot(slot)
 		return
 	var burned := ailments.tick(delta)
 	if burned > 0.0 and take_damage(burned) and brain.is_dead():
@@ -201,9 +201,9 @@ func _move(delta: float) -> void:
 		InfectedBrain.State.LUNGE, InfectedBrain.State.DOWNED:
 			velocity = brain.advance_slide(delta) / delta * GameConfig.PX_PER_M
 		InfectedBrain.State.WANDER:
-			velocity = (brain.wish_velocity + field.separation(self)) * GameConfig.PX_PER_M
+			velocity = (brain.wish_velocity + field.separation_of(slot)) * GameConfig.PX_PER_M
 		InfectedBrain.State.CHASE, InfectedBrain.State.INVESTIGATE:
-			velocity = (_travel_velocity() + field.separation(self)) * GameConfig.PX_PER_M
+			velocity = (_travel_velocity() + field.separation_of(slot)) * GameConfig.PX_PER_M
 		_:
 			velocity = Vector2.ZERO
 	velocity = velocity * ailments.speed_scale() + ailments.push_velocity() * GameConfig.PX_PER_M
@@ -251,7 +251,7 @@ func _perceive() -> void:
 		brain.state == InfectedBrain.State.CHASE or brain.state == InfectedBrain.State.INVESTIGATE
 	)
 	if travelling and not brain.wish_velocity.is_zero_approx():
-		_direct_path = field.path_is_clear(self, brain.destination)
+		_direct_path = field.path_is_clear(global_position, data.body_radius, brain.destination)
 	var own_m := position_m()
 	var best: Combatant = null
 	var best_distance := INF

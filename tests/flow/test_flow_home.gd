@@ -82,7 +82,7 @@ func test_companions_nearby_help_to_push() -> void:
 	var furniture := _furniture(Vector2(8.0, 5.0), 3)
 	assert_almost(furniture.push_speed(1.0, 0.25), 1.0, "sem grupo, empurra sozinho", 0.001)
 	var party := spawn_party(player)
-	furniture.party = party
+	furniture.helpers_near = party.standing_near
 	party.add_companion(companion_data("res://data/companions/caio.tres"), Vector2(8.0, 6.4))
 	party.add_companion(companion_data("res://data/companions/lia.tres"), Vector2(20.0, 5.0))
 	assert_eq(furniture.helpers(), 1, "só quem está perto ajuda")

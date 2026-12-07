@@ -53,6 +53,15 @@ jobs:
           cat "$RUNNER_TEMP/tests.log"
           tools/ci_check_log.sh "$RUNNER_TEMP/tests.log" "Testes" "RESULTADO: OK"
 
+      - name: Diagnóstico de vazamentos (temporário)
+        if: ${{ !cancelled() }}
+        run: |
+          timeout 300 godot --headless --verbose --fixed-fps 60 --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/vaz.log" 2>&1 || true
+          grep -nE "RESULTADO|leaked|Leaked|still in use|Resource" "$RUNNER_TEMP/vaz.log" | grep -vE "Loading resource|loaded resource" | head -200 || true
+          wc -l "$RUNNER_TEMP/vaz.log"
+          godot --headless --verbose --path . --quit-after 120 res://src/world/test_arena.tscn > "$RUNNER_TEMP/vaz2.log" 2>&1 || true
+          grep -nE "leaked|Leaked|still in use" "$RUNNER_TEMP/vaz2.log" | head -200 || true
+
       - name: Cena principal por 3 segundos
         if: ${{ !cancelled() }}
         run: |

@@ -1,10 +1,11 @@
 class_name Party
-extends Node2D
+extends PartyHost
 ## O grupo do protagonista (CP01): até 3 companheiros, que o seguem e lutam ao lado dele.
 ##
 ## Cria os companheiros, os apresenta aos infectados como alvos e cuida do que depende do
 ## grupo inteiro: a separação entre eles e o ponto para se reagrupar. Não há comandos: cada
-## um age sozinho (CP04).
+## um age sozinho (CP04). O que o companheiro lê do grupo (quem segue, os infectados, os
+## caminhos) vem do `PartyHost`.
 
 signal companion_added(companion: Companion)
 signal companion_removed(companion: Companion)
@@ -12,15 +13,6 @@ signal companion_removed(companion: Companion)
 const MAX_COMPANIONS: int = 3
 ## Velocidade máxima com que dois do grupo, um em cima do outro, se afastam, em m/s.
 const SEPARATION_SPEED: float = 2.0
-## Distância atrás do protagonista em que um companheiro reaparece ao se reagrupar.
-const REGROUP_DISTANCE_M: float = 1.0
-
-## Quem o grupo segue.
-var leader: Player
-## Onde ficam os infectados que o grupo enfrenta. Sem ele, os companheiros só seguem.
-var enemy_field: EnemyField
-## Quem calcula os caminhos em volta dos obstáculos. Sem ele, vão em linha reta.
-var navigator: Navigator
 
 var _members: Array[Companion] = []
 
@@ -41,6 +33,7 @@ func add_companion(data: CompanionData, position_m: Vector2) -> Companion:
 		GameLog.warning("party", "%s já está no grupo." % data.display_name)
 		return null
 	var companion := Companion.new()
+	companion.add_child(CompanionVisual.new())
 	companion.setup(data, self, _members.size())
 	companion.position = position_m * GameConfig.PX_PER_M
 	_members.append(companion)
@@ -101,6 +94,16 @@ func body_of(survivor: Survivor) -> Combatant:
 	return null
 
 
+## Quantos companheiros de pé estão a até `radius_m` de `center_m`: os que ajudam a
+## empurrar um móvel (`PushableFurniture.helpers_near`). O(n), com n no máximo 3.
+func standing_near(center_m: Vector2, radius_m: float) -> int:
+	var count := 0
+	for companion: Companion in _members:
+		if not companion.is_downed() and companion.position_m().distance_to(center_m) <= radius_m:
+			count += 1
+	return count
+
+
 func downed_count() -> int:
 	var count := 0
 	for companion: Companion in _members:
@@ -109,9 +112,12 @@ func downed_count() -> int:
 	return count
 
 
-## Velocidade, em m/s, com que um companheiro se afasta do protagonista e dos outros que
-## estão em cima dele. O(n), com n no máximo 4.
-func separation(companion: Companion) -> Vector2:
+## Velocidade, em m/s, com que o companheiro do índice `index` se afasta do protagonista e
+## dos outros que estão em cima dele. O(n), com n no máximo 4.
+func separation_of(index: int) -> Vector2:
+	if index < 0 or index >= _members.size():
+		return Vector2.ZERO
+	var companion := _members[index]
 	var own_m := companion.position_m()
 	var own_radius := companion.body_radius_m()
 	var push := _push_from(own_m, own_radius, leader.position_m(), leader.body_radius_m(), 0.0)
@@ -122,19 +128,6 @@ func separation(companion: Companion) -> Vector2:
 			own_m, own_radius, other.position_m(), other.body_radius_m(), float(companion.index)
 		)
 	return push.limit_length(1.0) * SEPARATION_SPEED
-
-
-## Onde um companheiro reaparece ao se reagrupar, em metros: logo atrás do protagonista
-## ou, se ali há um obstáculo, em cima dele.
-func regroup_point() -> Vector2:
-	var leader_m := leader.position_m()
-	var point := leader_m - leader.facing * REGROUP_DISTANCE_M
-	if navigator == null or not navigator.is_ready():
-		return point
-	var cell := navigator.grid.index_at(point)
-	if cell < 0 or navigator.grid.is_blocked(cell):
-		return leader_m
-	return point
 
 
 func _push_from(

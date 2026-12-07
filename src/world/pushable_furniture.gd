@@ -20,8 +20,12 @@ signal moved
 ## Móvel alto (a geladeira) tapa a visão; um baixo (o sofá) deixa ver por cima.
 @export var blocks_sight: bool = false
 
-## O grupo, para contar quem ajuda. Sem ele, o protagonista empurra sozinho.
-var party: Party
+## Conta quem ajuda: recebe o centro e o raio, em metros, e devolve quantos companheiros
+## de pé estão ali (o `GameLevel` liga ao `Party.standing_near`). Vazio, o protagonista
+## empurra sozinho. Uma função, e não o grupo, para este script não depender do `Party`,
+## que depende do `Player`, que depende deste: um ciclo de dependência entre scripts os
+## deixa presos na memória até o jogo fechar.
+var helpers_near: Callable
 
 
 func _ready() -> void:
@@ -43,15 +47,10 @@ func position_m() -> Vector2:
 
 ## Quantos companheiros de pé estão perto o bastante para ajudar. O(m), m membros.
 func helpers() -> int:
-	if party == null:
+	if not helpers_near.is_valid():
 		return 0
-	var count := 0
-	for member: Companion in party.members():
-		if member.is_downed():
-			continue
-		if member.position_m().distance_to(position_m()) <= help_radius_m + _half_extent():
-			count += 1
-	return count
+	var count: int = helpers_near.call(position_m(), help_radius_m + _half_extent())
+	return maxi(count, 0)
 
 
 ## A velocidade de empurrar, em m/s: a de quem empurra sozinho mais a ajuda de cada

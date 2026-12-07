@@ -1,35 +1,36 @@
 class_name AbilityCaster
 extends RefCounted
 ## Aplica no mundo o efeito de uma habilidade (RF12.4). O `Player` decide quando ela pode
-## ser usada e cuida da recarga e do barulho; aqui só o efeito.
+## ser usada e cuida da recarga e do barulho; aqui só o efeito. Do protagonista, só o que
+## o `Wielder` mostra.
 ##
 ## Toda busca de infectados passa pela grade espacial do `EnemyField` (O(c + k)).
 
 
-## Usa `ability` com a força `power`, a partir do protagonista. Devolve quantos infectados
+## Usa `ability` com a força `power`, a partir de quem a usa. Devolve quantos infectados
 ## ela atingiu (a Disparada e a cura da Maré não contam ninguém).
-static func cast(ability: AbilityData, power: float, player: Player, field: EnemyField) -> int:
-	var origin := player.position_m()
+static func cast(ability: AbilityData, power: float, user: Wielder, field: EnemyField) -> int:
+	var origin := user.position_m
 	match ability.effect:
 		AbilityData.Effect.DASH:
-			player.abilities.start_dash(ability.amount * power, ability.duration)
+			user.abilities.start_dash(ability.amount * power, ability.duration)
 			return 0
 		AbilityData.Effect.STRIKE:
-			return _strike(ability, power, origin, player.aim_direction, field)
+			return _strike(ability, power, origin, user.aim_direction, field)
 		AbilityData.Effect.BURN_CONE:
-			var targets := _in_reach(ability, origin, player.aim_direction, field)
+			var targets := _in_reach(ability, origin, user.aim_direction, field)
 			for infected: Infected in targets:
 				infected.ailments.burn(ability.amount * power, ability.duration)
 			return targets.size()
 		AbilityData.Effect.SHOCK_BURST:
-			var targets := _in_reach(ability, origin, player.aim_direction, field)
+			var targets := _in_reach(ability, origin, user.aim_direction, field)
 			for infected: Infected in targets:
 				infected.ailments.stun(ability.stun_time(power))
 				infected.take_damage(ability.amount * power)
 			return targets.size()
 		AbilityData.Effect.HEAL_SLOW:
-			player.health.heal(ability.amount * power)
-			var targets := _in_reach(ability, origin, player.aim_direction, field)
+			user.health.heal(ability.amount * power)
+			var targets := _in_reach(ability, origin, user.aim_direction, field)
 			for infected: Infected in targets:
 				infected.ailments.slow_down(AbilityData.HEAL_SLOW_FRACTION, ability.duration)
 			return targets.size()

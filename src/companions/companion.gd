@@ -42,7 +42,7 @@ var data: CompanionData
 var brain: CompanionBrain
 ## Ficha de sobrevivência: a vida do `brain`, os ferimentos e a mochila (SB04 a SB07).
 var survivor: Survivor
-var party: Party
+var party: PartyHost
 ## Posição dele no grupo, para as percepções não caírem todas no mesmo passo.
 var index: int = 0
 ## Falso enquanto o roteiro quer a luta só do protagonista (o tutorial de combate): ele
@@ -75,11 +75,10 @@ func _init() -> void:
 	_interactable.interact_priority = TALK_PRIORITY
 	_interactable.interacted.connect(_on_interacted)
 	add_child(_interactable)
-	add_child(CompanionVisual.new())
 
 
 ## Define quem ele é e a que grupo pertence. Chamado pelo `Party` antes de entrar em cena.
-func setup(companion_data: CompanionData, owner_party: Party, party_index: int) -> void:
+func setup(companion_data: CompanionData, owner_party: PartyHost, party_index: int) -> void:
 	data = companion_data
 	party = owner_party
 	index = party_index
@@ -218,7 +217,7 @@ func _move(delta: float) -> void:
 		if not direction.is_zero_approx():
 			wish = direction * wish.length()
 	var before := global_position
-	velocity = (wish + party.separation(self)) * GameConfig.PX_PER_M
+	velocity = (wish + party.separation_of(index)) * GameConfig.PX_PER_M
 	move_and_slide()
 	_check_regroup(delta, wish, before)
 

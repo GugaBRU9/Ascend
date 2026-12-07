@@ -1,8 +1,8 @@
 class_name GearApplier
 extends RefCounted
 ## Aplica no mundo o que o engaste decide (CR01): os pulsos dos fragmentos, o que cada
-## golpe faz a mais e as combinações de vizinhos. O `Player` chama; as regras de quando
-## cada coisa acontece ficam em `GearEffects`.
+## golpe faz a mais e as combinações de vizinhos. O `Player` chama, com o `Wielder` que o
+## representa; as regras de quando cada coisa acontece ficam em `GearEffects`.
 ##
 ## Toda busca de infectados passa pela grade espacial do `EnemyField` (O(c + k)).
 
@@ -10,35 +10,36 @@ extends RefCounted
 ## Um golpe do protagonista acertou `struck`. Aplica os efeitos de cada golpe, as
 ## combinações e os pulsos "ao atacar". Devolve os pulsos que dispararam.
 static func on_strike(
-	player: Player, hit: HitInfo, struck: Array[Infected], charged: bool, field: EnemyField
+	user: Wielder, hit: HitInfo, struck: Array[Infected], charged: bool, field: EnemyField
 ) -> PackedInt32Array:
-	var gear := player.gear
+	var gear := user.gear
 	var stats := gear.stats
 	var t := gear.tuning
 	var fired := gear.on_hit()
 	for infected: Infected in struck:
 		if not infected.is_affectable():
 			continue
-		_strike_extras(player, hit, infected, gear, field)
+		_strike_extras(user, hit, infected, gear, field)
 		if charged and stats.has_combo(FragmentCombo.Kind.QUAKE):
 			_quake(infected, field, t)
 	if gear.shock_due() and not struck.is_empty():
 		_shock(struck[0].position_m(), field, t)
-	apply_pulses(fired, player, field)
+	apply_pulses(fired, user, field)
 	return fired
 
 
-## Aplica os pulsos `indices` de `player.gear.stats.pulses`, em volta do protagonista.
-static func apply_pulses(indices: PackedInt32Array, player: Player, field: EnemyField) -> void:
-	var gear := player.gear
+## Aplica os pulsos `indices` de `user.gear.stats.pulses`, em volta de quem usa o engaste;
+## cada um sai também pelo sinal `Wielder.pulsed`.
+static func apply_pulses(indices: PackedInt32Array, user: Wielder, field: EnemyField) -> void:
+	var gear := user.gear
 	for index: int in indices:
 		var fragment := gear.stats.pulses[index]
-		_pulse(fragment.type, gear.pulse_strength(index), player, field)
-		player.gear_pulsed.emit(fragment.type)
+		_pulse(fragment.type, gear.pulse_strength(index), user, field)
+		user.pulsed.emit(fragment.type)
 
 
 static func _strike_extras(
-	player: Player, hit: HitInfo, infected: Infected, gear: GearEffects, field: EnemyField
+	user: Wielder, hit: HitInfo, infected: Infected, gear: GearEffects, field: EnemyField
 ) -> void:
 	var stats := gear.stats
 	var t := gear.tuning
@@ -52,7 +53,7 @@ static func _strike_extras(
 	if stats.slow > 0.0:
 		ailments.slow_down(stats.slow, t.slow_time)
 	if stats.push_m > 0.0:
-		ailments.push(_away(player.position_m(), infected.position_m()) * stats.push_m)
+		ailments.push(_away(user.position_m, infected.position_m()) * stats.push_m)
 	if stats.chain_ratio > 0.0:
 		var others := _near(field, infected.position_m(), t.energy_chain_radius, infected)
 		if not others.is_empty():
@@ -81,21 +82,21 @@ static func _quake(target: Infected, field: EnemyField, t: FragmentTuning) -> vo
 
 
 static func _pulse(
-	kind: EvolutionType.Kind, strength: float, player: Player, field: EnemyField
+	kind: EvolutionType.Kind, strength: float, user: Wielder, field: EnemyField
 ) -> void:
-	var t := player.gear.tuning
-	var center := player.position_m()
+	var t := user.gear.tuning
+	var center := user.position_m
 	match kind:
 		EvolutionType.Kind.SPEED:
-			player.gear.start_buff(kind, t.speed_pulse * strength)
+			user.gear.start_buff(kind, t.speed_pulse * strength)
 		EvolutionType.Kind.STRENGTH:
-			player.gear.start_buff(kind, t.strength_pulse * strength)
+			user.gear.start_buff(kind, t.strength_pulse * strength)
 		EvolutionType.Kind.AIR:
-			player.gear.start_buff(kind, t.air_pulse_reach * strength)
+			user.gear.start_buff(kind, t.air_pulse_reach * strength)
 		EvolutionType.Kind.VIGOR:
-			player.health.heal(t.vigor_pulse_heal * strength)
+			user.health.heal(t.vigor_pulse_heal * strength)
 		EvolutionType.Kind.MIND:
-			player.restore_dodge_charge()
+			user.dodge_restored.emit()
 		EvolutionType.Kind.FIRE:
 			for infected: Infected in _near(field, center, t.pulse_radius):
 				infected.ailments.burn(t.fire_pulse_dps * strength, t.burn_time)
@@ -103,7 +104,7 @@ static func _pulse(
 			for infected: Infected in _near(field, center, t.pulse_radius):
 				infected.ailments.stun(t.stun_base + t.stun_per_power * strength)
 		EvolutionType.Kind.WATER:
-			player.health.heal(t.water_pulse_heal * strength)
+			user.health.heal(t.water_pulse_heal * strength)
 			for infected: Infected in _near(field, center, t.pulse_radius):
 				infected.ailments.slow_down(t.water_pulse_slow, t.slow_time)
 		EvolutionType.Kind.EARTH:

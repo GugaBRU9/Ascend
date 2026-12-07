@@ -85,7 +85,7 @@ func weakened() -> Fragment:
 ## O texto do efeito, mostrado ao escolher o fragmento (CR06 e UX05).
 func describe(tuning: FragmentTuning = null) -> String:
 	var values := tuning if tuning != null else FragmentTuning.shared()
-	var effect := FragmentText.effect(type, trigger, power, values)
+	var effect := FragmentText.effect(type, trigger == Trigger.PASSIVE, power, values)
 	match trigger:
 		Trigger.ON_HIT:
 			return (

@@ -1,12 +1,13 @@
 class_name EnemyField
-extends Node2D
+extends InfectedHost
 ## Guarda os infectados de uma área: cria, reaproveita e acha quem está perto.
 ##
 ## Os infectados ficam numa grade espacial (CD05), para o golpe do jogador, a assistência
 ## de mira, o barulho e a separação entre vizinhos olharem só quem está por perto. Os nós
 ## são reaproveitados em vez de recriados (CD07). Aqui também ficam as hordas (RF07.7): um
 ## alerta de um membro vale para o grupo, e todos seguem o mesmo campo de fluxo do
-## `Navigator` (CD13). As medidas da interface são em metros.
+## `Navigator` (CD13). O caminho, os alvos e o golpe neles vêm do `InfectedHost`, a parte
+## que o `Infected` conhece. As medidas da interface são em metros.
 
 signal enemy_died(infected: Infected)
 ## Emitido quando o último infectado vivo morre.
@@ -24,13 +25,6 @@ const ROAM_INTERVAL_MAX: float = 10.0
 const ROAM_STEP: float = 5.0
 const SPAWN_TRIES: int = 8
 
-## Quem calcula os caminhos em volta dos obstáculos. Sem ele, os infectados vão em linha
-## reta.
-var navigator: Navigator
-## Multiplica a chance de um golpe deixar ferimento (SB05). Zero desliga os ferimentos
-## por sorteio, para testes que conferem números exatos.
-var injury_scale: float = 1.0
-
 var _grid: SpatialGrid = SpatialGrid.new(CELL_SIZE_M)
 var _slots: Array[Infected] = []
 var _free_slots: PackedInt32Array = PackedInt32Array()
@@ -40,7 +34,6 @@ var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _hordes: Dictionary = {}
 var _next_horde_id: int = 0
 var _heard_hordes: Dictionary = {}
-var _targets: Array[Combatant] = []
 
 
 ## Define a semente dos sorteios do comportamento, para resultados repetíveis nos testes.
@@ -63,24 +56,6 @@ func hunting_positions() -> PackedVector2Array:
 	return positions
 
 
-## Põe alguém na lista de quem os infectados perseguem: o protagonista e os companheiros.
-## Quem sai de cena sai da lista sozinho. O(n) na lista, que tem no máximo 4 nomes.
-func add_target(combatant: Combatant) -> void:
-	if combatant == null or _targets.has(combatant):
-		return
-	_targets.append(combatant)
-	combatant.tree_exiting.connect(remove_target.bind(combatant), CONNECT_ONE_SHOT)
-
-
-func remove_target(combatant: Combatant) -> void:
-	_targets.erase(combatant)
-
-
-## Quem os infectados podem perseguir. A lista é a do próprio campo: não a altere.
-func targets() -> Array[Combatant]:
-	return _targets
-
-
 ## Passa a ouvir os barulhos de `bus` (SB01).
 func listen_to(bus: NoiseBus) -> void:
 	bus.noise_made.connect(hear)
@@ -93,6 +68,7 @@ func spawn(data: InfectedData, position_m: Vector2) -> Infected:
 	var infected: Infected
 	if _free_slots.is_empty():
 		infected = Infected.new()
+		infected.add_child(InfectedVisual.new())
 		infected.field = self
 		infected.slot = _slots.size()
 		_slots.append(infected)
@@ -133,6 +109,16 @@ func spawn_horde(data: InfectedData, center_m: Vector2, count: int, spread_m: fl
 
 ## Guarda um infectado de volta na reserva. O(1).
 func release(infected: Infected) -> void:
+	if infected != null:
+		release_slot(infected.slot)
+
+
+## Guarda de volta na reserva o infectado do índice `slot`; o próprio infectado chama isto
+## quando o corpo some. O(1).
+func release_slot(slot: int) -> void:
+	if slot < 0 or slot >= _slots.size():
+		return
+	var infected := _slots[slot]
 	if not infected.active:
 		return
 	if _grid.has(infected.slot):
@@ -143,12 +129,13 @@ func release(infected: Infected) -> void:
 	_free_slots.append(infected.slot)
 
 
-## Chamado pelo infectado quando ele morre: ele sai das buscas na hora, mas o corpo só
-## volta para a reserva depois de sumir da tela.
-func on_killed(infected: Infected) -> void:
-	if not _grid.has(infected.slot):
+## Chamado pelo infectado do índice `slot` quando ele morre: ele sai das buscas na hora,
+## mas o corpo só volta para a reserva depois de sumir da tela.
+func slot_died(slot: int) -> void:
+	if not _grid.has(slot):
 		return
-	_grid.remove(infected.slot)
+	var infected := _slots[slot]
+	_grid.remove(slot)
 	_alive -= 1
 	_leave_horde(infected)
 	enemy_died.emit(infected)
@@ -185,25 +172,6 @@ func alert_horde(horde_id: int, origin_m: Vector2) -> void:
 		_slots[slot].brain.hear(origin_m)
 
 
-## Direção para ir de `from_m` a `to_m` contornando os obstáculos, ou zero para seguir em
-## linha reta. Todos os que vão para o mesmo destino usam o mesmo campo de fluxo (CD13).
-func steer(from_m: Vector2, to_m: Vector2) -> Vector2:
-	if navigator == null:
-		return Vector2.ZERO
-	return navigator.direction(from_m, to_m)
-
-
-## Diz se um infectado chega em linha reta a `to_m` sem esbarrar no cenário.
-func path_is_clear(infected: Infected, to_m: Vector2) -> bool:
-	if navigator == null:
-		return true
-	return navigator.path_is_clear(
-		infected.global_position,
-		to_m * GameConfig.PX_PER_M,
-		GameConfig.to_px(infected.data.body_radius) * 0.8
-	)
-
-
 ## Aplica um golpe do jogador a todos os infectados dentro do arco e devolve quantos
 ## foram atingidos; quem foi atingido entra em `struck`, se ela for dada. O(c + k): as
 ## células cobertas pelo alcance e os infectados nelas.
@@ -237,20 +205,6 @@ func infected_near(
 			found.append(infected)
 
 
-## Aplica o ataque de um infectado a todos os alvos dentro do arco. Devolve verdadeiro se
-## tirou vida de alguém. O(n) nos alvos, que são no máximo 4.
-func strike_targets(hit: HitInfo) -> bool:
-	var landed := false
-	for combatant: Combatant in _targets:
-		if not is_instance_valid(combatant) or not combatant.can_be_targeted():
-			continue
-		if not hit.covers(combatant.position_m(), combatant.body_radius_m()):
-			continue
-		if combatant.take_hit(hit):
-			landed = true
-	return landed
-
-
 ## O infectado mais próximo de `center_m`, a até `radius_m`, que é uma ameaça para o
 ## grupo: está atrás de alguém ou está derrubado, esperando o golpe que finaliza. Os
 ## companheiros escolhem assim quem atacar (CP01). Devolve `null` se não há nenhum.
@@ -271,9 +225,12 @@ func nearest_threat(center_m: Vector2, radius_m: float) -> Infected:
 	return best
 
 
-## Velocidade, em m/s, com que um infectado se afasta dos vizinhos que estão em cima dele,
-## para o grupo não virar um ponto só. O(c + k).
-func separation(infected: Infected) -> Vector2:
+## Velocidade, em m/s, com que o infectado do índice `slot` se afasta dos vizinhos que
+## estão em cima dele, para o grupo não virar um ponto só. O(c + k).
+func separation_of(slot: int) -> Vector2:
+	if slot < 0 or slot >= _slots.size():
+		return Vector2.ZERO
+	var infected := _slots[slot]
 	var position_m := infected.position_m()
 	var own_radius := infected.data.body_radius
 	_query.clear()

@@ -25,7 +25,7 @@ func place(item: ItemData, count: int, position_m: Vector2, water: int = -1) -> 
 	if item == null or count <= 0:
 		return null
 	var pickup := ItemPickup.new()
-	pickup.field = self
+	pickup.collect_requested.connect(collect)
 	pickup.setup(item, count, water)
 	pickup.position = position_m * GameConfig.PX_PER_M
 	add_child(pickup)

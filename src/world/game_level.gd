@@ -362,7 +362,7 @@ func _wire_piece(node: Node) -> void:
 		var npc := node as Npc
 		npc.talked.connect(func(_by: Player) -> void: _on_npc_talked_base(npc))
 	elif node is PushableFurniture:
-		(node as PushableFurniture).party = party
+		(node as PushableFurniture).helpers_near = party.standing_near
 		_furniture.append(node as PushableFurniture)
 	elif node is Barricade:
 		_barricades.append(node as Barricade)
