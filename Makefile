@@ -8,11 +8,15 @@ else
 	VENV_BIN = .venv/bin
 endif
 
-.PHONY: run import test capturas lint format clean
+.PHONY: run sala import test capturas lint format clean
 
 # Abre o jogo na cena principal.
 run:
 	$(GODOT) --path .
+
+# Abre direto a sala de testes, fora da historia.
+sala:
+	$(GODOT) --path . res://src/world/test_arena.tscn
 
 # Gera o cache de classes e recursos (.godot/). Necessario antes do primeiro teste.
 import:

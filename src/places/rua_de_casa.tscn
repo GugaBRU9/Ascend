@@ -14,6 +14,7 @@
 script = ExtResource("1_rua_de_casa")
 place_id = &"rua_de_casa"
 place_name = "Rua de casa"
+peaceful = true
 size_m = Vector2(32, 12)
 
 [node name="Chao" type="Node2D" parent="."]

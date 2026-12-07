@@ -1,4 +1,4 @@
-extends Level
+extends GameLevel
 ## Cena 1 do prólogo: o apartamento, na manhã do dia 0. Ensina o crafting.
 ##
 ## O protagonista acorda no quarto, com a tela no escuro e o letreiro da data. O objetivo é

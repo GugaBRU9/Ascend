@@ -13,6 +13,7 @@
 script = ExtResource("1_predio")
 place_id = &"predio"
 place_name = "Corredor do prédio"
+peaceful = true
 size_m = Vector2(20, 6)
 
 [node name="Chao" type="Node2D" parent="."]

@@ -53,6 +53,9 @@ var _frame: int = 0
 var _stuck_time: float = 0.0
 var _circle: CircleShape2D
 var _interactable: Interactable
+# O guia (cena 3 em diante): um ponto para onde ir no lugar do protagonista.
+var _guide_m: Vector2 = Vector2.ZERO
+var _guiding: bool = false
 
 
 func _init() -> void:
@@ -147,10 +150,32 @@ func _physics_process(delta: float) -> void:
 			_strike()
 
 
+## Manda o companheiro ir até `point_m` e esperar lá, em vez de seguir o protagonista:
+## o guia que anda na frente e mostra o caminho, ou o lugar dele num momento do roteiro.
+## Enquanto guia, ele não se reagrupa ao lado do protagonista.
+func guide_to(point_m: Vector2) -> void:
+	_guide_m = point_m
+	_guiding = true
+	_stuck_time = 0.0
+
+
+## Volta a seguir o protagonista.
+func stop_guiding() -> void:
+	_guiding = false
+
+
+func is_guiding() -> bool:
+	return _guiding
+
+
+func guide_point() -> Vector2:
+	return _guide_m
+
+
 func _fill_senses() -> void:
 	var leader := party.leader
 	_senses.position = position_m()
-	_senses.leader_position = leader.position_m()
+	_senses.leader_position = _guide_m if _guiding else leader.position_m()
 	_senses.leader_mode = leader.mode
 	_senses.leader_mode_speed = MovementMode.speed(leader.mode, leader.tuning)
 	# O nó de um infectado é reaproveitado; entre duas percepções ele pode ter morrido.
@@ -198,6 +223,8 @@ func _move(delta: float) -> void:
 # Se ele ficou longe demais, ou preso sem conseguir andar (por exemplo, atrás de uma
 # mureta que o protagonista pulou), reaparece ao lado do protagonista.
 func _check_regroup(delta: float, wish: Vector2, before: Vector2) -> void:
+	if _guiding:
+		return
 	var from_leader := position_m().distance_to(party.leader.position_m())
 	if wish.is_zero_approx():
 		_stuck_time = 0.0

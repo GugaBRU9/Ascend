@@ -66,6 +66,10 @@ var controls_enabled: bool = true:
 		if not value and _hold != null:
 			_hold.cancel()
 
+## Falso nos lugares de paz do prólogo (em casa, na faculdade): o golpe e as habilidades
+## não saem; andar, esquivar e interagir continuam.
+var combat_enabled: bool = true
+
 var state: State = State.NORMAL
 var mode: MovementMode.Mode = MovementMode.Mode.RUN
 ## Última direção de movimento pedida. A esquiva sem direção apertada vai para cá.
@@ -340,7 +344,7 @@ func use_quick_item(slot: int) -> bool:
 func _capture_presses() -> void:
 	if Input.is_action_just_pressed(InputScheme.DODGE):
 		_buffer.press(InputScheme.DODGE, _clock)
-	if Input.is_action_just_pressed(InputScheme.ATTACK):
+	if combat_enabled and Input.is_action_just_pressed(InputScheme.ATTACK):
 		_buffer.press(InputScheme.ATTACK, _clock)
 	if Input.is_action_just_pressed(InputScheme.INTERACT):
 		_buffer.press(InputScheme.INTERACT, _clock)
@@ -349,6 +353,8 @@ func _capture_presses() -> void:
 	for slot: int in InputScheme.QUICK_ITEMS.size():
 		if Input.is_action_just_pressed(InputScheme.QUICK_ITEMS[slot]):
 			use_quick_item(slot)
+	if not combat_enabled:
+		return
 	if Input.is_action_just_pressed(InputScheme.ABILITY_1):
 		cast_ability(0)
 	if Input.is_action_just_pressed(InputScheme.ABILITY_2):
@@ -434,7 +440,7 @@ func _step_movement(wish: Vector2, speed: float, delta: float) -> void:
 
 func _update_attack(delta: float) -> void:
 	var was_charging := _attack.is_charging()
-	var held := controls_enabled and Input.is_action_pressed(InputScheme.ATTACK)
+	var held := controls_enabled and combat_enabled and Input.is_action_pressed(InputScheme.ATTACK)
 	var strike := _attack.tick(delta, held, aim_direction)
 	if strike != AttackModel.Strike.NONE:
 		_resolve_strike(strike == AttackModel.Strike.CHARGED)

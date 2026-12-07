@@ -1,4 +1,4 @@
-class_name Level
+class_name GameLevel
 extends Node2D
 ## A base de todo lugar jogável: monta os sistemas comuns (protagonista, grupo, infectados,
 ## barulho, caminhos, itens, HUD, menus, diálogos, salvamento e as cenas sem controle) e
@@ -25,6 +25,11 @@ const COMPANION_PATHS: Dictionary = {
 const PARTY_FLAGS: Dictionary = {&"caio": &"grupo_caio", &"lia": &"grupo_lia"}
 ## Onde os companheiros aparecem em volta do protagonista, em metros.
 const COMPANION_OFFSETS: Array[Vector2] = [Vector2(-1.2, 0.8), Vector2(1.2, 0.8)]
+const END_FADE: float = 0.8
+const END_TITLE: String = "Fim do trecho jogável"
+const END_SUBTITLE: String = "O prólogo continua (%s) na próxima entrega."
+## Tremor da câmera quando um pedaço do teto cai, em metros.
+const DEBRIS_SHAKE: float = 0.22
 const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
 const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 
@@ -35,6 +40,8 @@ const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 ## A área andável, em metros, a partir de (0, 0): os caminhos dos infectados e o limite de
 ## uma posição salva.
 @export var size_m: Vector2 = Vector2(40.0, 24.0)
+## Lugar de paz (em casa, na faculdade, antes do clarão): o protagonista não ataca.
+@export var peaceful: bool = false
 
 var player: Player
 var camera: FollowCamera
@@ -126,6 +133,18 @@ func piece(node_name: String) -> Node:
 	return find_child(node_name, true, false)
 
 
+## Fecha o trecho jogável: a tela escurece com o aviso de que o prólogo continua na
+## próxima entrega. Vale para uma saída para um lugar que ainda não existe.
+func end_of_stretch(next_place: String) -> void:
+	if _changing_place:
+		return
+	_changing_place = true
+	cutscene.set_control(false)
+	await cutscene.fade_out(END_FADE)
+	cutscene.show_title(END_TITLE, END_SUBTITLE % next_place)
+	GameLog.info("lugar", "Fim do trecho jogável: falta '%s'." % next_place)
+
+
 ## Gancho: monta peças por código antes dos sistemas (a sala de testes usa).
 func _build_layout() -> void:
 	pass
@@ -174,6 +193,7 @@ func _build_systems() -> void:
 	player = PLAYER_SCENE.instantiate() as Player
 	player.position = _start_position_m() * GameConfig.PX_PER_M
 	player.enemy_field = enemies
+	player.combat_enabled = not peaceful
 	add_child(player)
 	enemies.add_target(player)
 	party = Party.new()
@@ -255,7 +275,11 @@ func _wire_piece(node: Node) -> void:
 	elif node is WaterTap:
 		(node as WaterTap).party = party
 	elif node is Exit:
-		(node as Exit).travel_requested.connect(go_to)
+		(node as Exit).travel_requested.connect(_on_travel_requested)
+	elif node is FallingDebris:
+		var debris := node as FallingDebris
+		debris.player = player
+		debris.landed.connect(_on_debris_landed)
 	elif node is EntryPoint:
 		director.add_entry(node as EntryPoint)
 	elif node is PointOfInterest:
@@ -264,8 +288,7 @@ func _wire_piece(node: Node) -> void:
 		(node as NoiseSource).bus = noise
 	elif node is Npc:
 		var npc := node as Npc
-		if not npc.dialogue.is_empty():
-			npc.talked.connect(func(_by: Player) -> void: talk(npc.dialogue))
+		npc.talked.connect(func(_by: Player) -> void: _on_npc_talked(npc))
 
 
 # Quem vem de um save (carregar ou trocar de lugar) traz o grupo dele; numa partida nova,
@@ -332,6 +355,24 @@ func _load_infected(path: String) -> InfectedData:
 		GameLog.error("lugar", "Não foi possível ler os dados de infectado em %s." % path)
 		return InfectedData.new()
 	return data
+
+
+# Uma saída para um lugar que ainda não existe fecha o trecho jogável, em vez de falhar.
+func _on_travel_requested(place: StringName, entry: StringName) -> void:
+	if Places.has(place):
+		go_to(place, entry)
+	else:
+		end_of_stretch(String(place))
+
+
+func _on_debris_landed(_hit_player: bool) -> void:
+	camera.shake(DEBRIS_SHAKE)
+
+
+## Gancho: falar com uma pessoa do cenário. Por padrão, abre o diálogo dela, se tem.
+func _on_npc_talked(npc: Npc) -> void:
+	if not npc.dialogue.is_empty():
+		talk(npc.dialogue)
 
 
 func _on_talk_requested(_by: Player, companion_id: StringName) -> void:

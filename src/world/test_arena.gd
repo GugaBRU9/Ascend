@@ -1,4 +1,4 @@
-extends Level
+extends GameLevel
 ## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
 ## combate, barulho, hordas, companheiros, diálogos, HUD, menus, mochilas, ferimentos,
 ## crafting, evolução, pontos de descanso e salvamento.

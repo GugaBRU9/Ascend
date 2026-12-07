@@ -164,7 +164,7 @@ func test_a_limited_tap_runs_dry() -> void:
 	assert_eq(player.survivor.backpack.water(), 4, "seca, não dá mais nada")
 
 
-func _open(scene: PackedScene) -> Level:
-	var level := scene.instantiate() as Level
+func _open(scene: PackedScene) -> GameLevel:
+	var level := scene.instantiate() as GameLevel
 	world.add_child(level)
 	return level

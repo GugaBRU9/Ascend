@@ -194,7 +194,7 @@ func _capture_load_menu() -> void:
 func _capture_places() -> void:
 	Session.reset()
 	Story.reset()
-	var home := APARTMENT_SCENE.instantiate() as Level
+	var home := APARTMENT_SCENE.instantiate() as GameLevel
 	add_child(home)
 	await _frames(20)
 	await _capture("apartamento_abertura")
@@ -206,7 +206,7 @@ func _capture_places() -> void:
 	home.queue_free()
 	await _frames(2)
 	Story.reset()
-	var hall := BUILDING_SCENE.instantiate() as Level
+	var hall := BUILDING_SCENE.instantiate() as GameLevel
 	add_child(hall)
 	await _frames(BUILDING_OPENING)
 	await _capture("predio")
@@ -220,7 +220,7 @@ func _capture_places() -> void:
 		await _frames(2)
 	hall.queue_free()
 	await _frames(2)
-	var street := STREET_SCENE.instantiate() as Level
+	var street := STREET_SCENE.instantiate() as GameLevel
 	add_child(street)
 	await _frames(20)
 	await _capture("rua_de_casa")
@@ -231,7 +231,7 @@ func _capture_places() -> void:
 	await _frames(2)
 
 
-func _move_player(level: Level, at_m: Vector2) -> void:
+func _move_player(level: GameLevel, at_m: Vector2) -> void:
 	level.player.global_position = at_m * GameConfig.PX_PER_M
 	level.player.reset_physics_interpolation()
 	level.camera.snap()

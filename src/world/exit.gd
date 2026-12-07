@@ -6,7 +6,7 @@ extends Interactable
 ## Enquanto falta o marco `required_flag` da história, ou com `locked` ligado pelo roteiro,
 ## a saída não leva a lugar nenhum: o protagonista diz `locked_comment` num balão.
 
-## Pedido de levar o grupo; quem atende é o `Level`.
+## Pedido de levar o grupo; quem atende é o `GameLevel`.
 signal travel_requested(place: StringName, entry: StringName)
 
 @export var target_place: StringName = &""

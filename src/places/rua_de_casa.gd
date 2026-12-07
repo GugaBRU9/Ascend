@@ -1,4 +1,4 @@
-extends Level
+extends GameLevel
 ## Cena 2, parte 2: a calçada em frente ao prédio. O Pipoca vem abanando o rabo; no ponto,
 ## uma senhora e um garoto esperam. Chegar ao ponto faz o ônibus vir; Interagir com ele
 ## embarca o protagonista e encerra a cena.
@@ -13,9 +13,6 @@ const BUS_DELAY: float = 2.5
 const BUS_DRIVE_TIME: float = 3.0
 ## Onde o ônibus para, em metros (o centro dele).
 const BUS_STOP_X_M: float = 22.0
-const END_FADE: float = 0.8
-const END_TITLE: String = "Fim do trecho jogável"
-const END_SUBTITLE: String = "O prólogo continua no instituto, na próxima entrega."
 
 var _bus: Node2D
 var _board: Interactable
@@ -58,7 +55,4 @@ func _on_board(_by: Player) -> void:
 	if Places.has(NEXT_PLACE):
 		go_to(NEXT_PLACE)
 		return
-	cutscene.set_control(false)
-	await cutscene.fade_out(END_FADE)
-	cutscene.show_title(END_TITLE, END_SUBTITLE)
-	GameLog.info("lugar", "Fim do trecho jogável.")
+	end_of_stretch(String(NEXT_PLACE))

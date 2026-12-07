@@ -1,4 +1,4 @@
-extends Level
+extends GameLevel
 ## Cena 2, parte 1: o corredor do prédio, às 7h20. Ensina o diálogo com escolhas.
 ##
 ## A Dona Zélia rega as samambaias e puxa conversa (duas respostas; nas duas ela manda o

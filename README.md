@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 9 da ordem de construção:
+Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em andamento:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -50,24 +50,58 @@ Etapas 1 a 9 da ordem de construção:
    permadeath, apaga o save. Os saves podem ser exportados e importados por uma pasta,
    sem internet.
 
-O jogo abre no menu principal. "Novo jogo" leva a uma sala de testes, não ao mundo do
-jogo. Nela, o protagonista começa com Caio e Lia ao lado, e uma leva de três infectados
-comuns, dois cães e uma horda de doze vaga pela sala; quando todos morrem, vem outra
-leva. O carro no fundo da sala tem um alarme, para distrair os infectados, e o quadro de
-avisos pode ser examinado. A sala dá três objetivos em sequência (falar com o Caio, ligar
-o alarme e acabar com a leva), para conferir a linha do objetivo e a seta até ele.
+10. Prólogo jogável, em andamento. Prontas as cenas 1 e 2: o apartamento (crafting do café
+    da manhã), o corredor do prédio (a conversa com a Dona Zélia, com escolha) e a rua de
+    casa (o ônibus que chega ao ponto). Embarcar fecha o trecho jogável por enquanto.
+
+O jogo abre no menu principal. "Novo jogo" começa o prólogo no apartamento, às 6h40 do
+dia 0: a tela abre no escuro, com a data, e o objetivo é tomar café da manhã. Comer algo
+preparado e tentar fazer o café (o pote está vazio), em qualquer ordem, libera a porta de
+saída. Cada lugar é uma cena própria, e passar por uma porta leva o grupo como está
+(vida, mochilas e história) para o lugar seguinte.
+
+A sala de testes continua no projeto, fora da história, para conferir os sistemas de
+perto. Ela abre direto pelo editor (`src/world/test_arena.tscn`, F6) ou por `make sala`.
+O protagonista começa com Caio e Lia ao lado, e uma leva de três infectados comuns, dois
+cães e uma horda de doze vaga pela sala; quando todos morrem, vem outra leva. O carro no
+fundo da sala tem um alarme, para distrair os infectados, e o quadro de avisos pode ser
+examinado. A sala dá três objetivos em sequência (falar com o Caio, ligar o alarme e
+acabar com a leva).
 
 No lado direito da sala há itens no chão, a fogueira e uma torneira, para encher os
 recipientes; no lado esquerdo, a barraca. A fogueira e a barraca são os pontos de
-descanso da sala. Junto à parede de cima fica a cozinha: geladeira, armário, fogão e
-balcão. Na sala, a geladeira e o armário nunca esvaziam e uma combinação errada não gasta
-nada. Abaixo da fogueira ficam a bancada, uma caixa com fragmentos de vários tipos e uma
-caixa de sucata para desmontar.
+descanso da sala. Junto à parede de cima fica uma cozinha de testes, em que a geladeira e
+o armário nunca esvaziam. Abaixo da fogueira ficam a bancada, uma caixa com fragmentos de
+vários tipos e uma caixa de sucata para desmontar.
 
 "Novo jogo" pede um dos 3 espaços e o modo (normal ou permadeath); "Continuar" carrega o
 save mais recente, e "Carregar" mostra os 3 espaços. As abas do Personagem mostram só o
 que o jogo já tem: a arma, as mochilas, os ferimentos, a evolução, o objetivo e o
 catálogo de descobertas; o mapa entra na etapa dele.
+
+## Lugares
+
+Cada lugar do jogo é uma cena feita à mão no editor, em `src/places`, com o script
+`GameLevel` (ou um que o estende) na raiz. O `GameLevel` monta o que todo lugar tem
+(protagonista, grupo, infectados, barulho, caminhos, itens, HUD, menus, diálogos,
+salvamento e os momentos sem controle) e liga as peças que estão na cena:
+
+| Peça | O que é |
+| --- | --- |
+| `Block` | Parede, móvel, carro, árvore, grade, entulho ou prédio: um retângulo sólido. Móveis baixos e grades deixam ver por cima |
+| `Ground` | Um pedaço de chão de cor própria, sem colisão |
+| `EntryPoint` | Onde o grupo aparece ao chegar; "inicio" é o de quem começa no lugar |
+| `Exit` | Porta, escada ou ônibus: leva o grupo a uma entrada de outro lugar; pode pedir um marco da história |
+| `Npc` | Pessoa ou bicho do cenário que não luta: abre um diálogo ou diz uma frase |
+| `TriggerZone` | Área invisível que avisa o roteiro quando o protagonista entra |
+| `PointOfInterest`, `SupplyCache`, `CraftStation`, `Workbench`, `WaterTap`, `RestPoint`, `NoiseSource` | Examinar, pegar itens, cozinhar, a bancada, a torneira, o ponto de descanso e o alarme |
+| `WorldLabel` | Um texto curto no cenário |
+
+O roteiro de cada lugar fica no script dele, nos ganchos `_setup` (antes de aplicar o
+save) e `_start` (depois). Os momentos sem controle usam a `Cutscene`: escurecer e
+clarear, o letreiro com a data e a hora, esperar e tirar os botões do jogador. Um save
+guarda o nome do lugar, e só `Places` sabe qual cena cada nome abre, então um save não
+aponta para arquivo nenhum. Saves de antes dos lugares voltam para a sala de testes.
 
 ## Salvamento e pontos de descanso
 
@@ -232,8 +266,9 @@ Se o executável do Godot não se chamar `godot`, informe o caminho:
 | Comando | O que faz |
 | --- | --- |
 | `make run` | Abre o jogo no menu principal |
+| `make sala` | Abre direto a sala de testes |
 | `make test` | Roda os testes unitários e os de fluxo sem abrir janela |
-| `make capturas` | Passa pelo menu principal e joga a sala de testes sozinho, salvando capturas de tela em `build/capturas` |
+| `make capturas` | Passa pelo menu principal, joga a sala de testes sozinho e visita os lugares do prólogo, salvando capturas de tela em `build/capturas` |
 | `make lint` | Verifica sintaxe, estilo e formatação do GDScript (gdtoolkit) |
 | `make format` | Formata o GDScript |
 
@@ -292,6 +327,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `data` | Arquivos de dados: armas, tipos de infectado, companheiros, diálogos, itens e receitas |
 | `src/player` | O protagonista e a aparência provisória dele |
 | `src/camera` | Câmera que segue o personagem |
-| `src/world` | Sala de testes e obstáculos |
+| `src/world` | A base dos lugares (`GameLevel`), as peças do cenário, os momentos sem controle, a lista dos lugares e a sala de testes |
+| `src/places` | Os lugares do jogo, feitos à mão: apartamento, corredor do prédio e rua de casa |
 | `src/ui` | Painel de depuração, caixa de diálogo, aviso de interação, balões de fala e tela da morte |
 | `tests` | Executor, testes unitários (`tests/unit`) e testes de fluxo (`tests/flow`) |
