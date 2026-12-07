@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 8 da ordem de construção:
+Etapas 1 a 9 da ordem de construção:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -43,6 +43,12 @@ Etapas 1 a 8 da ordem de construção:
    6 deles liberam uma habilidade com 3 pontos. Duas habilidades ficam em uso, com Q e F,
    e aparecem no HUD só em combate, com a recarga. Tirar pontos custa experiência e só
    vale num ponto de descanso.
+9. Salvamento, pontos de descanso e morte (RF10, RF10.1, RF11 a RF11.3, SB08, SB11, SB12,
+   CB09, UI03 e UI05): 3 espaços de salvamento; Interagir num ponto de descanso abre o
+   menu dele (Salvar, Descansar, Bancada, Redistribuir pontos e Viajar). O jogo também
+   salva sozinho ao começar e a cada marco da história. Morrer volta ao último save; no
+   permadeath, apaga o save. Os saves podem ser exportados e importados por uma pasta,
+   sem internet.
 
 O jogo abre no menu principal. "Novo jogo" leva a uma sala de testes, não ao mundo do
 jogo. Nela, o protagonista começa com Caio e Lia ao lado, e uma leva de três infectados
@@ -51,18 +57,47 @@ leva. O carro no fundo da sala tem um alarme, para distrair os infectados, e o q
 avisos pode ser examinado. A sala dá três objetivos em sequência (falar com o Caio, ligar
 o alarme e acabar com a leva), para conferir a linha do objetivo e a seta até ele.
 
-No lado direito da sala há itens no chão, um colchonete e uma torneira. O colchonete e a
-torneira são provisórios: servem para conferir o descanso e os recipientes até os pontos
-de descanso existirem (etapa 9). Junto à parede de cima fica a cozinha: geladeira,
-armário, fogão e balcão. Na sala, a geladeira e o armário nunca esvaziam e uma
-combinação errada não gasta nada. Perto do colchonete ficam a bancada, uma caixa com
-fragmentos de vários tipos e uma caixa de sucata para desmontar. Ao lado da bancada, o
-caderno faz o papel do ponto de descanso para redistribuir pontos até a etapa 9.
+No lado direito da sala há itens no chão, a fogueira e uma torneira, para encher os
+recipientes; no lado esquerdo, a barraca. A fogueira e a barraca são os pontos de
+descanso da sala. Junto à parede de cima fica a cozinha: geladeira, armário, fogão e
+balcão. Na sala, a geladeira e o armário nunca esvaziam e uma combinação errada não gasta
+nada. Abaixo da fogueira ficam a bancada, uma caixa com fragmentos de vários tipos e uma
+caixa de sucata para desmontar.
 
-Do menu principal, Continuar, Carregar e Importar ou exportar save aparecem apagados até
-o salvamento existir (etapa 9). As abas do Personagem mostram só o que o jogo já tem: a
-arma, as mochilas, os ferimentos, a evolução, o objetivo e o catálogo de descobertas; o
-mapa entra na etapa dele.
+"Novo jogo" pede um dos 3 espaços e o modo (normal ou permadeath); "Continuar" carrega o
+save mais recente, e "Carregar" mostra os 3 espaços. As abas do Personagem mostram só o
+que o jogo já tem: a arma, as mochilas, os ferimentos, a evolução, o objetivo e o
+catálogo de descobertas; o mapa entra na etapa dele.
+
+## Salvamento e pontos de descanso
+
+Interagir num ponto de descanso abre o menu dele, que pausa o jogo e marca o ponto como
+descoberto:
+
+| Linha | O que faz |
+| --- | --- |
+| Salvar | Grava o jogo no espaço da partida |
+| Descansar | Gasta 1 de água e 1 de comida por pessoa e devolve a vida de todos; sem elas, a vida não volta, mas o jogo salva do mesmo jeito |
+| Bancada | Abre o engaste |
+| Redistribuir pontos | Abre a aba Evolução com a troca de pontos liberada |
+| Viajar | Leva o grupo a outro ponto já descoberto, gastando água e comida como um descanso |
+
+O jogo salva sozinho ao começar uma partida nova e a cada marco da história (na sala:
+falar com o Caio, ligar o alarme e acabar com a leva), com o aviso "Jogo salvo". O save
+guarda a história e o objetivo, os pontos descobertos, o nível e os pontos, os atalhos e,
+de cada pessoa do grupo, a vida, os ferimentos, a mochila e o núcleo da arma. Um
+companheiro que estava caído volta de pé com um quarto da vida. Os infectados e os itens
+no chão ainda não são salvos: a sala os põe de novo ao carregar.
+
+Ao morrer, a tela diz o que acontece: o jogo volta ao último save e o que não foi salvo
+se perde. No permadeath, o save é apagado na hora da morte e o jogo volta ao menu
+principal. Sair pela Pausa pede confirmação, porque o que não foi salvo se perde.
+
+Os saves ficam em `user://saves`, um JSON por espaço, só com dados: são lidos com limite
+de tamanho e conferidos campo a campo. A gravação é atômica (o arquivo novo é escrito ao
+lado e só então troca o antigo). "Importar ou exportar save" copia um espaço para
+`Documentos/Fragmentos` e lê de lá os arquivos `.json` para outro computador; só nomes
+com letras, números, espaço, ponto, traço e sublinhado são aceitos.
 
 ## Itens, ferimentos e descanso
 
@@ -82,8 +117,6 @@ O infectado comum deixa um arranhão em 10% dos golpes, e o cão, um corte em 15
 companheiro, as costas distendidas diminuem o passo dele e a queimadura atrasa o golpe.
 O tratamento pode usar itens de qualquer mochila do grupo. Os atalhos só usam itens da
 mochila do protagonista, nele mesmo.
-
-Mochilas, ferimentos e atalhos ainda não são salvos: o salvamento é a etapa 9.
 
 ## Crafting
 
@@ -145,7 +178,7 @@ fragmento custa um poder; um de poder 1 se desfaz. Os números ficam em
 
 O infectado comum deixa fragmentos de Força ou Vigor (35% das vezes), e o cão, de
 Velocidade ou Ar (50%). O isqueiro, o rádio quebrado e a bússola se desmontam, pela aba
-Mochila, em fragmentos de Fogo, Energia e Mente. O núcleo ainda não é salvo (etapa 9).
+Mochila, em fragmentos de Fogo, Energia e Mente.
 
 ## Evolução
 
@@ -168,11 +201,10 @@ ganha 2 por nível.
 
 Os pontos num tipo também aumentam a força da habilidade dele. Todo ganho segue
 `teto · pontos / (pontos + 5)`: cresce rápido no começo e nunca passa do teto. Tirar um
-ponto custa 15% da experiência do nível atual e só aparece no caderno da sala; as
+ponto custa 15% da experiência do nível atual e só vale num ponto de descanso; as
 habilidades que perdem os pontos saem do atalho. Os números ficam em
-`data/evolution/evolucao.tres` e as habilidades, em `data/evolution/habilidades`. A
-evolução ainda não é salva (etapa 9); o Catalisador do nível 50 e os itens que passam de
-estágio ficam para depois do nível 10.
+`data/evolution/evolucao.tres` e as habilidades, em `data/evolution/habilidades`. O
+Catalisador do nível 50 e os itens que passam de estágio ficam para depois do nível 10.
 
 ## Opções
 
@@ -218,7 +250,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | Mirar | Cursor do mouse | Analógico esquerdo |
 | Golpe (até 3 em sequência) | Botão esquerdo do mouse | X |
 | Golpe carregado | Segurar o botão esquerdo e soltar | Segurar X e soltar |
-| Interagir (ligar o alarme, examinar, falar, abrir a geladeira, usar o fogão ou a bancada) | E | Y |
+| Interagir (ligar o alarme, examinar, falar, abrir a geladeira, usar o fogão, a bancada ou um ponto de descanso) | E | Y |
 | Levantar um companheiro caído | Segurar E por 2 s | Segurar Y por 2 s |
 | Diálogo: avançar e confirmar | E, botão esquerdo do mouse ou Enter | Y ou X |
 | Diálogo: trocar de opção | W e S, ou as setas | Analógico esquerdo |
@@ -247,9 +279,10 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/items` | Itens: dados, pilhas, mochila, catálogo, atalhos, uso, os itens no chão e os lugares que guardam itens |
 | `src/crafting` | Crafting da cozinha (livro de receitas, estações) e engaste (fragmentos, núcleo, efeitos em jogo) |
 | `src/evolution` | Os 9 tipos, a curva de experiência, os pontos, os bônus, as habilidades e o efeito delas no mundo |
-| `src/survival` | Ferimentos, a ficha de cada pessoa do grupo e a regra do descanso |
+| `src/survival` | Ferimentos, a ficha de cada pessoa do grupo, a regra do descanso e os pontos de descanso |
+| `src/save` | Salvamento: o save, os 3 espaços no disco, a partida em curso e o salvamento dentro da cena |
 | `src/hud` | HUD contextual: as regras de quando cada elemento aparece e os elementos |
-| `src/menus` | Menu principal, Pausa, Opções, Personagem, a tela de crafting, a bancada e as peças comuns dos menus |
+| `src/menus` | Menu principal, espaços de salvamento, Pausa, Opções, Personagem, ponto de descanso, a tela de crafting, a bancada e as peças comuns dos menus |
 | `src/settings` | Opções do jogo: valores, validação, aplicação e gravação |
 | `src/dialogue` | Diálogos: dados, leitura dos arquivos e condução da conversa |
 | `src/enemies` | Infectados: dados, comportamento, corpo, aparência, hordas e o campo que os guarda |
@@ -260,5 +293,5 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/player` | O protagonista e a aparência provisória dele |
 | `src/camera` | Câmera que segue o personagem |
 | `src/world` | Sala de testes e obstáculos |
-| `src/ui` | Painel de depuração, caixa de diálogo, aviso de interação e balões de fala |
+| `src/ui` | Painel de depuração, caixa de diálogo, aviso de interação, balões de fala e tela da morte |
 | `tests` | Executor, testes unitários (`tests/unit`) e testes de fluxo (`tests/flow`) |
