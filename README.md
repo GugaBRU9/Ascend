@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 7 da ordem de construção:
+Etapas 1 a 8 da ordem de construção:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -37,6 +37,12 @@ Etapas 1 a 7 da ordem de construção:
    protagonista diz por que não deu. No engaste, a bancada encaixa fragmentos no núcleo
    da arma; cada fragmento tem um dos 9 tipos, um gatilho e um poder. O que dá certo nos
    dois vai para o catálogo de descobertas, no Diário.
+8. Evolução (RF04, RF05, RF05.1, RF09, RF12, RF12.1, RF12.4, CB07 e UI03): matar
+   infectados dá experiência; cada nível dá pontos, que se põem livremente nos 9 tipos
+   pela aba Evolução. Cada tipo melhora uma coisa, com ganho que diminui a cada ponto, e
+   6 deles liberam uma habilidade com 3 pontos. Duas habilidades ficam em uso, com Q e F,
+   e aparecem no HUD só em combate, com a recarga. Tirar pontos custa experiência e só
+   vale num ponto de descanso.
 
 O jogo abre no menu principal. "Novo jogo" leva a uma sala de testes, não ao mundo do
 jogo. Nela, o protagonista começa com Caio e Lia ao lado, e uma leva de três infectados
@@ -50,12 +56,13 @@ torneira são provisórios: servem para conferir o descanso e os recipientes at�
 de descanso existirem (etapa 9). Junto à parede de cima fica a cozinha: geladeira,
 armário, fogão e balcão. Na sala, a geladeira e o armário nunca esvaziam e uma
 combinação errada não gasta nada. Perto do colchonete ficam a bancada, uma caixa com
-fragmentos de vários tipos e uma caixa de sucata para desmontar.
+fragmentos de vários tipos e uma caixa de sucata para desmontar. Ao lado da bancada, o
+caderno faz o papel do ponto de descanso para redistribuir pontos até a etapa 9.
 
 Do menu principal, Continuar, Carregar e Importar ou exportar save aparecem apagados até
 o salvamento existir (etapa 9). As abas do Personagem mostram só o que o jogo já tem: a
-arma, as mochilas, os ferimentos, o objetivo e o catálogo de descobertas; evolução e
-mapa entram nas etapas deles.
+arma, as mochilas, os ferimentos, a evolução, o objetivo e o catálogo de descobertas; o
+mapa entra na etapa dele.
 
 ## Itens, ferimentos e descanso
 
@@ -140,6 +147,33 @@ O infectado comum deixa fragmentos de Força ou Vigor (35% das vezes), e o cão,
 Velocidade ou Ar (50%). O isqueiro, o rádio quebrado e a bússola se desmontam, pela aba
 Mochila, em fragmentos de Fogo, Energia e Mente. O núcleo ainda não é salvo (etapa 9).
 
+## Evolução
+
+O nível máximo desta versão é 10 (o requisito vai a 100, em 10 estágios; os números já
+aceitam isso). Do nível n para o n+1 são precisos 20·n^1,4 de experiência (20, 53, 93,
+139...). O infectado comum dá 12 e o cão, 20. O protagonista começa com 3 pontos e
+ganha 2 por nível.
+
+| Tipo | O que os pontos dão | Habilidade com 3 pontos |
+| --- | --- | --- |
+| Velocidade | Passo mais rápido e golpe que se recupera mais rápido | Disparada: corre bem mais rápido por 3 s |
+| Força | Dano maior | Pancada: golpe à frente que derruba |
+| Vigor | Vida máxima e menos dano recebido | |
+| Mente | Recarga das habilidades menor | |
+| Fogo | | Labareda: queima quem está num cone à frente |
+| Energia | | Descarga: atordoa e fere quem está em volta |
+| Água | | Maré: cura o protagonista e deixa lentos os infectados perto |
+| Terra | Menos dano recebido | Tremor: derruba quem está em volta |
+| Ar | Esquiva que recarrega mais rápido e golpe que alcança mais | |
+
+Os pontos num tipo também aumentam a força da habilidade dele. Todo ganho segue
+`teto · pontos / (pontos + 5)`: cresce rápido no começo e nunca passa do teto. Tirar um
+ponto custa 15% da experiência do nível atual e só aparece no caderno da sala; as
+habilidades que perdem os pontos saem do atalho. Os números ficam em
+`data/evolution/evolucao.tres` e as habilidades, em `data/evolution/habilidades`. A
+evolução ainda não é salva (etapa 9); o Catalisador do nível 50 e os itens que passam de
+estágio ficam para depois do nível 10.
+
 ## Opções
 
 As opções ficam em `user://opcoes.json` e são gravadas a cada mudança. O arquivo é só
@@ -189,6 +223,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | Diálogo: avançar e confirmar | E, botão esquerdo do mouse ou Enter | Y ou X |
 | Diálogo: trocar de opção | W e S, ou as setas | Analógico esquerdo |
 | Item rápido (atalhos 1 a 4) | 1, 2, 3 e 4 | Direcional |
+| Habilidades em uso | Q e F | LB e RB |
 | Personagem (um toque abre o menu; segurar mostra o objetivo e a seta) | Tab | Select |
 | Mapa direto | M | Pelo menu Personagem |
 | Pausa | Esc | Start |
@@ -211,7 +246,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/story` | O que a história guarda: marcos, escolhas, confiança e o objetivo atual |
 | `src/items` | Itens: dados, pilhas, mochila, catálogo, atalhos, uso, os itens no chão e os lugares que guardam itens |
 | `src/crafting` | Crafting da cozinha (livro de receitas, estações) e engaste (fragmentos, núcleo, efeitos em jogo) |
-| `src/evolution` | Os 9 tipos de evolução, usados pelo engaste e, na etapa 8, pela evolução |
+| `src/evolution` | Os 9 tipos, a curva de experiência, os pontos, os bônus, as habilidades e o efeito delas no mundo |
 | `src/survival` | Ferimentos, a ficha de cada pessoa do grupo e a regra do descanso |
 | `src/hud` | HUD contextual: as regras de quando cada elemento aparece e os elementos |
 | `src/menus` | Menu principal, Pausa, Opções, Personagem, a tela de crafting, a bancada e as peças comuns dos menus |
