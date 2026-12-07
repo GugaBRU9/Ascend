@@ -67,6 +67,12 @@ jobs:
           cat "$RUNNER_TEMP/sala.log"
           tools/ci_check_log.sh "$RUNNER_TEMP/sala.log" "Sala de testes" "Sala de testes carregada."
 
+      - name: Diagnostico temporario de vazamento
+        if: ${{ !cancelled() }}
+        run: |
+          godot --headless --verbose --path . --quit-after 120 res://src/world/test_arena.tscn > "$RUNNER_TEMP/vaz.log" 2>&1 || true
+          grep -iE "leak|still in use|Orphan|instance" "$RUNNER_TEMP/vaz.log" | sed 's/^/VAZ /' | head -400 || true
+
       - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
         run: |
