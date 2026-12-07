@@ -1,14 +1,13 @@
 extends Node2D
 ## Sala de testes: um espaço fechado para conferir movimentação, câmera, controles,
-## combate, barulho, hordas, companheiros, diálogos, HUD, menus, mochilas, ferimentos,
-## crafting, evolução, pontos de descanso e salvamento.
+## combate, barulho, hordas, companheiros, diálogos, HUD, menus, mochilas, ferimentos e
+## descanso.
 ##
 ## Não faz parte do mundo do jogo, que será montado à mão no editor (RF03.5). Aqui a sala é
 ## montada por código para ser fácil de mudar durante o ajuste. O chão tem uma grade de
 ## 1 m para dar para medir distâncias a olho. Quando todos os infectados morrem, uma nova
-## leva aparece. Quando o protagonista morre, o `SaveDirector` mostra a tela da morte e a
-## sala volta ao último salvamento (CB09); no permadeath, o save é apagado e o jogo volta ao
-## menu principal (RF10.1).
+## leva aparece; quando o protagonista morre, a sala recomeça (o retorno ao último
+## salvamento, CB09, chega na etapa 9).
 
 const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
@@ -66,15 +65,11 @@ const SUPPLIES: Array[Dictionary] = [
 	{"id": &"balde", "count": 1, "at": Vector2(34.0, 16.0), "water": 0},
 ]
 const SUPPLIES_LABEL_AT := Vector2(29.6, 13.9)
-## Os pontos de descanso (SB11): Interagir abre o menu com Salvar, Descansar, Bancada,
-## Redistribuir pontos e Viajar. Dois, para dar para viajar de um ao outro (SB12).
-const REST_POINTS: Array[Dictionary] = [
-	{"id": &"fogueira", "name": "Fogueira", "at": Vector2(36.5, 15.5)},
-	{"id": &"barraca", "name": "Barraca", "at": Vector2(4.0, 15.5)},
-]
-const REST_SIZE := Vector2(1.2, 0.8)
-const PLACE_NAME: String = "Sala de testes"
-## A torneira, para encher os recipientes (SB09).
+## O colchonete, para descansar (SB08), e a torneira, para encher os recipientes (SB09).
+## O menu do ponto de descanso chega na etapa 9.
+const REST_CENTER := Vector2(36.5, 15.5)
+const REST_SIZE := Vector2(1.6, 0.7)
+const REST_HOLD_TIME: float = 1.0
 const TAP_CENTER := Vector2(38.5, 15.5)
 const TAP_SIZE := Vector2(0.5, 0.5)
 ## A cozinha da cena 1, junto à parede de cima (CR11): a geladeira e o armário dão os
@@ -104,6 +99,9 @@ const KITCHEN_SIZE := Vector2(1.2, 0.8)
 ## O engaste (CR01): a bancada, uma caixa com fragmentos de todos os tipos e uma caixa de
 ## sucata para desmontar. Na sala, as caixas nunca esvaziam.
 const WORKBENCH_CENTER := Vector2(36.5, 19.6)
+## O caderno de anotações abre a aba Evolução com a redistribuição de pontos (RF05.1). Fica
+## no lugar do menu do ponto de descanso, que chega na etapa 9.
+const NOTEBOOK_CENTER := Vector2(34.4, 19.6)
 const SOCKET_CACHES: Array[Dictionary] = [
 	{
 		"name": "Caixa de fragmentos",
@@ -131,10 +129,7 @@ const SOCKET_CACHES: Array[Dictionary] = [
 	},
 ]
 const NEXT_WAVE_DELAY: float = 4.0
-## Os marcos da sala, que salvam sozinhos (RF11.2).
-const MILESTONE_TALKED: StringName = &"marco_sala_falou_com_caio"
-const MILESTONE_ALARM: StringName = &"marco_sala_alarme"
-const MILESTONE_WAVE: StringName = &"marco_sala_leva_vencida"
+const RESTART_DELAY: float = 2.0
 
 var _player: Player
 var _camera: FollowCamera
@@ -144,8 +139,7 @@ var _party: Party
 var _car: NoiseSource
 var _dialogue_box: DialogueBox
 var _items: ItemField
-var _director
-var _probe: SaveDirector
+var _probe: InputPrompts
 # Diálogos já lidos, por nome, para cada arquivo ser conferido uma vez só.
 var _dialogues: Dictionary = {}
 var _common_infected: InfectedData
@@ -185,19 +179,12 @@ func _ready() -> void:
 	_build_party(navigator)
 	_build_board()
 	_build_supplies()
-	_director = SaveDirector.new()
-	_director.player = _player
-	_director.party = _party
-	_director.area_m = Rect2(Vector2.ZERO, SIZE_M)
-	_director.place_name = PLACE_NAME
-	add_child(_director)
 	var prompt := InteractionPrompt.new()
 	prompt.player = _player
 	add_child(prompt)
 	_camera = FollowCamera.new()
 	_camera.target = _player
 	add_child(_camera)
-	_director.camera = _camera
 	var hud := GameHud.new()
 	hud.player = _player
 	hud.enemy_field = _enemies
@@ -214,26 +201,21 @@ func _ready() -> void:
 	menus.player = _player
 	menus.party = _party
 	menus.item_field = _items
-	menus.save_director = _director
 	add_child(menus)
 	menus.objective_peek_requested.connect(hud.peek_objective)
 	menus.main_menu_requested.connect(_on_main_menu_requested)
 	_build_kitchen(menus)
 	_build_workbench(menus)
-	_build_rest_points(menus)
 	_enemies.enemy_died.connect(_on_enemy_died)
 	_dialogue_box.opened.connect(_on_dialogue_opened)
 	_dialogue_box.closed.connect(_on_dialogue_closed)
 	_player.attack_struck.connect(_on_attack_struck)
 	_player.hurt.connect(_on_player_hurt)
+	_player.died.connect(_on_player_died)
 	_player.noise_made.connect(_noise.emit_noise)
 	_enemies.cleared.connect(_on_enemies_cleared)
 	_car.activated.connect(_on_car_activated)
 	Story.set_objective(Objective.new(&"sala_falar", "Fale com o Caio."))
-	_director.restart_requested.connect(_on_restart_requested)
-	_director.main_menu_requested.connect(_on_main_menu_requested)
-	# Depois de tudo montado: um save carregado troca história, grupo e lugar.
-	_director.begin()
 	_spawn_wave()
 	GameLog.info("arena", "Sala de testes carregada.")
 
@@ -284,8 +266,6 @@ func _on_player_hurt(_damage: float) -> void:
 
 func _on_enemies_cleared() -> void:
 	Notices.post("Leva vencida")
-	if Story.objective != null and Story.objective.id == &"sala_leva":
-		Story.reach_milestone(MILESTONE_WAVE)
 	# O tempo da próxima leva não anda com o jogo pausado.
 	await get_tree().create_timer(NEXT_WAVE_DELAY, false).timeout
 	if is_inside_tree() and not _player.is_dead():
@@ -320,13 +300,16 @@ func _on_dialogue_closed(dialogue_id: StringName) -> void:
 		Story.set_objective(
 			Objective.new(&"sala_alarme", "Ligue o alarme do carro.").at(CAR_CENTER)
 		)
-		Story.reach_milestone(MILESTONE_TALKED)
 
 
 func _on_car_activated() -> void:
 	if Story.objective != null and Story.objective.id == &"sala_alarme":
 		Story.set_objective(Objective.new(&"sala_leva", "Acabe com os infectados da sala."))
-		Story.reach_milestone(MILESTONE_ALARM)
+
+
+# Descansar gasta água e comida do grupo e devolve a vida, se houver para todos (SB08).
+func _on_rest_requested(_by: Player) -> void:
+	Notices.post(RestRule.summary(RestRule.rest(_party.survivors())))
 
 
 func _on_tap_used(_by: Player) -> void:
@@ -343,11 +326,10 @@ func _on_main_menu_requested() -> void:
 		GameLog.error("arena", "Não foi possível voltar ao menu principal (erro %d)." % error)
 
 
-# A morte volta ao último salvamento: o save já está pendente na `Session`.
-func _on_restart_requested() -> void:
-	var error := get_tree().reload_current_scene()
-	if error != OK:
-		GameLog.error("arena", "Não foi possível recomeçar a sala (erro %d)." % error)
+func _on_player_died() -> void:
+	await get_tree().create_timer(RESTART_DELAY, false).timeout
+	if is_inside_tree():
+		get_tree().reload_current_scene()
 
 
 func _build_walls() -> void:
@@ -409,7 +391,7 @@ func _build_party(navigator: Navigator) -> void:
 			continue
 		companion.talk_requested.connect(_on_talk_requested.bind(entry["dialogue"] as String))
 		if data.id == LIA_ID:
-			companion.revived.connect(_on_lia_revived)
+			companion.revived.connect(Story.state.set_flag.bind(LIA_REVIVED_FLAG))
 
 
 func _build_board() -> void:
@@ -427,8 +409,8 @@ func _build_board() -> void:
 	)
 
 
-# Itens no chão e a torneira. Um item que o jogo não conhece fica de fora, com o motivo no
-# log.
+# Itens no chão, o colchonete e a torneira. Um item que o jogo não conhece fica de fora,
+# com o motivo no log.
 func _build_supplies() -> void:
 	_items.party = _party
 	for entry: Dictionary in SUPPLIES:
@@ -438,6 +420,11 @@ func _build_supplies() -> void:
 			continue
 		_items.place(item, entry["count"] as int, entry["at"] as Vector2, entry.get("water", -1))
 	_add_label("Itens: chegue perto e aperte Interagir", SUPPLIES_LABEL_AT)
+	_add_station(REST_CENTER, REST_SIZE, "Descansar", REST_HOLD_TIME, _on_rest_requested)
+	_add_label(
+		"Colchonete: segure Interagir\ngasta água e comida",
+		REST_CENTER + Vector2(-REST_SIZE.x * 0.5, REST_SIZE.y * 0.5 + 0.2)
+	)
 	_add_station(TAP_CENTER, TAP_SIZE, "Encher recipientes", 0.0, _on_tap_used)
 	_add_label("Torneira", TAP_CENTER + Vector2(-TAP_SIZE.x * 0.5, -TAP_SIZE.y * 0.5 - 0.7))
 
@@ -470,6 +457,10 @@ func _build_workbench(menus: GameMenus) -> void:
 	bench.prompt = "Usar a bancada"
 	bench.interacted.connect(func(_by: Player) -> void: menus.open_socket())
 	_add_kitchen_spot(bench, "Bancada", WORKBENCH_CENTER)
+	var notebook := Interactable.new()
+	notebook.prompt = "Redistribuir pontos"
+	notebook.interacted.connect(func(_by: Player) -> void: menus.open_respec())
+	_add_kitchen_spot(notebook, "Caderno", NOTEBOOK_CENTER)
 	for entry: Dictionary in SOCKET_CACHES:
 		var cache := SupplyCache.new()
 		cache.name = entry["name"]
@@ -480,24 +471,6 @@ func _build_workbench(menus: GameMenus) -> void:
 		cache.uses = -1
 		cache.item_field = _items
 		_add_kitchen_spot(cache, entry["name"], entry["at"])
-
-
-# Os pontos de descanso abrem o menu deles (SB11).
-func _build_rest_points(menus: GameMenus) -> void:
-	for entry: Dictionary in REST_POINTS:
-		var point := RestPoint.new()
-		point.name = entry["name"]
-		point.point_id = entry["id"]
-		point.display_name = entry["name"]
-		point.position = (entry["at"] as Vector2) * GameConfig.PX_PER_M
-		point.add_child(_rect_visual(REST_SIZE, Palette.REST_POINT, Palette.TEXT))
-		point.interacted.connect(func(_by: Player) -> void: menus.open_rest(point))
-		add_child(point)
-		_director.add_rest_point(point)
-		_add_label(
-			"%s: ponto de descanso" % entry["name"],
-			(entry["at"] as Vector2) + Vector2(-REST_SIZE.x * 0.5, REST_SIZE.y * 0.5 + 0.1)
-		)
 
 
 # Um infectado derrotado pode deixar um fragmento no chão (CR01, item 2).
@@ -589,8 +562,3 @@ func _rect_visual(size_m: Vector2, color: Color, outline: Color) -> PlaceholderR
 	visual.color = color
 	visual.outline = outline
 	return visual
-
-
-# Lido na hora: um save carregado troca o `Story.state` inteiro.
-func _on_lia_revived() -> void:
-	Story.state.set_flag(LIA_REVIVED_FLAG)

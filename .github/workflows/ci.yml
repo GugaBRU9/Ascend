@@ -76,6 +76,7 @@ jobs:
             c=$(echo "$out" | grep -oE "compilado .*" | head -1)
             echo "VAZ $f => $n | $c"
           done
+          godot --headless --verbose --path . -s res://tools/diag_load.gd -- res://tools/diag/m_scheme_player.txt 2>&1 | grep "still in use:" | sed 's/^/VAZR /' || true
 
       - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
