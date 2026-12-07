@@ -24,8 +24,9 @@ func run(tree: SceneTree) -> void:
 		_failures.append("Nenhum arquivo de teste encontrado.")
 	for path: String in files:
 		var test_script := load(path) as GDScript
-		if test_script == null:
-			_failures.append("%s: não foi possível carregar o script." % path)
+		# Com erro de compilação, `load` ainda devolve o script, mas ele não instancia.
+		if test_script == null or not test_script.can_instantiate():
+			_failures.append("%s: não foi possível carregar o script (erro de compilação?)." % path)
 			continue
 		var case := test_script.new() as TestCase
 		if case == null:
