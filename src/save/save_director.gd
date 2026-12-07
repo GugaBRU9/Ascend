@@ -21,14 +21,6 @@ const COMPANION_MIN_HEALTH_RATIO: float = 0.25
 ## Onde os companheiros ficam, em metros, em volta do protagonista ao chegar.
 const COMPANION_OFFSETS: Array[Vector2] = [Vector2(-0.9, 0.5), Vector2(0.9, 0.5)]
 
-
-## O resultado de uma viagem: o texto para a tela e se o grupo foi levado.
-class Trip:
-	extends RefCounted
-	var text: String = ""
-	var moved: bool = false
-
-
 var player: Player
 var party: Party
 var camera: FollowCamera

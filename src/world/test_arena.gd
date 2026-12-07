@@ -590,7 +590,6 @@ func _rect_visual(size_m: Vector2, color: Color, outline: Color) -> PlaceholderR
 	return visual
 
 
-# Lido na hora: um save carregado troca o `Story.state` inteiro. Um método, não um lambda:
-# um lambda que lê uma constante do próprio script prende o script e vaza na saída.
+# Lido na hora: um save carregado troca o `Story.state` inteiro.
 func _on_lia_revived() -> void:
 	Story.state.set_flag(LIA_REVIVED_FLAG)
