@@ -65,8 +65,20 @@ func apply() -> void:
 	var wanted_mode := Window.MODE_FULLSCREEN if current.fullscreen else Window.MODE_WINDOWED
 	if window.mode != wanted_mode:
 		window.mode = wanted_mode
-	if not current.fullscreen and window.size != current.resolution:
-		window.size = current.resolution
+	if current.fullscreen:
+		return
+	var available := DisplayServer.screen_get_usable_rect(window.current_screen).size
+	var size := GameSettings.fit_resolution(current.resolution, available)
+	if size != current.resolution:
+		GameLog.info(
+			"opcoes",
+			(
+				"A janela de %s não cabe na tela; usando %d x %d."
+				% [current.resolution_label(), size.x, size.y]
+			)
+		)
+	if window.size != size:
+		window.size = size
 		window.move_to_center()
 
 

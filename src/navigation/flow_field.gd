@@ -9,41 +9,94 @@ const UNREACHED: int = -1
 
 var _grid: NavGrid
 var _distance: PackedInt32Array = PackedInt32Array()
+var _blocked: PackedByteArray = PackedByteArray()
+var _queue: PackedInt32Array = PackedInt32Array()
+var _head: int = 0
+var _tail: int = 0
 
 
-## Calcula o campo a partir das células de destino, com uma busca em largura.
-## O(n) no número de células do mapa, feito uma vez por destino.
-func _init(grid: NavGrid, goals: PackedInt32Array) -> void:
+## Prepara o campo a partir das células de destino, para uma busca em largura. Com
+## `cells_per_step` zero ou negativo, calcula tudo agora; senão, só a primeira parte, e o
+## resto vem em `advance`, para dividir o custo entre quadros (CD02).
+func _init(grid: NavGrid, goals: PackedInt32Array, cells_per_step: int = 0) -> void:
 	_grid = grid
 	var count := grid.cell_count()
-	var width := grid.width
+	_blocked = grid.blocked_cells()
 	_distance.resize(count)
 	_distance.fill(UNREACHED)
-	var queue := PackedInt32Array()
-	queue.resize(count)
-	var head := 0
-	var tail := 0
+	_queue.resize(count)
 	for goal: int in goals:
 		# O destino vale como ponto de partida mesmo numa célula bloqueada (por exemplo,
 		# um barulho encostado na parede).
 		if goal < 0 or goal >= count or _distance[goal] != UNREACHED:
 			continue
 		_distance[goal] = 0
-		queue[tail] = goal
-		tail += 1
-	while head < tail:
+		_queue[_tail] = goal
+		_tail += 1
+	advance(cells_per_step)
+
+
+## Verdadeiro quando a busca terminou e o campo pode ser usado.
+func is_complete() -> bool:
+	return _head >= _tail
+
+
+## Continua a busca por até `max_cells` células (todas, se zero ou negativo) e diz se ela
+## terminou. O(min(max_cells, n)). O laço usa só variáveis locais e não chama funções por
+## vizinho: em GDScript, cada chamada e cada acesso a um membro custam caro, e este laço
+## roda milhares de vezes.
+func advance(max_cells: int) -> bool:
+	if is_complete():
+		_queue = PackedInt32Array()
+		_blocked = PackedByteArray()
+		return true
+	# Os membros saem do objeto enquanto o laço roda, para a escrita nas listas locais não
+	# copiar a lista inteira (as listas do Godot copiam ao escrever se têm outro dono).
+	var distance := _distance
+	var queue := _queue
+	_distance = PackedInt32Array()
+	_queue = PackedInt32Array()
+	var blocked := _blocked
+	var count := distance.size()
+	var width := _grid.width
+	var last_row := count - width
+	var head := _head
+	var tail := _tail
+	var stop := head + max_cells
+	while head < tail and (max_cells <= 0 or head < stop):
 		var current := queue[head]
 		head += 1
-		var next_distance := _distance[current] + 1
+		var next_distance := distance[current] + 1
 		var cell_x := current % width
-		if cell_x > 0:
-			tail = _visit(current - 1, next_distance, queue, tail)
-		if cell_x < width - 1:
-			tail = _visit(current + 1, next_distance, queue, tail)
-		if current >= width:
-			tail = _visit(current - width, next_distance, queue, tail)
-		if current < count - width:
-			tail = _visit(current + width, next_distance, queue, tail)
+		var neighbor := current - 1
+		if cell_x > 0 and distance[neighbor] == UNREACHED and blocked[neighbor] == 0:
+			distance[neighbor] = next_distance
+			queue[tail] = neighbor
+			tail += 1
+		neighbor = current + 1
+		if cell_x < width - 1 and distance[neighbor] == UNREACHED and blocked[neighbor] == 0:
+			distance[neighbor] = next_distance
+			queue[tail] = neighbor
+			tail += 1
+		neighbor = current - width
+		if current >= width and distance[neighbor] == UNREACHED and blocked[neighbor] == 0:
+			distance[neighbor] = next_distance
+			queue[tail] = neighbor
+			tail += 1
+		neighbor = current + width
+		if current < last_row and distance[neighbor] == UNREACHED and blocked[neighbor] == 0:
+			distance[neighbor] = next_distance
+			queue[tail] = neighbor
+			tail += 1
+	_distance = distance
+	_head = head
+	_tail = tail
+	if head >= tail:
+		# Pronto: a fila não serve mais e sai da memória.
+		_blocked = PackedByteArray()
+		return true
+	_queue = queue
+	return false
 
 
 ## Passos que faltam da célula até o destino, ou UNREACHED se não há caminho.
@@ -91,11 +144,3 @@ func direction_at(position: Vector2) -> Vector2:
 	if best < 0:
 		return Vector2.ZERO
 	return (_grid.center_of(best) - position).normalized()
-
-
-func _visit(index: int, distance: int, queue: PackedInt32Array, tail: int) -> int:
-	if _distance[index] != UNREACHED or _grid.is_blocked(index):
-		return tail
-	_distance[index] = distance
-	queue[tail] = index
-	return tail + 1

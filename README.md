@@ -93,7 +93,9 @@ As 11 etapas da ordem de construção:
       de gasolina (RF13). Três pontos de descanso, o sino da igreja para distrair, a aba
       Mapa com o desenho do lugar e o Diário com as missões e as pessoas.
 
-11. Otimização final (CD01, CD10, CD11 e CD13): os testes medem o quadro com 50
+11. Otimização final (CD01, CD02, CD10, CD11 e CD13): o campo de fluxo de um destino novo
+    é calculado em fatias de até 2000 células por passo de física, para um mapa grande
+    (a avenida tem 11 440 células) não travar um quadro. Os testes medem o quadro com 50
     infectados perseguindo, o tempo de carga de cada lugar (limite de 5 s) e a memória
     no bairro com uma horda de 50 (limite de 1 GB), e mostram os números no log. Os
     scripts não dependem uns dos outros em ciclo, e o CI falha se a engine avisar de
@@ -292,6 +294,12 @@ habilidades que perdem os pontos saem do atalho. Os números ficam em
 Catalisador do nível 50 e os itens que passam de estágio ficam para depois do nível 10.
 
 ## Opções
+
+O jogo abre em tela cheia, na resolução nativa do monitor: com o modo de esticar
+`canvas_items`, tudo é desenhado nítido nela, seja 1080p ou 1440p. Com a tela cheia
+desligada, vale a resolução escolhida para a janela; se ela não couber na área livre da
+tela (por exemplo, 1920 x 1080 num monitor de 1080p, com a barra de tarefas), a janela
+usa a maior resolução da lista que cabe.
 
 As opções ficam em `user://opcoes.json` e são gravadas a cada mudança. O arquivo é só
 dados: é lido com limite de tamanho e conferido campo a campo, e um valor fora das listas

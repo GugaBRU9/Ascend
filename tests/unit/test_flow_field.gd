@@ -102,5 +102,25 @@ func test_goal_inside_a_wall_still_attracts() -> void:
 	assert_true(direction.y < -0.5, "um destino encostado na parede ainda puxa para perto")
 
 
+func test_field_in_slices_matches_the_whole_field() -> void:
+	var goals := PackedInt32Array([_grid.index_at(Vector2(2.0, 8.0))])
+	var whole := FlowField.new(_grid, goals)
+	var sliced := FlowField.new(_grid, goals, 7)
+	assert_false(sliced.is_complete(), "com fatias de 7 células, o campo não fica pronto na hora")
+	var steps := 1
+	while not sliced.advance(7):
+		steps += 1
+		if steps > _grid.cell_count():
+			break
+	assert_true(sliced.is_complete(), "as fatias terminam o campo")
+	assert_true(steps > 1, "o cálculo foi dividido em vários passos (CD02)")
+	var same := 0
+	for index: int in _grid.cell_count():
+		if sliced.distance_at(index) == whole.distance_at(index):
+			same += 1
+	assert_eq(same, _grid.cell_count(), "o campo em fatias é igual ao calculado de uma vez")
+	assert_true(sliced.advance(7), "avançar um campo pronto não muda nada")
+
+
 func _field_to(goal: Vector2) -> FlowField:
 	return FlowField.new(_grid, PackedInt32Array([_grid.index_at(goal)]))

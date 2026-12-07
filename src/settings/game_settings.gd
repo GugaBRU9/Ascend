@@ -17,8 +17,11 @@ const LOCALES: Array[String] = ["pt_BR"]
 const LOCALE_NAMES: Dictionary = {"pt_BR": "Português"}
 const DEFAULT_FPS_LIMIT: int = 60
 
+## Tamanho da janela quando a tela cheia está desligada.
 var resolution: Vector2i = RESOLUTIONS[0]
-var fullscreen: bool = false
+## A tela cheia usa a resolução nativa do monitor, com tudo desenhado nítido nela; é o
+## padrão, para o jogo abrir na melhor resolução da máquina.
+var fullscreen: bool = true
 var fps_limit: int = DEFAULT_FPS_LIMIT
 var locale: String = LOCALES[0]
 
@@ -27,6 +30,23 @@ var locale: String = LOCALES[0]
 func step_resolution(step: int) -> void:
 	var index := RESOLUTIONS.find(resolution)
 	resolution = RESOLUTIONS[posmod(maxi(index, 0) + step, RESOLUTIONS.size())]
+
+
+## O tamanho de janela que cabe em `available` (a área livre da tela): `wanted`, se
+## couber; senão, o maior da lista que cabe; e, se nenhum couber, a própria área. Uma
+## janela maior que a tela ficaria com parte do jogo de fora. O(r) nas resoluções.
+static func fit_resolution(wanted: Vector2i, available: Vector2i) -> Vector2i:
+	if available.x <= 0 or available.y <= 0:
+		return wanted
+	if wanted.x <= available.x and wanted.y <= available.y:
+		return wanted
+	var best := Vector2i.ZERO
+	for option: Vector2i in RESOLUTIONS:
+		if option.x <= available.x and option.y <= available.y and option.x > best.x:
+			best = option
+	if best == Vector2i.ZERO:
+		return available
+	return best
 
 
 func step_fps_limit(step: int) -> void:

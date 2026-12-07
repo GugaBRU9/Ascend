@@ -47,6 +47,13 @@ func is_blocked(index: int) -> bool:
 	return _blocked[index] != 0
 
 
+## As células, um byte cada: 0 livre, 1 bloqueada. Só para leitura; o mesmo índice de
+## `index_at`. Serve para laços longos, como a busca do campo de fluxo, lerem sem chamar
+## `is_blocked` a cada célula.
+func blocked_cells() -> PackedByteArray:
+	return _blocked
+
+
 func set_blocked(index: int, blocked: bool) -> void:
 	_blocked[index] = 1 if blocked else 0
 
