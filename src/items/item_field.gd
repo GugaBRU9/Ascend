@@ -12,6 +12,7 @@ signal collected(item: ItemData, count: int)
 ## Os itens largados no mesmo lugar ficam em volta do ponto, para não se cobrirem.
 const DROP_RING_M: float = 0.45
 const DROP_RING_STEPS: int = 6
+const FULL_NOTICE: String = "Mochilas cheias"
 
 @export var party: Party
 
@@ -52,31 +53,42 @@ func pickup_count() -> int:
 func collect(pickup: ItemPickup, by: Player) -> void:
 	if pickup == null or pickup.item == null or by == null:
 		return
-	var left := pickup.count
+	var taken := give(pickup.item, pickup.count, by, pickup.water_left)
+	var left := pickup.count - taken
+	if taken <= 0:
+		return
+	if left > 0:
+		pickup.set_count(left)
+		Notices.post(FULL_NOTICE)
+	else:
+		pickup.queue_free()
+
+
+## Põe `count` unidades nas mochilas do grupo de `by`: primeiro a do protagonista, depois
+## as dos companheiros, na ordem. Avisa o que entrou e com quem ficou, ou que as mochilas
+## estão cheias. Devolve quantas unidades entraram. O(g).
+func give(item: ItemData, count: int, by: Player, water: int = -1) -> int:
+	if item == null or count <= 0 or by == null:
+		return 0
+	var left := count
 	var holders := PackedStringArray()
 	for survivor: Survivor in _group(by):
 		if left <= 0:
 			break
-		var added := survivor.backpack.add(pickup.item, left, pickup.water_left)
+		var added := survivor.backpack.add(item, left, water)
 		if added > 0 and survivor != by.survivor:
 			holders.append(survivor.display_name)
 		left -= added
-	var taken := pickup.count - left
+	var taken := count - left
 	if taken <= 0:
-		Notices.post("Mochilas cheias")
-		return
-	var text := (
-		pickup.item.display_name if taken == 1 else "%s x%d" % [pickup.item.display_name, taken]
-	)
+		Notices.post(FULL_NOTICE)
+		return 0
+	var text := item.display_name if taken == 1 else "%s x%d" % [item.display_name, taken]
 	if not holders.is_empty():
 		text += " (com %s)" % " e ".join(holders)
 	Notices.post(text)
-	collected.emit(pickup.item, taken)
-	if left > 0:
-		pickup.set_count(left)
-		Notices.post("Mochilas cheias")
-	else:
-		pickup.queue_free()
+	collected.emit(item, taken)
+	return taken
 
 
 func _group(by: Player) -> Array[Survivor]:

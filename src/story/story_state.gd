@@ -13,6 +13,7 @@ enum TrustLevel { LOW, NEUTRAL, HIGH }
 
 const TRUST_MIN: int = -5
 const TRUST_MAX: int = 5
+const MAX_DISCOVERY_LENGTH: int = 120
 ## A confiança é baixa até este valor e alta a partir de `TRUST_HIGH_FROM`.
 const TRUST_LOW_UNTIL: int = -2
 const TRUST_HIGH_FROM: int = 2
@@ -26,6 +27,8 @@ const TRUST_LEVEL_NAMES: Dictionary = {
 var _flags: Dictionary = {}
 var _trust: Dictionary = {}
 var _choices: Array[Dictionary] = []
+# O catálogo de descobertas (CR05): o `id` de cada combinação e o texto, na ordem.
+var _discoveries: Dictionary = {}
 
 
 ## Marca um marco da história (por exemplo, "professor_resgatado").
@@ -85,6 +88,27 @@ func choice_count() -> int:
 	return _choices.size()
 
 
+## Registra uma combinação descoberta no catálogo (CR05). Devolve falso se ela já estava.
+func discover(discovery_id: StringName, text: String) -> bool:
+	if String(discovery_id).is_empty() or _discoveries.has(discovery_id):
+		return false
+	_discoveries[discovery_id] = text.left(MAX_DISCOVERY_LENGTH)
+	changed.emit()
+	return true
+
+
+func has_discovery(discovery_id: StringName) -> bool:
+	return _discoveries.has(discovery_id)
+
+
+## Os textos do catálogo, na ordem em que foram descobertos.
+func discoveries() -> PackedStringArray:
+	var texts := PackedStringArray()
+	for discovery_id: StringName in _discoveries:
+		texts.append(_discoveries[discovery_id] as String)
+	return texts
+
+
 ## Copia o estado para um dicionário só com tipos simples, pronto para virar JSON.
 func to_dict() -> Dictionary:
 	var flags: Array[String] = []
@@ -94,7 +118,12 @@ func to_dict() -> Dictionary:
 	var trust := {}
 	for companion: StringName in _trust:
 		trust[String(companion)] = _trust[companion]
-	return {"flags": flags, "trust": trust, "choices": _choices.duplicate(true)}
+	var found: Array[Dictionary] = []
+	for discovery_id: StringName in _discoveries:
+		found.append({"id": String(discovery_id), "text": _discoveries[discovery_id]})
+	return {
+		"flags": flags, "trust": trust, "choices": _choices.duplicate(true), "discoveries": found
+	}
 
 
 ## Monta o estado a partir de um dicionário salvo. Entradas com o tipo errado são
@@ -136,6 +165,16 @@ static func from_dict(
 				problems.append("escolha inválida ignorada")
 	else:
 		problems.append("'choices' não é uma lista")
+	var found: Variant = data.get("discoveries", [])
+	if found is Array:
+		for entry: Variant in found:
+			var item := entry as Dictionary if entry is Dictionary else {}
+			if item.get("id") is String and item.get("text") is String:
+				state.discover(StringName(item["id"] as String), item["text"] as String)
+			else:
+				problems.append("descoberta inválida ignorada")
+	else:
+		problems.append("'discoveries' não é uma lista")
 	return state
 
 

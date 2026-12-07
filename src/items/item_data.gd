@@ -24,6 +24,13 @@ const MAX_GLYPH_LENGTH: int = 2
 ## só da cor (RV05).
 @export var glyph: String = ""
 @export var max_stack: int = DEFAULT_STACK
+## Marcas que agrupam itens parecidos nas combinações do crafting (CR11): "pao" vale
+## para pão, torrada e pão na chapa.
+@export var tags: PackedStringArray = PackedStringArray()
+## Ferramenta: o crafting a exige, mas não a gasta (a frigideira no fogão).
+@export var is_tool: bool = false
+## Um prato pronto: a Mochila oferece a ação de comer.
+@export var edible: bool = false
 
 @export_group("Cura (SB04)")
 ## Vida recuperada ao usar. Zero: o item não cura.
@@ -58,6 +65,9 @@ func validate() -> PackedStringArray:
 		problems.append("heal_amount, water_portions e food_portions não podem ser negativos")
 	if water_portions > 1 and max_stack != 1:
 		problems.append("um item com mais de uma porção de água não empilha (max_stack 1)")
+	for tag: String in tags:
+		if tag.is_empty() or tag.begins_with("#") or tag.contains(" "):
+			problems.append("marca inválida: '%s'" % tag)
 	if refillable and not tracks_water():
 		problems.append("um recipiente precisa de water_portions e de max_stack 1")
 	return problems

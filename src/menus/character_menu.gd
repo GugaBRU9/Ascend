@@ -19,6 +19,8 @@ const TAB_WIDTH: float = 170.0
 const CONTENT_SIZE := Vector2(860.0, 340.0)
 const NOT_YET: String = "ainda não disponível nesta versão"
 const NO_OBJECTIVE: String = "Sem objetivo no momento."
+## Quantas descobertas a aba Diário mostra, das mais recentes.
+const CATALOG_LINES: int = 6
 
 ## A última aba usada, guardada entre uma abertura e outra e entre cenas (UI07).
 static var last_tab: Tab = Tab.BACKPACK
@@ -150,7 +152,21 @@ func _tab_text(tab: Tab) -> PackedStringArray:
 		Tab.JOURNAL:
 			lines.append(_objective_line())
 			lines.append("Pessoas: %s" % _people())
-			lines.append("Missões e catálogo de descobertas: %s." % NOT_YET)
+			lines.append("Missões: %s." % NOT_YET)
+			lines.append_array(_catalog_lines())
+	return lines
+
+
+# O catálogo de descobertas do crafting (CR10): o que já deu certo, com a estação e os
+# ingredientes. Mostra as últimas, para caber na tela.
+func _catalog_lines() -> PackedStringArray:
+	var found := Story.state.discoveries()
+	if found.is_empty():
+		return PackedStringArray(["Catálogo de descobertas: nada ainda."])
+	var lines := PackedStringArray(["Catálogo de descobertas (%d):" % found.size()])
+	var first := maxi(found.size() - CATALOG_LINES, 0)
+	for index: int in range(first, found.size()):
+		lines.append("  %s" % found[index])
 	return lines
 
 

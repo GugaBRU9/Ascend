@@ -77,6 +77,7 @@ func open() -> void:
 	_actions.group = _group
 	_actions.quick_slots = player.quick_slots if is_instance_valid(player) else null
 	_actions.can_drop = is_instance_valid(item_field)
+	_actions.story = Story.state
 	_feedback.text = ""
 	_build_columns()
 	_set_detail(false)

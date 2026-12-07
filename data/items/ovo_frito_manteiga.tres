@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"ovo_frito_manteiga"
+display_name = "Ovo frito na manteiga"
+description = "Ovo frito na manteiga. Mais gostoso."
+category = 2
+tint = Color(0.99, 0.78, 0.25, 1)
+glyph = "OM"
+tags = PackedStringArray("ovo_preparado")
+edible = true
+food_portions = 1

@@ -72,6 +72,30 @@ const REST_SIZE := Vector2(1.6, 0.7)
 const REST_HOLD_TIME: float = 1.0
 const TAP_CENTER := Vector2(38.5, 15.5)
 const TAP_SIZE := Vector2(0.5, 0.5)
+## A cozinha da cena 1, junto à parede de cima (CR11): a geladeira e o armário dão os
+## ingredientes, o fogão e o balcão abrem a tela de crafting. Na sala, a geladeira e o
+## armário nunca esvaziam e errar não gasta nada (estações de tutorial).
+const KITCHEN_CACHES: Array[Dictionary] = [
+	{
+		"name": "Geladeira",
+		"at": Vector2(23.5, 1.4),
+		"items": ["ovo", "manteiga", "leite"],
+		"counts": [2, 1, 1],
+		"comment": "Dois ovos, manteiga e um resto de leite. Dá pra fazer alguma coisa.",
+	},
+	{
+		"name": "Armário",
+		"at": Vector2(25.0, 1.4),
+		"items": ["pao", "frigideira", "pote_cafe"],
+		"counts": [2, 1, 1],
+		"comment": "Pão, uma frigideira e o pote de café. Vazio, claro.",
+	},
+]
+const KITCHEN_STATIONS: Array[Dictionary] = [
+	{"name": "Fogão", "id": &"fogao", "at": Vector2(26.5, 1.4)},
+	{"name": "Balcão", "id": &"balcao", "at": Vector2(28.0, 1.4)},
+]
+const KITCHEN_SIZE := Vector2(1.2, 0.8)
 const NEXT_WAVE_DELAY: float = 4.0
 const RESTART_DELAY: float = 2.0
 
@@ -145,6 +169,7 @@ func _ready() -> void:
 	add_child(menus)
 	menus.objective_peek_requested.connect(hud.peek_objective)
 	menus.main_menu_requested.connect(_on_main_menu_requested)
+	_build_kitchen(menus)
 	_dialogue_box.opened.connect(_on_dialogue_opened)
 	_dialogue_box.closed.connect(_on_dialogue_closed)
 	_player.attack_struck.connect(_on_attack_struck)
@@ -365,6 +390,35 @@ func _build_supplies() -> void:
 	)
 	_add_station(TAP_CENTER, TAP_SIZE, "Encher recipientes", 0.0, _on_tap_used)
 	_add_label("Torneira", TAP_CENTER + Vector2(-TAP_SIZE.x * 0.5, -TAP_SIZE.y * 0.5 - 0.7))
+
+
+# A cozinha: a geladeira e o armário põem itens nas mochilas; o fogão e o balcão abrem a
+# tela de crafting pelos menus do jogo.
+func _build_kitchen(menus: GameMenus) -> void:
+	for entry: Dictionary in KITCHEN_CACHES:
+		var cache := SupplyCache.new()
+		cache.name = entry["name"]
+		cache.prompt = "Abrir"
+		cache.item_ids = PackedStringArray(entry["items"])
+		cache.counts = PackedInt32Array(entry["counts"])
+		cache.comment = entry["comment"]
+		cache.uses = -1
+		cache.item_field = _items
+		_add_kitchen_spot(cache, entry["name"], entry["at"])
+	for entry: Dictionary in KITCHEN_STATIONS:
+		var station := CraftStation.new()
+		station.name = entry["name"]
+		station.prompt = "Usar o %s" % (entry["name"] as String).to_lower()
+		station.station_id = entry["id"]
+		station.interacted.connect(func(_by: Player) -> void: menus.open_crafting(station))
+		_add_kitchen_spot(station, entry["name"], entry["at"])
+
+
+func _add_kitchen_spot(spot: Interactable, title: String, center_m: Vector2) -> void:
+	spot.position = center_m * GameConfig.PX_PER_M
+	spot.add_child(_rect_visual(KITCHEN_SIZE, Palette.INTERACTABLE, Palette.TEXT))
+	add_child(spot)
+	_add_label(title, center_m + Vector2(-KITCHEN_SIZE.x * 0.5, KITCHEN_SIZE.y * 0.5 + 0.1))
 
 
 # Um ponto do cenário com uma interação só.

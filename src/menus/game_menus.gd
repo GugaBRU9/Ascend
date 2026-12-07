@@ -1,8 +1,8 @@
 class_name GameMenus
 extends Node
-## Os menus que abrem a partir do jogo (UI04): Pausa (Esc ou Start) e Personagem (Tab ou
-## Select; M abre direto no Mapa). Cuida de qual está aberto e dos botões que abrem e
-## fecham.
+## Os menus que abrem a partir do jogo (UI04): Pausa (Esc ou Start), Personagem (Tab ou
+## Select; M abre direto no Mapa) e a estação de crafting (Interagir num fogão ou balcão).
+## Cuida de qual está aberto e dos botões que abrem e fecham.
 ##
 ## Um menu não abre por cima de outro nem de um diálogo. O botão de Personagem tem dois
 ## usos (UI09): um toque abre o menu; segurar mostra o objetivo e a seta até ele.
@@ -18,6 +18,8 @@ signal main_menu_requested
 
 var pause: PauseMenu
 var character: CharacterMenu
+## A tela das estações de crafting comum (fogão, balcão).
+var crafting: CraftingMenu
 
 var _character_button: TapOrHold = TapOrHold.new()
 
@@ -29,16 +31,28 @@ func _init() -> void:
 	add_child(pause)
 	character = CharacterMenu.new()
 	add_child(character)
+	crafting = CraftingMenu.new()
+	add_child(crafting)
 
 
 func _ready() -> void:
 	character.player = player
 	character.party = party
 	character.item_field = item_field
+	crafting.player = player
+	crafting.party = party
 
 
 func is_any_open() -> bool:
-	return pause.is_open() or character.is_open()
+	return pause.is_open() or character.is_open() or crafting.is_open()
+
+
+## Abre a tela de uma estação de crafting, se nenhum menu ou diálogo está aberto. Ligado
+## pela cena ao `interacted` da estação.
+func open_crafting(station: CraftStation) -> bool:
+	if is_any_open() or GamePause.is_paused():
+		return false
+	return crafting.open_station(station)
 
 
 ## Lê os botões que abrem e fecham os menus, mesmo com o jogo pausado. O(1).
@@ -80,3 +94,5 @@ func _read_close_buttons() -> void:
 		)
 		if same_button or start:
 			character.close_menu()
+	elif crafting.is_armed() and start:
+		crafting.close_menu()

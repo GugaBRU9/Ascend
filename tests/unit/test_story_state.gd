@@ -111,3 +111,26 @@ func test_wrong_shapes_do_not_break_loading() -> void:
 	var empty := StoryState.from_dict({})
 	assert_eq(empty.choice_count(), 0, "um dicionário vazio dá uma história em branco")
 	assert_eq(empty.trust_of(&"caio"), 0, "sem confiança guardada")
+
+
+func test_discoveries_are_kept_once_and_saved() -> void:
+	assert_true(_state.discover(&"ovo_frito", "Fogão: Ovo → Ovo frito"), "a primeira vez entra")
+	assert_false(_state.discover(&"ovo_frito", "outro texto"), "a segunda não")
+	assert_false(_state.discover(&"", "sem id"), "sem id, não")
+	_state.discover(&"torrada", "x".repeat(500))
+	assert_eq(_state.discoveries()[0], "Fogão: Ovo → Ovo frito", "o texto da primeira fica")
+	assert_eq(
+		_state.discoveries()[1].length(), StoryState.MAX_DISCOVERY_LENGTH, "o texto é cortado"
+	)
+	var text := JSON.stringify(_state.to_dict())
+	var problems := PackedStringArray()
+	var loaded := StoryState.from_dict(JSON.parse_string(text) as Dictionary, problems)
+	assert_eq(problems.size(), 0, "o catálogo volta sem problemas")
+	assert_true(loaded.has_discovery(&"torrada"), "com as descobertas")
+	assert_eq(loaded.discoveries(), _state.discoveries(), "na mesma ordem")
+	var bad := PackedStringArray()
+	var partial := StoryState.from_dict(
+		{"discoveries": [{"id": "a", "text": "A"}, {"id": 3}, "x"]}, bad
+	)
+	assert_eq(partial.discoveries().size(), 1, "só a descoberta completa é mantida")
+	assert_eq(bad.size(), 2, "as outras viram problemas")

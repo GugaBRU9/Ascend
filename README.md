@@ -5,7 +5,7 @@ roteiro do prólogo estão nos documentos "Requisitos do RPG" e "Fragmentos: Pr�
 
 ## Estado atual
 
-Etapas 1 a 6 da ordem de construção:
+Etapas 1 a 6 da ordem de construção e a primeira parte da 7:
 
 1. Movimentação, câmera e controles (MV01 a MV12, UI08 e UI09).
 2. Combate com dois tipos de infectado, o comum e o cão (CB01, CB02, CB05, CB06, CB09 e
@@ -31,6 +31,12 @@ Etapas 1 a 6 da ordem de construção:
    e, para cada item, as ações: usar em alguém, passar, pôr num atalho e largar. Quatro
    atalhos usam um item sem abrir o menu. Descansar gasta 1 de água e 1 de comida por
    pessoa e devolve a vida.
+7. Crafting da cozinha (CR05, CR09 a CR11 e UI03), primeira parte da etapa 7: a geladeira
+   e o armário dão os ingredientes da cena 1; o fogão e o balcão abrem a tela de
+   crafting, onde se escolhem até 4 itens e se combina. Não há lista de receitas: dá
+   certo ou o protagonista diz por que não deu. O que dá certo vai para o catálogo de
+   descobertas, no Diário, e os pratos podem ser comidos pela aba Mochila. O encaixe de
+   fragmentos nas armas é a segunda parte da etapa 7.
 
 O jogo abre no menu principal. "Novo jogo" leva a uma sala de testes, não ao mundo do
 jogo. Nela, o protagonista começa com Caio e Lia ao lado, e uma leva de três infectados
@@ -41,12 +47,14 @@ o alarme e acabar com a leva), para conferir a linha do objetivo e a seta até e
 
 No lado direito da sala há itens no chão, um colchonete e uma torneira. O colchonete e a
 torneira são provisórios: servem para conferir o descanso e os recipientes até os pontos
-de descanso existirem (etapa 9).
+de descanso existirem (etapa 9). Junto à parede de cima fica a cozinha: geladeira,
+armário, fogão e balcão. Na sala, a geladeira e o armário nunca esvaziam e uma
+combinação errada não gasta nada.
 
 Do menu principal, Continuar, Carregar e Importar ou exportar save aparecem apagados até
 o salvamento existir (etapa 9). As abas do Personagem mostram só o que o jogo já tem: a
-arma, as mochilas, os ferimentos e o objetivo; evolução, mapa e catálogo entram nas
-etapas deles.
+arma, as mochilas, os ferimentos, o objetivo e o catálogo de descobertas; evolução e
+mapa entram nas etapas deles.
 
 ## Itens, ferimentos e descanso
 
@@ -68,6 +76,28 @@ O tratamento pode usar itens de qualquer mochila do grupo. Os atalhos só usam i
 mochila do protagonista, nele mesmo.
 
 Mochilas, ferimentos e atalhos ainda não são salvos: o salvamento é a etapa 9.
+
+## Crafting
+
+Cada livro de receitas é um arquivo JSON em `data/crafting`, só com dados. A cozinha
+(`cozinha.json`) tem duas estações: o fogão, que pede a frigideira em alguma mochila do
+grupo e nunca a gasta, e o balcão. As regras são conferidas nesta ordem:
+
+1. Recusas por conter um item (o pote de café vazio, a frigideira no balcão, o ovo cru
+   no balcão): nada é gasto, e a do café deixa um marco na história.
+2. Falta da ferramenta da estação.
+3. Combinações exatas, na ordem do arquivo: receitas (fazem um item) e erros conhecidos
+   (com a fala do protagonista).
+4. Qualquer outra mistura: "Acho que isso não vai virar nada."
+
+Um padrão pode usar uma marca no lugar de um item: `#pao` vale para pão, torrada e
+pão com manteiga. Uma receita gasta uma unidade de cada ingrediente e põe o prato na
+mochila do protagonista ou, sem espaço, na de um companheiro; sem espaço em nenhuma, nada
+é gasto. Fora de uma área de tutorial, um erro gasta os ingredientes (CR10). O arquivo é
+conferido por inteiro: campo, estação, item ou resultado desconhecido faz o livro ser
+recusado, com os problemas no log.
+
+Comer um prato não devolve vida (SB04). O catálogo de descobertas ainda não é salvo.
 
 ## Opções
 
@@ -113,7 +143,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | Mirar | Cursor do mouse | Analógico esquerdo |
 | Golpe (até 3 em sequência) | Botão esquerdo do mouse | X |
 | Golpe carregado | Segurar o botão esquerdo e soltar | Segurar X e soltar |
-| Interagir (ligar o alarme, examinar, falar) | E | Y |
+| Interagir (ligar o alarme, examinar, falar, abrir a geladeira, usar o fogão) | E | Y |
 | Levantar um companheiro caído | Segurar E por 2 s | Segurar Y por 2 s |
 | Diálogo: avançar e confirmar | E, botão esquerdo do mouse ou Enter | Y ou X |
 | Diálogo: trocar de opção | W e S, ou as setas | Analógico esquerdo |
@@ -138,17 +168,18 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/combat` | Regras de combate: arma, ataque, vida, geometria do golpe e a base de quem luta |
 | `src/companions` | Companheiros: dados, comportamento, corpo, aparência e o grupo |
 | `src/story` | O que a história guarda: marcos, escolhas, confiança e o objetivo atual |
-| `src/items` | Itens: dados, pilhas, mochila, catálogo, atalhos, uso e os itens no chão |
+| `src/items` | Itens: dados, pilhas, mochila, catálogo, atalhos, uso, os itens no chão e os lugares que guardam itens |
+| `src/crafting` | Crafting: livro de receitas, regras, estações e a aplicação de uma tentativa às mochilas |
 | `src/survival` | Ferimentos, a ficha de cada pessoa do grupo e a regra do descanso |
 | `src/hud` | HUD contextual: as regras de quando cada elemento aparece e os elementos |
-| `src/menus` | Menu principal, Pausa, Opções, Personagem e as peças comuns dos menus |
+| `src/menus` | Menu principal, Pausa, Opções, Personagem, a tela de crafting e as peças comuns dos menus |
 | `src/settings` | Opções do jogo: valores, validação, aplicação e gravação |
 | `src/dialogue` | Diálogos: dados, leitura dos arquivos e condução da conversa |
 | `src/enemies` | Infectados: dados, comportamento, corpo, aparência, hordas e o campo que os guarda |
 | `src/noise` | Barulho: raios de cada ação, o ponto por onde os avisos passam, os anéis na tela e as fontes de barulho do cenário |
 | `src/navigation` | Mapa de células e campos de fluxo para os infectados contornarem obstáculos |
 | `src/interaction` | Áreas de interação, interações de segurar e pontos de interesse |
-| `data` | Arquivos de dados: armas, tipos de infectado, companheiros, diálogos e itens |
+| `data` | Arquivos de dados: armas, tipos de infectado, companheiros, diálogos, itens e receitas |
 | `src/player` | O protagonista e a aparência provisória dele |
 | `src/camera` | Câmera que segue o personagem |
 | `src/world` | Sala de testes e obstáculos |

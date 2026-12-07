@@ -39,6 +39,12 @@ const THREAT_SPOT := Vector2(38.0, 12.0)
 const SUPPLIES_PATH := Vector2(24.0, 15.5)
 const REST_SPOT := Vector2(36.2, 15.5)
 const TAP_SPOT := Vector2(37.9, 15.5)
+## A cozinha da sala, junto à parede de cima: onde o protagonista fica diante da
+## geladeira, do armário, do fogão e do balcão, em metros.
+const FRIDGE_SPOT := Vector2(23.5, 2.6)
+const CUPBOARD_SPOT := Vector2(25.0, 2.6)
+const STOVE_SPOT := Vector2(26.5, 2.6)
+const COUNTER_SPOT := Vector2(28.0, 2.6)
 ## Distância do item em que o roteiro para para pegá-lo, em metros.
 const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
@@ -397,7 +403,66 @@ func _play_supplies(caio: Companion) -> void:
 	_player.survivor.injuries.clear()
 	caio.survivor.injuries.clear()
 	_player.health.restore_full()
-	await _walk_to(SUPPLIES_PATH, WALK_TOLERANCE)
+	await _play_kitchen()
+	_player.global_position = SUPPLIES_PATH * GameConfig.PX_PER_M
+	await _frames(20)
+
+
+# A cozinha da cena 1 (CR05, CR09 a CR11 e UI03): a geladeira e o armário dão os
+# ingredientes; no fogão, ovo com leite vira ovos mexidos e entra no catálogo; no balcão,
+# o ovo cru é recusado com uma fala; o Diário mostra o catálogo.
+func _play_kitchen() -> void:
+	_player.global_position = FRIDGE_SPOT * GameConfig.PX_PER_M
+	await _frames(20)
+	await _tap(InputScheme.INTERACT)
+	await _frames(20)
+	await _capture("cozinha_geladeira")
+	_player.global_position = CUPBOARD_SPOT * GameConfig.PX_PER_M
+	await _frames(10)
+	await _tap(InputScheme.INTERACT)
+	await _frames(10)
+	_player.global_position = STOVE_SPOT * GameConfig.PX_PER_M
+	await _frames(10)
+	await _capture("cozinha_aviso_do_fogao")
+	await _tap(InputScheme.INTERACT)
+	await _frames(4)
+	var crafting := _menus.crafting
+	if not crafting.is_open():
+		GameLog.warning("capturas", "O fogão não abriu a tela de crafting.")
+		return
+	await _capture("cozinha_fogao")
+	for id: StringName in [&"item_ovo", &"item_leite"]:
+		crafting.list().select_id(id)
+		await _tap_menu(MenuInput.ACCEPT)
+	await _capture("cozinha_mistura")
+	crafting.list().select_id(CraftingMenu.COMBINE)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("cozinha_ovos_mexidos")
+	await _tap_menu(MenuInput.BACK)
+	await _frames(30)
+	await _capture("cozinha_descoberta")
+	_player.global_position = COUNTER_SPOT * GameConfig.PX_PER_M
+	await _frames(10)
+	await _tap(InputScheme.INTERACT)
+	await _frames(4)
+	for id: StringName in [&"item_ovo", &"item_pao"]:
+		crafting.list().select_id(id)
+		await _tap_menu(MenuInput.ACCEPT)
+	crafting.list().select_id(CraftingMenu.COMBINE)
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("cozinha_ovo_cru")
+	await _tap_menu(MenuInput.BACK)
+	await _frames(4)
+	await _tap(InputScheme.CHARACTER)
+	await _frames(3)
+	for _try: int in CharacterMenu.Tab.size():
+		if _menus.character.current_tab() == CharacterMenu.Tab.JOURNAL:
+			break
+		await _tap_menu(InputScheme.MENU_TAB_NEXT)
+	await _capture("diario_catalogo")
+	await _tap(InputScheme.CHARACTER)
+	await _frames(4)
+	await _close_menus()
 
 
 # Alerta de ameaça (UI01): um infectado persegue o protagonista de fora da tela, e uma seta
@@ -428,6 +493,7 @@ func _close_menus() -> void:
 	GameLog.warning("capturas", "Um menu ficou aberto fora de hora; o roteiro o fechou.")
 	_menus.pause.close_menu()
 	_menus.character.close_menu()
+	_menus.crafting.close_menu()
 	await _frames(4)
 
 

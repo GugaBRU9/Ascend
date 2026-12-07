@@ -103,3 +103,20 @@ func _ids() -> PackedStringArray:
 
 func _on_dropped(item: ItemData, count: int, water: int, carrier: Survivor) -> void:
 	_dropped.append("%s x%d água %d de %s" % [item.id, count, water, carrier.display_name])
+
+
+func test_a_dish_can_be_eaten_but_does_not_heal() -> void:
+	var state := StoryState.new()
+	_actions.story = state
+	_you.health.damage(20.0)
+	_caio.backpack.add(ItemCatalog.find(&"ovo_frito"), 2)
+	_actions.fill(_list, 1, 0)
+	assert_true(_ids().has("comer"), "um prato pode ser comido")
+	assert_false(_ids().has("usar_0"), "mas não é usado em alguém")
+	assert_eq(_actions.run(ItemActions.EAT, 1, 0), "Comi: ovo frito", "o protagonista come")
+	assert_eq(_caio.backpack.count_of(&"ovo_frito"), 1, "uma unidade foi gasta")
+	assert_eq(_you.health.current, 80.0, "comer não recupera vida (SB04)")
+	assert_true(state.has_flag(ItemActions.ATE_FLAG), "a história lembra")
+	_you.backpack.add(ItemCatalog.find(&"ovo"))
+	_actions.fill(_list, 0, 0)
+	assert_false(_ids().has("comer"), "um ingrediente cru não é comido")

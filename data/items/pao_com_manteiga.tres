@@ -1,0 +1,15 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"pao_com_manteiga"
+display_name = "Pão com manteiga"
+description = "Pão com manteiga, sem fogo."
+category = 2
+tint = Color(0.88, 0.7, 0.4, 1)
+glyph = "PM"
+tags = PackedStringArray("pao")
+edible = true
+food_portions = 1

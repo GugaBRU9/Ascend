@@ -1,7 +1,7 @@
 class_name ItemActions
 extends RefCounted
-## As ações da aba Mochila sobre um item (UI03): usar em alguém do grupo, passar para
-## outra mochila, pôr num atalho de item rápido e largar.
+## As ações da aba Mochila sobre um item (UI03): usar em alguém do grupo, comer um prato
+## pronto, passar para outra mochila, pôr num atalho de item rápido e largar.
 ##
 ## Regra pura: monta a lista de ações do item marcado, com as que não valem apagadas e o
 ## motivo ao lado, e executa a escolhida. O protagonista é a pessoa 0 do grupo.
@@ -12,6 +12,9 @@ signal dropped(item: ItemData, count: int, water: int, owner: Survivor)
 const USE_PREFIX: String = "usar_"
 const PASS_PREFIX: String = "passar_"
 const QUICK: StringName = &"atalho"
+const EAT: StringName = &"comer"
+## Marca da história de quem já comeu algo que preparou.
+const ATE_FLAG: StringName = &"comeu"
 const DROP: StringName = &"largar"
 const NO_QUICK: String = "nenhum"
 const FULL: String = "mochila cheia"
@@ -21,6 +24,8 @@ var group: Array[Survivor] = []
 var quick_slots: QuickSlots
 ## Falso quando não há onde pôr um item largado: a ação aparece apagada.
 var can_drop: bool = true
+## Onde fica marcado que o protagonista comeu. Sem ela, comer só gasta o prato.
+var story: StoryState
 
 
 ## Monta em `list` as ações do item no espaço `slot` da mochila de `owner`. O(g), com g
@@ -32,6 +37,8 @@ func fill(list: MenuList, owner: int, slot: int) -> void:
 		return
 	var item := stack.item
 	var usable := _is_usable(item)
+	if item.edible:
+		list.add(EAT, "Comer")
 	for index: int in group.size() if usable else 0:
 		var plan := ItemUse.plan(item, group[index], group)
 		var id := StringName(USE_PREFIX + str(index))
@@ -57,12 +64,20 @@ func run(id: StringName, owner: int, slot: int, step: int = 1) -> String:
 	var stack := _stack(owner, slot)
 	if stack == null:
 		return ""
-	if id == DROP:
-		return _drop(stack, owner, slot)
-	if id == QUICK:
-		if quick_slots != null and owner == 0:
-			quick_slots.cycle(stack.item.id, step)
-		return ""
+	match id:
+		DROP:
+			return _drop(stack, owner, slot)
+		EAT:
+			return _eat(stack, owner, slot)
+		QUICK:
+			if quick_slots != null and owner == 0:
+				quick_slots.cycle(stack.item.id, step)
+			return ""
+	return _use_or_pass(stack, id, owner, slot)
+
+
+# Usar o item em alguém ("usar_2") ou passá-lo para outra mochila ("passar_1").
+func _use_or_pass(stack: ItemStack, id: StringName, owner: int, slot: int) -> String:
 	var backpack := group[owner].backpack
 	var target := _index_after(String(id), USE_PREFIX)
 	if target >= 0:
@@ -84,6 +99,19 @@ func _drop(stack: ItemStack, owner: int, slot: int) -> String:
 	group[owner].backpack.remove_at(slot, count)
 	dropped.emit(item, count, water, group[owner])
 	return "%s no chão" % item.display_name
+
+
+# Comer um prato não cura (SB04): gasta uma unidade e marca a história. Quem come é o
+# protagonista, de qualquer mochila do grupo.
+func _eat(stack: ItemStack, owner: int, slot: int) -> String:
+	if not stack.item.edible:
+		return ""
+	var dish_name := stack.item.display_name
+	if group[owner].backpack.remove_at(slot, 1) <= 0:
+		return ""
+	if story != null:
+		story.set_flag(ATE_FLAG)
+	return "Comi: %s" % dish_name.to_lower()
 
 
 func _stack(owner: int, slot: int) -> ItemStack:
