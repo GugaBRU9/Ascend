@@ -49,8 +49,16 @@ func path_of(slot: int) -> String:
 	return directory.path_join(SLOT_FILE % (slot + 1))
 
 
+## Diz se o espaço `slot` tem save. Se o jogo fechou no meio de uma troca e só sobrou a
+## cópia de segurança, ela volta a ser o save antes da resposta.
 func has(slot: int) -> bool:
-	return is_slot(slot) and FileAccess.file_exists(path_of(slot))
+	if not is_slot(slot):
+		return false
+	var path := path_of(slot)
+	if not FileAccess.file_exists(path) and FileAccess.file_exists(path + BACKUP_SUFFIX):
+		if DirAccess.rename_absolute(path + BACKUP_SUFFIX, path) != OK:
+			GameLog.error("save", "A cópia de segurança de %s não voltou." % path)
+	return FileAccess.file_exists(path)
 
 
 ## Lê o espaço `slot`. Devolve `null`, com o motivo em `problems`, se não há save legível.
@@ -68,11 +76,15 @@ func write(slot: int, game: SaveGame) -> String:
 	return _write_atomic(path_of(slot), JSON.stringify(game.to_dict(), "\t"))
 
 
-## Apaga o espaço `slot`. Devolve falso se não havia o que apagar ou se falhou.
+## Apaga o espaço `slot`, com a cópia de segurança, para ela não voltar no lugar dele.
+## Devolve falso se não havia o que apagar ou se falhou.
 func erase(slot: int) -> bool:
 	if not has(slot):
 		return false
-	return DirAccess.remove_absolute(path_of(slot)) == OK
+	var path := path_of(slot)
+	if FileAccess.file_exists(path + BACKUP_SUFFIX):
+		DirAccess.remove_absolute(path + BACKUP_SUFFIX)
+	return DirAccess.remove_absolute(path) == OK
 
 
 ## O espaço salvo por último, pela data gravada nele, ou -1.

@@ -27,6 +27,20 @@ func test_write_read_and_erase() -> void:
 	assert_eq(_store.write(5, _game(1, 1)), "Espaço inválido.", "só existem 3 espaços")
 
 
+# Se o jogo fechou depois de o save antigo virar cópia e antes de o novo tomar o lugar, a
+# cópia volta; e apagar o espaço leva a cópia junto, para ela não ressuscitar o save.
+func test_a_lone_backup_comes_back() -> void:
+	_store.write(0, _game(100, 2))
+	var path := _store.path_of(0)
+	DirAccess.rename_absolute(path, path + SaveStore.BACKUP_SUFFIX)
+	assert_true(_store.has(0), "a cópia de segurança volta a ser o save")
+	assert_eq(_store.read(0, PackedStringArray()).saved_at, 100, "com o que tinha")
+	_write_text(path + SaveStore.BACKUP_SUFFIX, "{}")
+	assert_true(_store.erase(0), "apaga")
+	assert_false(_store.has(0), "e a cópia não volta no lugar")
+	assert_false(FileAccess.file_exists(path + SaveStore.BACKUP_SUFFIX), "nem sobra")
+
+
 func test_latest_is_the_newest_save() -> void:
 	assert_eq(_store.latest(), -1, "sem saves, nenhum")
 	_store.write(0, _game(300, 1))

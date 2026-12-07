@@ -155,8 +155,10 @@ func _run(id: StringName) -> void:
 		ERASE:
 			if not _confirmed_twice(id):
 				return
-			Session.store.erase(slot)
-			_feedback.text = "Espaço %d apagado." % (slot + 1)
+			var erased := Session.store.erase(slot)
+			_feedback.text = (
+				"Espaço %d apagado." % (slot + 1) if erased else "Não foi possível apagar."
+			)
 			_show_list()
 		_:
 			var target := _number_after(id, TARGET_PREFIX)
