@@ -1,0 +1,188 @@
+[gd_scene load_steps=10 format=3]
+
+[ext_resource type="Script" path="res://src/places/rua_de_casa_cerco.gd" id="1_rua_de_casa_"]
+[ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/noise/noise_source.gd" id="4_noise_source"]
+[ext_resource type="Script" path="res://src/noise/noise_source_visual.gd" id="5_noise_source"]
+[ext_resource type="Script" path="res://src/world/exit.gd" id="6_exit"]
+[ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="7_point_of_int"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="8_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="9_world_label"]
+
+[node name="RuaDeCasaCerco" type="Node2D"]
+script = ExtResource("1_rua_de_casa_")
+place_id = &"rua_de_casa_cerco"
+place_name = "Rua de casa"
+peaceful = false
+size_m = Vector2(32, 12)
+
+[node name="Manha" type="CanvasModulate" parent="."]
+color = Color(0.9137, 0.902, 0.8627, 1)
+
+[node name="Chao" type="Node2D" parent="."]
+
+[node name="Calcada" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 0)
+size_m = Vector2(32, 5)
+look = 3
+
+[node name="Rua" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 160)
+size_m = Vector2(32, 5)
+look = 4
+
+[node name="CalcadaDaFrente" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 320)
+size_m = Vector2(32, 2)
+look = 3
+
+[node name="Canteiro" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(390.4, 115.2)
+size_m = Vector2(1.6, 1.4)
+look = 6
+
+[node name="Canteiro2" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(838.4, 115.2)
+size_m = Vector2(1.6, 1.4)
+look = 6
+
+[node name="Bordas" type="Node2D" parent="."]
+
+[node name="Predio" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(512, 16)
+size_m = Vector2(32, 1)
+look = 7
+
+[node name="PrediosDaFrente" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(512, 368)
+size_m = Vector2(32, 1)
+look = 7
+
+[node name="FimEsquerda" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(-4.8, 192)
+size_m = Vector2(0.3, 12)
+look = 5
+
+[node name="FimDireita" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(1028.8, 192)
+size_m = Vector2(0.3, 12)
+look = 5
+
+[node name="Moveis" type="Node2D" parent="."]
+
+[node name="Portaria" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(128, 33.6)
+size_m = Vector2(1.4, 0.1)
+look = 1
+
+[node name="Arvore1" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(416, 137.6)
+size_m = Vector2(0.8, 0.8)
+look = 4
+
+[node name="Arvore2" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(864, 137.6)
+size_m = Vector2(0.8, 0.8)
+look = 4
+
+[node name="Abrigo" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(704, 54.4)
+size_m = Vector2(3.2, 0.3)
+look = 5
+
+[node name="CarroParado" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(256, 188.8)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="CarroDaFrente" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(544, 291.2)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="CarroBatido" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(768, 230.4)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="Lixeira" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(480, 51.2)
+size_m = Vector2(0.8, 0.8)
+look = 2
+
+[node name="Pontos" type="Node2D" parent="."]
+
+[node name="Tiros" type="Node2D" parent="Pontos"]
+script = ExtResource("4_noise_source")
+position = Vector2(1011.2, 236.8)
+radius_m = 60
+duration = 4
+
+[node name="Anel" type="Node2D" parent="Pontos/Tiros"]
+script = ExtResource("5_noise_source")
+
+[node name="Portao" type="Area2D" parent="Pontos"]
+script = ExtResource("6_exit")
+position = Vector2(128, 48)
+prompt = "Entrar pelo portão"
+target_place = &"predio_cerco"
+target_entry = &"escada"
+leave_comment = "Aberto. Alguém saiu e não fechou."
+
+[node name="CarroEmChamas" type="Node2D" parent="Pontos"]
+script = ExtResource("7_point_of_int")
+position = Vector2(768, 230.4)
+prompt = "Olhar o carro"
+comment = "Só fumaça agora."
+
+[node name="Entradas" type="Node2D" parent="."]
+
+[node name="Inicio" type="Marker2D" parent="Entradas"]
+script = ExtResource("8_entry_point")
+position = Vector2(979.2, 51.2)
+entry_id = &"inicio"
+
+[node name="Beco" type="Marker2D" parent="Entradas"]
+script = ExtResource("8_entry_point")
+position = Vector2(979.2, 51.2)
+entry_id = &"beco"
+
+[node name="Portaria" type="Marker2D" parent="Entradas"]
+script = ExtResource("8_entry_point")
+position = Vector2(128, 73.6)
+entry_id = &"portaria"
+
+[node name="Esquina" type="Marker2D" parent="Entradas"]
+script = ExtResource("8_entry_point")
+position = Vector2(979.2, 96)
+entry_id = &"esquina"
+
+[node name="Nomes" type="Node2D" parent="."]
+
+[node name="PontoDeOnibus" type="Label" parent="Nomes"]
+script = ExtResource("9_world_label")
+position = Vector2(659.2, 32)
+text = "Ponto de ônibus"
+
+[node name="Portaria" type="Label" parent="Nomes"]
+script = ExtResource("9_world_label")
+position = Vector2(105.6, 35.2)
+text = "Portaria"

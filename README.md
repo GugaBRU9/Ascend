@@ -50,7 +50,7 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
    permadeath, apaga o save. Os saves podem ser exportados e importados por uma pasta,
    sem internet.
 
-10. Prólogo jogável, em andamento. Prontas as cenas 1 a 9:
+10. Prólogo jogável, em andamento. Prontas as cenas 1 a 11, o prólogo inteiro:
     - Cena 1, o apartamento: o crafting do café da manhã.
     - Cena 2, o caminho: a conversa com a Dona Zélia, com escolha, e o ônibus que chega
       ao ponto.
@@ -76,8 +76,14 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
     - Cena 9, a farmácia: o corredor e a rua de manhã (três infectados no ponto, pelo
       outro lado), a coleta com mochilas limitadas, os saqueadores (entregar uma mochila,
       negociar, com a confiança do Caio decidindo o que levam, ou resistir, que traz a
-      horda mais cedo e maior), a fuga pelo estoque e o Caio arranhado no beco. A saída do
-      beco fecha o trecho jogável por enquanto.
+      horda mais cedo e maior), a fuga pelo estoque e o Caio arranhado no beco.
+    - Cena 10, o cerco: contra o fluxo de infectados na rua de casa, a porta do 202, a
+      geladeira de volta na porta, a cura com o que sobrou (sem remédio, o ferimento
+      fica), a conversa do Caio, o portão que cede, o surto contra a Dona Zélia (câmera
+      lenta, o protagonista mais rápido) e a escada segurada contra a horda.
+    - Cena 11, o terraço: a cidade vista do alto, o anoitecer e a mancha no braço, que abre
+      a tela de evolução pela primeira vez. O fim do prólogo fecha o trecho jogável por
+      enquanto; o bairro aberto vem a seguir.
 
 O jogo abre no menu principal. "Novo jogo" começa o prólogo no apartamento, às 6h40 do
 dia 0: a tela abre no escuro, com a data, e o objetivo é tomar café da manhã. Comer algo

@@ -1,6 +1,6 @@
 class_name PlaceTour
 extends RefCounted
-## A parte do roteiro de capturas que passa pelos lugares do prólogo (cenas 1 a 9), um de
+## A parte do roteiro de capturas que passa pelos lugares do prólogo (cenas 1 a 11), um de
 ## cada vez, como numa partida nova. Fica fora do roteiro da sala de testes para cada
 ## arquivo ter um assunto só.
 ##
@@ -38,6 +38,12 @@ const KITCHEN_VIEW_SPOT := Vector2(13.5, 3.0)
 const MORNING_HALL_SCENE: PackedScene = preload("res://src/places/predio_manha.tscn")
 const MORNING_STREET_SCENE: PackedScene = preload("res://src/places/rua_de_casa_manha.tscn")
 const PHARMACY_SCENE: PackedScene = preload("res://src/places/farmacia.tscn")
+const SIEGE_STREET_SCENE: PackedScene = preload("res://src/places/rua_de_casa_cerco.tscn")
+const SIEGE_HOME_SCENE: PackedScene = preload("res://src/places/apartamento_cerco.tscn")
+const SURGE_HALL_SCENE: PackedScene = preload("res://src/places/predio_surto.tscn")
+const ROOF_SCENE: PackedScene = preload("res://src/places/terraco.tscn")
+## A Dona Zélia agarra o braço e o surto começa, com folga.
+const SURGE_START: int = 520
 ## A caminhonete chega e os saqueadores entram, com folga.
 const LOOTERS_ARRIVAL: int = 300
 
@@ -252,6 +258,53 @@ func _capture_first_night() -> void:
 	await _frames.call(40)
 	await _capture.call("beco")
 	alley.queue_free()
+	await _frames.call(2)
+	await _capture_siege()
+
+
+# As cenas 10 e 11: contra o fluxo, a conversa do Caio, o surto e o terraço ao anoitecer.
+func _capture_siege() -> void:
+	var street := SIEGE_STREET_SCENE.instantiate() as GameLevel
+	_host.add_child(street)
+	await _frames.call(10)
+	_move_player(street, Vector2(16.0, 1.6))
+	await _frames.call(90)
+	await _capture.call("contra_o_fluxo")
+	street.queue_free()
+	await _frames.call(2)
+	Story.state.set_flag(&"marco_geladeira")
+	var home := SIEGE_HOME_SCENE.instantiate() as GameLevel
+	_host.add_child(home)
+	await _frames.call(120)
+	await _capture.call("fala_logo")
+	home.queue_free()
+	await _frames.call(2)
+	var hall := SURGE_HALL_SCENE.instantiate() as GameLevel
+	_host.add_child(hall)
+	await _frames.call(10)
+	(hall.piece("PertoDaZelia") as TriggerZone).entered.emit(hall.player)
+	await _frames.call(SURGE_START)
+	await _capture.call("surto")
+	hall.queue_free()
+	await _frames.call(2)
+	Engine.time_scale = 1.0
+	Story.state.set_flag(&"marco_terraco")
+	var roof := ROOF_SCENE.instantiate() as GameLevel
+	_host.add_child(roof)
+	await _frames.call(10)
+	_move_player(roof, Vector2(10.0, 13.0))
+	await _frames.call(60)
+	await _capture.call("terraco")
+	roof.queue_free()
+	await _frames.call(2)
+	Story.state.set_flag(&"marco_anoitecer")
+	var night := ROOF_SCENE.instantiate() as GameLevel
+	_host.add_child(night)
+	await _frames.call(10)
+	_move_player(night, Vector2(11.0, 9.0))
+	await _frames.call(30)
+	await _capture.call("terraco_noite")
+	night.queue_free()
 	await _frames.call(2)
 
 

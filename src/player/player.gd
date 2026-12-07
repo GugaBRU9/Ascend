@@ -55,6 +55,8 @@ const COMBAT_RANGE_M: float = 12.0
 ## Folga, em pixels, para continuar empurrando um móvel em que ele já está encostado.
 const PUSH_CONTACT_PX: float = 4.0
 const LEVEL_NOTICE: String = "Nível %d: +%d pontos"
+## O maior acelerado que o surto pode dar.
+const MAX_SURGE_SCALE: float = 4.0
 
 @export var tuning: MovementTuning
 @export var combat: CombatTuning
@@ -98,6 +100,14 @@ var evolution: EvolutionState
 var evolution_bonuses: EvolutionBonuses = EvolutionBonuses.new()
 ## As recargas das 2 habilidades e a Disparada em curso (CB07).
 var abilities: AbilityRuntime = AbilityRuntime.new()
+## O surto da cena 10: com o mundo em câmera lenta, o protagonista acelera na mesma medida.
+## 1 é o normal; 2 deixa o movimento, os golpes e a recarga da esquiva duas vezes mais
+## rápidos no tempo do jogo.
+var surge_scale: float = 1.0:
+	set(value):
+		surge_scale = clampf(value, 1.0, MAX_SURGE_SCALE)
+		if _attack != null:
+			_apply_modifiers()
 
 var _movement: MovementModel
 var _dodge: DodgeModel
@@ -684,16 +694,18 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 # Os ferimentos (SB05) e o engaste (CR01) mudam as mesmas escalas: elas se multiplicam.
 func _apply_modifiers() -> void:
 	var evo := evolution_bonuses
+	var surge := 1.0 / surge_scale
 	_dodge.recharge_time_scale = (
 		survivor.injuries.dodge_recharge_scale()
 		* gear.dodge_recharge_scale()
 		* evo.dodge_recharge_scale
+		* surge
 	)
 	_attack.damage_scale = (
 		survivor.injuries.attack_damage_scale() * gear.damage_scale() * evo.damage_scale
 	)
-	_attack.charge_time_scale = survivor.injuries.charge_time_scale()
-	_attack.recovery_time_scale = gear.recovery_time_scale() * evo.recovery_time_scale
+	_attack.charge_time_scale = survivor.injuries.charge_time_scale() * surge
+	_attack.recovery_time_scale = gear.recovery_time_scale() * evo.recovery_time_scale * surge
 
 
 func _on_evolution_changed() -> void:
@@ -728,6 +740,7 @@ func _mode_speed() -> float:
 		* gear.move_scale()
 		* evolution_bonuses.move_scale
 		* abilities.move_scale()
+		* surge_scale
 	)
 
 

@@ -44,7 +44,7 @@ const BASIN_PORTIONS: int = 3
 const KNOCK_INTERVAL: float = 3.5
 const DAY_LIGHT := Color(1.0, 1.0, 1.0)
 const DUSK_LIGHT := Color(0.86, 0.74, 0.62)
-const NIGHT_LIGHT := Color(0.34, 0.37, 0.55)
+const NIGHT_LIGHT := Color(0.44, 0.47, 0.64)
 const DAWN_LIGHT := Color(0.93, 0.86, 0.78)
 ## Onde cada móvel fica com a barricada pronta (para quem carrega o save depois dela) e
 ## onde fica depois de desfeita, de manhã.

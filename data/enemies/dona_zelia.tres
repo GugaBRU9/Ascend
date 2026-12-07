@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="InfectedData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/enemies/infected_data.gd" id="1_infected"]
+
+[resource]
+script = ExtResource("1_infected")
+display_name = "Dona Zélia"
+max_health = 45.0
+chase_speed = 4.0
+attack_windup = 0.6
+attack_damage = 12.0
+downed_time = 2.5
+experience = 20

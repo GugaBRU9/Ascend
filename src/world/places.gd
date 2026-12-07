@@ -23,6 +23,11 @@ const SCENES: Dictionary = {
 	&"predio_manha": "res://src/places/predio_manha.tscn",
 	&"rua_de_casa_manha": "res://src/places/rua_de_casa_manha.tscn",
 	&"farmacia": "res://src/places/farmacia.tscn",
+	&"rua_de_casa_cerco": "res://src/places/rua_de_casa_cerco.tscn",
+	&"predio_cerco": "res://src/places/predio_cerco.tscn",
+	&"apartamento_cerco": "res://src/places/apartamento_cerco.tscn",
+	&"predio_surto": "res://src/places/predio_surto.tscn",
+	&"terraco": "res://src/places/terraco.tscn",
 	&"sala_de_testes": "res://src/world/test_arena.tscn",
 }
 

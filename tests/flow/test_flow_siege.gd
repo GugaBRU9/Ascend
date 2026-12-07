@@ -1,0 +1,159 @@
+extends FlowCase
+## As cenas 10 e 11: contra o fluxo, a porta do 202, a geladeira, a cura com o que sobrou,
+## a conversa do Caio, o cerco, o surto contra a Dona Zélia, a escada e o terraço até a
+## mancha abrir a tela de evolução.
+
+const STREET: PackedScene = preload("res://src/places/rua_de_casa_cerco.tscn")
+const HALL: PackedScene = preload("res://src/places/predio_cerco.tscn")
+const HOME: PackedScene = preload("res://src/places/apartamento_cerco.tscn")
+const SURGE_HALL: PackedScene = preload("res://src/places/predio_surto.tscn")
+const ROOF: PackedScene = preload("res://src/places/terraco.tscn")
+const HOME_SCRIPT: GDScript = preload("res://src/places/apartamento_cerco.gd")
+## O cerco sem controle: cinco falas na janela e o escuro, com folga.
+const SIEGE_FRAMES: int = 60 * 18
+## A Dona Zélia vem, agarra o braço e o surto começa (parte em câmera lenta), com folga.
+const GRAB_FRAMES: int = 60 * 9
+## O anoitecer e o braço, com folga.
+const NIGHT_FRAMES: int = 60 * 20
+const ARM_FRAMES: int = 60 * 15
+
+
+func test_against_the_flow_to_the_open_gate() -> void:
+	_party_flags()
+	var level := open_level(STREET)
+	await frames(2)
+	assert_true(level.flow().alive() >= 6, "a rua já está cheia deles")
+	assert_eq(Story.objective.id, &"voltar_para_casa", "o objetivo é voltar")
+	var gate := level.piece("Portao") as Exit
+	assert_eq(gate.target_place, &"predio_cerco", "o portão aberto leva à escada")
+	assert_true(gate.is_open(), "alguém saiu e não fechou")
+	var before := level.flow().size()
+	await frames(60 * 3)
+	assert_true(level.flow().size() > before, "o fluxo não para")
+	assert_true((level.piece("Tiros") as NoiseSource).is_active(), "puxados pelos tiros")
+
+
+func test_the_202_door_says_no() -> void:
+	_party_flags()
+	var level := open_level(HALL)
+	await frames(2)
+	assert_eq((level.piece("Porta202") as PointOfInterest).comment, "Não.", "não")
+	var door := level.piece("PortaDoApartamento") as Exit
+	assert_eq(door.target_place, &"apartamento_cerco", "a porta de casa")
+
+
+func test_fridge_healing_talk_and_siege() -> void:
+	_party_flags()
+	var level := open_level(HOME)
+	await frames(2)
+	var caio := level.party.member(&"caio")
+	caio.survivor.injuries.add(Injury.Kind.SCRATCH)
+	var pack := level.player.survivor.backpack
+	pack.add(ItemCatalog.find(&"soro"))
+	pack.add(ItemCatalog.find(&"atadura"))
+	assert_eq(level.stage(), HOME_SCRIPT.Stage.BARRICADE, "primeiro a geladeira")
+	var fridge := level.piece("Geladeira") as PushableFurniture
+	var barricade: Barricade = level.barricade()
+	fridge.global_position = barricade.global_position + Vector2(48.0, 0.0)
+	fridge.moved.emit()
+	assert_eq(level.stage(), HOME_SCRIPT.Stage.HEAL, "a geladeira na porta, a cura")
+	assert_eq(Story.objective.id, &"tratar_o_grupo", "o objetivo é tratar o grupo")
+	var used := ItemUse.apply(
+		ItemCatalog.find(&"soro"), pack, caio.survivor, level.party.survivors()
+	)
+	assert_eq(used.effect, ItemUse.Effect.TREAT, "soro e atadura no arranhão do Caio")
+	await frames(60 * 2)
+	assert_true(Story.state.has_flag(&"marco_curativos"), "tratado o que dava")
+	assert_true(level.dialogue_box.is_open(), '"Fala logo. Que eu vou virar."')
+	await finish_dialogue(level, 1)
+	assert_true(Story.state.chose(&"caio_virar", &"tosse"), "a escolha fica na história")
+	assert_true(Story.state.has_flag(&"plano_do_terraco"), "a Lia propõe o terraço")
+	await frames(SIEGE_FRAMES)
+	assert_true(Story.state.has_flag(&"marco_cerco"), "o portão cede")
+	var door := level.piece("PortaDeSaida") as Exit
+	assert_true(door.is_open(), "a porta abre")
+	assert_eq(door.target_place, &"predio_surto", "para o corredor")
+	assert_true(level.cutscene.has_control(), "e o controle volta")
+
+
+func test_without_medicine_the_wound_stays() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_geladeira")
+	var level := open_level(HOME)
+	level.player.survivor.injuries.add(Injury.Kind.STRAINED_BACK)
+	await frames(2)
+	assert_eq(level.stage(), HOME_SCRIPT.Stage.TALK, "sem remédio, a cura passa direto")
+	assert_true(level.player.survivor.injuries.has(Injury.Kind.STRAINED_BACK), "o ferimento fica")
+	await frames(90)
+	assert_true(level.dialogue_box.is_open(), "e a conversa vem")
+
+
+func test_the_surge_against_zelia_and_the_stairs() -> void:
+	_party_flags()
+	var level := open_level(SURGE_HALL)
+	await frames(2)
+	assert_false(level.player.combat_enabled, "ainda é a Dona Zélia")
+	(level.piece("PertoDaZelia") as TriggerZone).entered.emit(level.player)
+	await frames(GRAB_FRAMES)
+	assert_true(Story.state.has_flag(&"surto"), "ela agarra o braço em cima da mancha")
+	assert_almost(Engine.time_scale, Surge.WORLD_SCALE, "a tela em câmera lenta", 0.001)
+	assert_true(level.player.surge_scale > 2.0, "o protagonista mais rápido do que nunca")
+	assert_true(level.player.combat_enabled, "desta vez o ataque funciona")
+	var zelia: Infected = level.zelia()
+	assert_true(zelia != null, "ela vira")
+	zelia.take_damage(1000.0)
+	await frames(2)
+	assert_true(Story.state.has_flag(&"marco_surto"), "é um marco")
+	assert_true(level.holding(), "segurar a escada")
+	assert_eq(Story.objective.id, &"segurar_a_escada", "enquanto eles sobem")
+	assert_false(level.party.member(&"caio").fights, "o Caio sobe, não luta")
+	var exit := level.piece("EscadaDoTerraco") as Exit
+	assert_false(exit.is_open(), "a escada do terraço espera")
+	level.call("_on_held")
+	assert_true(exit.is_open(), '"Vem!"')
+	level.queue_free()
+	await frames(2)
+	assert_almost(Engine.time_scale, 1.0, "o surto acaba com a cena", 0.001)
+
+
+func test_the_roof_views_bring_the_night() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_terraco")
+	var level := open_level(ROOF)
+	await frames(2)
+	assert_eq(Story.objective.id, &"ver_a_cidade", "ver o tamanho do que aconteceu")
+	for view_name: String in ["PortaDeFerro", "Centro", "Mineirao", "Lagoa", "Ruas", "Oeste"]:
+		(level.piece(view_name) as PointOfInterest).examined.emit(level.player)
+	level.talk("lia_terraco")
+	await frames(2)
+	await finish_dialogue(level)
+	assert_false(level.is_night(), "falta um ponto")
+	(level.piece("Sul") as PointOfInterest).examined.emit(level.player)
+	assert_true(level.is_night(), "visto tudo, escurece")
+	await frames(NIGHT_FRAMES)
+	assert_true(Story.state.has_flag(&"marco_anoitecer"), "é um marco")
+	assert_true((level.piece("Braco") as Interactable).enabled, "só sobra o braço")
+	assert_eq(Story.objective.id, &"olhar_o_braco", "o objetivo é o braço")
+
+
+func test_the_stain_opens_the_evolution_screen() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_terraco")
+	Story.state.set_flag(&"marco_anoitecer")
+	var level := open_level(ROOF)
+	await frames(2)
+	(level.piece("Braco") as Interactable).interact(level.player)
+	await frames(ARM_FRAMES)
+	assert_true(Story.state.has_flag(&"prologo_concluido"), "o prólogo acaba")
+	var menu := level.menus.character
+	assert_true(menu.is_open(), "a tela de evolução abre pela primeira vez")
+	assert_eq(menu.current_tab(), CharacterMenu.Tab.EVOLUTION, "na aba Evolução")
+	assert_true(level.player.evolution.unspent() > 0, "com pontos para distribuir")
+	menu.close_menu()
+	await frames(60 * 7)
+	assert_eq(level.cutscene.title_text(), "Fim do trecho jogável", "depois, o bairro")
+
+
+func _party_flags() -> void:
+	Story.state.set_flag(&"grupo_caio")
+	Story.state.set_flag(&"grupo_lia")

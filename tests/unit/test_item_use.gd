@@ -64,6 +64,18 @@ func test_a_burn_takes_the_ointment_and_nothing_else() -> void:
 	assert_true(_caio.injuries.is_empty(), "e a queimadura sai")
 
 
+func test_treatable_injuries_count_what_the_backpacks_can_treat() -> void:
+	_you.injuries.add(Injury.Kind.STRAINED_BACK)
+	_caio.injuries.add(Injury.Kind.SCRATCH)
+	assert_eq(ItemUse.treatable_injuries(_group), 0, "sem remédio, nada tem tratamento")
+	_caio.backpack.add(_item(&"soro"))
+	assert_eq(ItemUse.treatable_injuries(_group), 0, "o arranhão pede soro e atadura")
+	_you.backpack.add(_item(&"atadura"))
+	assert_eq(ItemUse.treatable_injuries(_group), 1, "juntos, em mochilas diferentes, valem")
+	_you.backpack.add(_item(&"anti_inflamatorio"))
+	assert_eq(ItemUse.treatable_injuries(_group), 2, "e as costas, com o anti-inflamatório")
+
+
 func test_healing_item_restores_life_up_to_the_maximum() -> void:
 	var bandage := _item(&"curativo")
 	_you.backpack.add(bandage, 3)

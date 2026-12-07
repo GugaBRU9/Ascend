@@ -119,6 +119,28 @@ static func _plan_treatment(
 	return false
 
 
+## Quantos ferimentos do grupo ainda têm tratamento com o que está nas mochilas (a cura da
+## cena 10 acaba quando não sobra nenhum). O(p·f·a·i), tudo pequeno.
+static func treatable_injuries(group: Array[Survivor]) -> int:
+	var count := 0
+	for person: Survivor in group:
+		if person == null:
+			continue
+		for kind: Injury.Kind in person.injuries.kinds():
+			for option: PackedStringArray in Injury.treatments(kind):
+				if _group_has_all(option, group):
+					count += 1
+					break
+	return count
+
+
+static func _group_has_all(item_ids: PackedStringArray, group: Array[Survivor]) -> bool:
+	for item_id: String in item_ids:
+		if _group_count(StringName(item_id), group) < 1:
+			return false
+	return true
+
+
 static func _no_use_reason(item: ItemData) -> String:
 	if item.water_portions > 0 or item.food_portions > 0:
 		return "Gasto ao descansar."

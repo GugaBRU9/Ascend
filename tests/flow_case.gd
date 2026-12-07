@@ -41,6 +41,8 @@ func end_flow() -> void:
 	# as opções mudadas, para o seguinte.
 	GamePause.reset()
 	tree.paused = false
+	# Nem em câmera lenta (o surto da cena 10).
+	Engine.time_scale = 1.0
 	Settings.restore_defaults()
 	Story.reset()
 	Session.reset()
