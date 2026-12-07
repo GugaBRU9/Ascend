@@ -11,6 +11,10 @@ const SCENES: Dictionary = {
 	&"apartamento": "res://src/places/apartamento.tscn",
 	&"predio": "res://src/places/predio.tscn",
 	&"rua_de_casa": "res://src/places/rua_de_casa.tscn",
+	&"instituto": "res://src/places/instituto.tscn",
+	&"sala_de_prova": "res://src/places/sala_de_prova.tscn",
+	&"instituto_queda": "res://src/places/instituto_queda.tscn",
+	&"estacionamento": "res://src/places/estacionamento.tscn",
 	&"sala_de_testes": "res://src/world/test_arena.tscn",
 }
 

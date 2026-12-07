@@ -125,7 +125,7 @@ func test_dona_zelia_talks_once_with_two_answers() -> void:
 	assert_eq(lines.size(), 1, "só uma fala curta")
 
 
-func test_the_bus_comes_to_the_stop_and_boarding_ends_the_stretch() -> void:
+func test_the_bus_comes_to_the_stop_and_takes_the_group_to_campus() -> void:
 	var street := _open(STREET)
 	await frames(1)
 	var board := street.piece("Embarcar") as Interactable
@@ -138,10 +138,25 @@ func test_the_bus_comes_to_the_stop_and_boarding_ends_the_stretch() -> void:
 	assert_almost(bus.position.x / GameConfig.PX_PER_M, 22.0, "o ônibus para no ponto", 0.05)
 	assert_true(board.enabled, "e dá para embarcar")
 	assert_eq(Story.objective.id, &"embarcar", "o objetivo vira embarcar")
+	var asked: Array[StringName] = []
+	street.place_change_requested.connect(
+		func(place: StringName, _entry: StringName) -> void: asked.append(place)
+	)
 	board.interact(street.player)
-	await frames(70)
 	assert_true(Story.state.has_flag(&"pegou_onibus"), "embarcou")
-	assert_false(street.cutscene.has_control(), "a cena acaba sem controle")
+	assert_eq(asked, [&"instituto"] as Array[StringName], "e o ônibus leva ao instituto")
+	var pending := Session.peek_pending()
+	assert_true(pending != null and pending.level_id == &"instituto", "com o grupo como está")
+	board.interact(street.player)
+	assert_eq(asked.size(), 1, "embarcar de novo não pede outra viagem")
+
+
+func test_a_missing_place_ends_the_playable_stretch() -> void:
+	var street := _open(STREET)
+	await frames(1)
+	street.end_of_stretch("avenida")
+	await frames(70)
+	assert_false(street.cutscene.has_control(), "o trecho acaba sem controle")
 	assert_eq(street.cutscene.title_text(), "Fim do trecho jogável", "com o aviso do fim")
 
 
@@ -166,5 +181,6 @@ func test_a_limited_tap_runs_dry() -> void:
 
 func _open(scene: PackedScene) -> GameLevel:
 	var level := scene.instantiate() as GameLevel
+	level.acts_on_travel = false
 	world.add_child(level)
 	return level

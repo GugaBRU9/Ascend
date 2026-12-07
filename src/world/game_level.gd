@@ -15,6 +15,8 @@ extends Node2D
 
 ## Emitido quando um diálogo aberto por `talk` termina.
 signal dialogue_finished(dialogue_id: StringName)
+## Emitido quando o grupo parte para outro lugar, antes de a cena trocar.
+signal place_change_requested(place: StringName, entry: StringName)
 
 const PLAYER_SCENE: PackedScene = preload("res://src/player/player.tscn")
 const COMPANION_PATHS: Dictionary = {
@@ -43,6 +45,9 @@ const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 ## Lugar de paz (em casa, na faculdade, antes do clarão): o protagonista não ataca.
 @export var peaceful: bool = false
 
+## Desligado nos testes, para a troca de lugar só preparar o save e avisar, sem trocar a
+## cena de quem roda os testes.
+var acts_on_travel: bool = true
 var player: Player
 var camera: FollowCamera
 var enemies: EnemyField
@@ -107,6 +112,9 @@ func go_to(place: StringName, entry: StringName = EntryPoint.START) -> bool:
 		return false
 	_changing_place = true
 	Session.hand_over(director.capture_for_travel(place, entry))
+	place_change_requested.emit(place, entry)
+	if not acts_on_travel:
+		return true
 	var error := get_tree().change_scene_to_file(path)
 	if error != OK:
 		_changing_place = false

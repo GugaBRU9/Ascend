@@ -1,0 +1,16 @@
+{
+  "id": "abel_bom_dia",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [{"speaker": "Abel", "text": "Bom dia. Celulares na mochila. Mochilas na frente. Esperanças na porta."}],
+      "choices": [
+        {"id": "aposentar", "text": "O senhor vai se aposentar?", "next": "aposentar"},
+        {"id": "bom_dia", "text": "Bom dia, professor."}
+      ]
+    },
+    "aposentar": {
+      "lines": [{"speaker": "Abel", "text": "Este ano. Como nos últimos quatro."}]
+    }
+  }
+}

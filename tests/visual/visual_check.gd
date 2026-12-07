@@ -14,6 +14,15 @@ const MAIN_MENU_SCENE: PackedScene = preload("res://src/menus/main_menu.tscn")
 const APARTMENT_SCENE: PackedScene = preload("res://src/places/apartamento.tscn")
 const BUILDING_SCENE: PackedScene = preload("res://src/places/predio.tscn")
 const STREET_SCENE: PackedScene = preload("res://src/places/rua_de_casa.tscn")
+const INSTITUTE_SCENE: PackedScene = preload("res://src/places/instituto.tscn")
+const EXAM_SCENE: PackedScene = preload("res://src/places/sala_de_prova.tscn")
+const COLLAPSE_SCENE: PackedScene = preload("res://src/places/instituto_queda.tscn")
+const PARKING_SCENE: PackedScene = preload("res://src/places/estacionamento.tscn")
+## Quadros até a abertura da cena 4 terminar e até o resgate acabar, com folga.
+const COLLAPSE_OPENING: int = 440
+const RESCUE_TIME: int = 400
+const CRAWL_SPOT := Vector2(21.0, 12.2)
+const PARKING_OPENING: int = 260
 ## Quadros até a abertura de cada lugar terminar, com folga.
 const APARTMENT_OPENING: int = 280
 const BUILDING_OPENING: int = 170
@@ -228,6 +237,46 @@ func _capture_places() -> void:
 	await _frames(BUS_ARRIVAL)
 	await _capture("rua_onibus")
 	street.queue_free()
+	await _frames(2)
+	await _capture_campus()
+
+
+# As cenas 3 a 5: o Caio na porta do instituto, a sala de prova, o clarão e o desabamento
+# (o resgate, o primeiro infectado, os escombros) e o estacionamento de céu amarelo.
+func _capture_campus() -> void:
+	var institute := INSTITUTE_SCENE.instantiate() as GameLevel
+	add_child(institute)
+	await _frames(BUILDING_OPENING)
+	await _capture("instituto")
+	institute.queue_free()
+	await _frames(2)
+	Story.state.set_flag(&"grupo_caio")
+	var exam := EXAM_SCENE.instantiate() as GameLevel
+	add_child(exam)
+	await _frames(30)
+	await _capture("sala_de_prova")
+	exam.queue_free()
+	await _frames(2)
+	var collapse := COLLAPSE_SCENE.instantiate() as GameLevel
+	add_child(collapse)
+	await _frames(150)
+	await _capture("clarao")
+	await _frames(COLLAPSE_OPENING - 150)
+	await _capture("sala_destruida")
+	collapse.call("rescue_now", 1)
+	await _frames(RESCUE_TIME)
+	await _capture("resgate")
+	_move_player(collapse, CRAWL_SPOT)
+	await _frames(20)
+	await _capture("escombros")
+	collapse.queue_free()
+	await _frames(2)
+	Story.state.set_flag(&"grupo_lia")
+	var parking := PARKING_SCENE.instantiate() as GameLevel
+	add_child(parking)
+	await _frames(PARKING_OPENING)
+	await _capture("estacionamento")
+	parking.queue_free()
 	await _frames(2)
 
 

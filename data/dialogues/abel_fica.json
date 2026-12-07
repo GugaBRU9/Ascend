@@ -1,0 +1,15 @@
+{
+  "id": "abel_fica",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Abel", "text": "Me deixa aqui."},
+        {"speaker": "Abel", "text": "Eu peso oitenta quilos e tenho uma perna. Vocês têm três lances de escada e aquilo ali atrás. Faz a conta. Você é bom de conta."},
+        {"speaker": "Abel", "text": "(Ele senta de costas para a porta e a trava com o corpo.)"},
+        {"speaker": "Lia", "text": "Não."},
+        {"speaker": "Abel", "text": "Vai, menina. Eu já ia me aposentar mesmo."}
+      ]
+    }
+  }
+}

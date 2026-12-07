@@ -1,0 +1,301 @@
+[gd_scene load_steps=9 format=3]
+
+[ext_resource type="Script" path="res://src/places/instituto.gd" id="1_instituto"]
+[ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/world/npc.gd" id="4_npc"]
+[ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="5_point_of_int"]
+[ext_resource type="Script" path="res://src/world/exit.gd" id="6_exit"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="7_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="8_world_label"]
+
+[node name="Instituto" type="Node2D"]
+script = ExtResource("1_instituto")
+place_id = &"instituto"
+place_name = "Instituto"
+size_m = Vector2(28, 18)
+peaceful = true
+
+[node name="Chao" type="Node2D" parent="."]
+
+[node name="Saguao" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 0)
+size_m = Vector2(28, 11)
+look = 1
+
+[node name="Praca" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 352)
+size_m = Vector2(28, 7)
+look = 3
+
+[node name="Gramado1" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 480)
+size_m = Vector2(6, 3)
+look = 5
+
+[node name="Gramado2" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(704, 480)
+size_m = Vector2(6, 3)
+look = 5
+
+[node name="Escada" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(736, 16)
+size_m = Vector2(4, 4.5)
+look = 7
+
+[node name="Paredes" type="Node2D" parent="."]
+
+[node name="ParedeCima" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(448, -4.8)
+size_m = Vector2(28.6, 0.3)
+look = 0
+
+[node name="ParedeBaixo" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(448, 580.8)
+size_m = Vector2(28.6, 0.3)
+look = 0
+
+[node name="ParedeEsquerda" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(-4.8, 288)
+size_m = Vector2(0.3, 18)
+look = 0
+
+[node name="ParedeDireita" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(900.8, 288)
+size_m = Vector2(0.3, 18)
+look = 0
+
+[node name="FachadaEsquerda" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(201.6, 352)
+size_m = Vector2(12.6, 0.3)
+look = 0
+
+[node name="FachadaDireita" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(694.4, 352)
+size_m = Vector2(12.6, 0.3)
+look = 0
+
+[node name="Moveis" type="Node2D" parent="."]
+
+[node name="Prateleiras" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(160, 12.8)
+size_m = Vector2(8, 0.5)
+look = 1
+
+[node name="BalcaoDaCantina" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(160, 64)
+size_m = Vector2(7, 0.8)
+look = 1
+
+[node name="Mesa0" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(80, 166.4)
+size_m = Vector2(1.4, 1)
+look = 2
+
+[node name="Mesa1" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(176, 166.4)
+size_m = Vector2(1.4, 1)
+look = 2
+
+[node name="Mesa2" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(272, 166.4)
+size_m = Vector2(1.4, 1)
+look = 2
+
+[node name="Pilar1" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(304, 272)
+size_m = Vector2(0.6, 0.6)
+look = 0
+
+[node name="Pilar2" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(592, 272)
+size_m = Vector2(0.6, 0.6)
+look = 0
+
+[node name="Corrimao" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(729.6, 88)
+size_m = Vector2(0.2, 4.5)
+look = 5
+
+[node name="Banco" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(192, 432)
+size_m = Vector2(2.4, 0.6)
+look = 2
+
+[node name="Banco2" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(704, 432)
+size_m = Vector2(2.4, 0.6)
+look = 2
+
+[node name="Gente" type="Node2D" parent="."]
+
+[node name="Fila0" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(332.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila1" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(364.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila2" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(396.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila3" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(428.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila4" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(460.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila5" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(492.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila6" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(524.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila7" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(556.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila8" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(588.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila9" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(620.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila10" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(652.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Fila11" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(684.8, 83.2)
+npc_id = &"estudante"
+display_name = "Estudante"
+color = Color(0.4902, 0.5216, 0.5647, 1)
+talkable = false
+
+[node name="Pontos" type="Node2D" parent="."]
+
+[node name="Cantina" type="Node2D" parent="Pontos"]
+script = ExtResource("5_point_of_int")
+position = Vector2(160, 92.8)
+prompt = "Olhar a cantina"
+comment = "A fila do pão de queijo chega na escada. Cheiro de gordura e café queimado. Prova às dez. Nem pensar."
+
+[node name="Caio" type="Node2D" parent="Pontos"]
+script = ExtResource("4_npc")
+position = Vector2(448, 396.8)
+npc_id = &"caio"
+display_name = "Caio"
+color = Color(0.3569, 0.5451, 0.8392, 1)
+dialogue = "caio_cafe"
+
+[node name="SubirEscada" type="Area2D" parent="Pontos"]
+script = ExtResource("6_exit")
+position = Vector2(800, 89.6)
+prompt = "Subir para o segundo andar"
+target_place = &"sala_de_prova"
+target_entry = &"porta"
+required_flag = &"caio_cafe"
+locked_comment = "O Caio tá me esperando na porta."
+
+[node name="Entradas" type="Node2D" parent="."]
+
+[node name="Inicio" type="Marker2D" parent="Entradas"]
+script = ExtResource("7_entry_point")
+position = Vector2(448, 524.8)
+entry_id = &"inicio"
+
+[node name="Escada" type="Marker2D" parent="Entradas"]
+script = ExtResource("7_entry_point")
+position = Vector2(787.2, 198.4)
+entry_id = &"escada"
+
+[node name="Nomes" type="Node2D" parent="."]
+
+[node name="Cantina" type="Label" parent="Nomes"]
+script = ExtResource("8_world_label")
+position = Vector2(134.4, 198.4)
+text = "Cantina"
+
+[node name="Escada" type="Label" parent="Nomes"]
+script = ExtResource("8_world_label")
+position = Vector2(774.4, 147.2)
+text = "Escada"
+
+[node name="Instituto" type="Label" parent="Nomes"]
+script = ExtResource("8_world_label")
+position = Vector2(416, 307.2)
+text = "Instituto"

@@ -1,0 +1,31 @@
+{
+  "id": "caio_cafe",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [{"speaker": "Caio", "text": "Trouxe o seu. Tá me devendo três e cinquenta."}],
+      "choices": [
+        {"id": "te_amo", "text": "Te amo.", "next": "te_amo", "effects": {"trust": {"caio": 1}}},
+        {"id": "preco", "text": "Três e cinquenta nesse café?", "next": "preco"}
+      ]
+    },
+    "te_amo": {
+      "lines": [{"speaker": "Caio", "text": "Eu sei. Todo mundo ama. É um fardo."}],
+      "next": "estudou"
+    },
+    "preco": {
+      "lines": [{"speaker": "Caio", "text": "Inflação, uai."}],
+      "next": "estudou"
+    },
+    "estudou": {
+      "effects": {"set_flags": ["caio_cafe"]},
+      "lines": [
+        {"speaker": "Caio", "text": "Estudou?"},
+        {"speaker": "Você", "text": "Define estudar."},
+        {"speaker": "Caio", "text": "Abrir o caderno."},
+        {"speaker": "Você", "text": "Então sim."},
+        {"speaker": "Caio", "text": "Uai, então tá mais preparado que eu. A sala é no segundo andar, em cima da cantina. Bora."}
+      ]
+    }
+  }
+}

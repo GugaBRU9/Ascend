@@ -50,9 +50,20 @@ Etapas 1 a 9 da ordem de construção, e a etapa 10 (o prólogo jogável) em and
    permadeath, apaga o save. Os saves podem ser exportados e importados por uma pasta,
    sem internet.
 
-10. Prólogo jogável, em andamento. Prontas as cenas 1 e 2: o apartamento (crafting do café
-    da manhã), o corredor do prédio (a conversa com a Dona Zélia, com escolha) e a rua de
-    casa (o ônibus que chega ao ponto). Embarcar fecha o trecho jogável por enquanto.
+10. Prólogo jogável, em andamento. Prontas as cenas 1 a 5:
+    - Cena 1, o apartamento: o crafting do café da manhã.
+    - Cena 2, o caminho: a conversa com a Dona Zélia, com escolha, e o ônibus que chega
+      ao ponto.
+    - Cena 3, o instituto: o Caio entra no grupo e guia até a sala de prova; se o
+      protagonista se afasta do caminho, ele chama. Sentar, virar a prova e responder
+      levam ao clarão.
+    - Cena 4, a queda: o resgate do professor ou da Lia, com o pé de cabra para quem o
+      jogador decidir (quem resgata sem ele se machuca), o primeiro infectado, o teto que
+      cai no corredor (esquiva), os escombros para passar por baixo e a decisão do
+      professor na porta corta-fogo. Descer pela escada principal antes de ajudar alguém
+      é sair sozinho.
+    - Cena 5, o estacionamento: o portão tomado, a moça da cantina e o buraco na grade.
+      Passar por ele fecha o trecho jogável por enquanto.
 
 O jogo abre no menu principal. "Novo jogo" começa o prólogo no apartamento, às 6h40 do
 dia 0: a tela abre no escuro, com a data, e o objetivo é tomar café da manhã. Comer algo
@@ -94,12 +105,16 @@ salvamento e os momentos sem controle) e liga as peças que estão na cena:
 | `Exit` | Porta, escada ou ônibus: leva o grupo a uma entrada de outro lugar; pode pedir um marco da história |
 | `Npc` | Pessoa ou bicho do cenário que não luta: abre um diálogo ou diz uma frase |
 | `TriggerZone` | Área invisível que avisa o roteiro quando o protagonista entra |
+| `FallingDebris` | Um pedaço do teto que cai: a sombra avisa antes, e a esquiva na hora certa passa ilesa |
 | `PointOfInterest`, `SupplyCache`, `CraftStation`, `Workbench`, `WaterTap`, `RestPoint`, `NoiseSource` | Examinar, pegar itens, cozinhar, a bancada, a torneira, o ponto de descanso e o alarme |
 | `WorldLabel` | Um texto curto no cenário |
 
 O roteiro de cada lugar fica no script dele, nos ganchos `_setup` (antes de aplicar o
 save) e `_start` (depois). Os momentos sem controle usam a `Cutscene`: escurecer e
-clarear, o letreiro com a data e a hora, esperar e tirar os botões do jogador. Um save
+clarear, o letreiro com a data e a hora, esperar e tirar os botões do jogador. Um
+companheiro pode guiar (`Companion.guide_to`): vai até um ponto e espera lá, e o
+`GuideCall` o faz chamar quando o protagonista se afasta do caminho. Nos lugares de paz
+(em casa, na faculdade antes do clarão), o protagonista não ataca. Um save
 guarda o nome do lugar, e só `Places` sabe qual cena cada nome abre, então um save não
 aponta para arquivo nenhum. Saves de antes dos lugares voltam para a sala de testes.
 
@@ -328,6 +343,6 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/player` | O protagonista e a aparência provisória dele |
 | `src/camera` | Câmera que segue o personagem |
 | `src/world` | A base dos lugares (`GameLevel`), as peças do cenário, os momentos sem controle, a lista dos lugares e a sala de testes |
-| `src/places` | Os lugares do jogo, feitos à mão: apartamento, corredor do prédio e rua de casa |
+| `src/places` | Os lugares do jogo, feitos à mão: apartamento, corredor do prédio, rua de casa, instituto, sala de prova, o instituto depois do clarão e o estacionamento |
 | `src/ui` | Painel de depuração, caixa de diálogo, aviso de interação, balões de fala e tela da morte |
 | `tests` | Executor, testes unitários (`tests/unit`) e testes de fluxo (`tests/flow`) |
