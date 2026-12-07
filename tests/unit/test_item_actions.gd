@@ -120,3 +120,14 @@ func test_a_dish_can_be_eaten_but_does_not_heal() -> void:
 	_you.backpack.add(ItemCatalog.find(&"ovo"))
 	_actions.fill(_list, 0, 0)
 	assert_false(_ids().has("comer"), "um ingrediente cru não é comido")
+
+
+func test_scrap_can_be_dismantled_into_a_fragment() -> void:
+	_you.backpack.add(ItemCatalog.find(&"radio_quebrado"))
+	_actions.fill(_list, 0, 0)
+	assert_true(_ids().has("desmontar"), "a sucata pode ser desmontada")
+	var text := _actions.run(ItemActions.DISMANTLE, 0, 0)
+	assert_true(text.begins_with("Rádio quebrado → Energia I"), "vira fragmento: %s" % text)
+	assert_eq(_you.backpack.count_of(&"radio_quebrado"), 0, "o rádio some")
+	var group: Array[Survivor] = [_you]
+	assert_eq(SocketRunner.available(group).size(), 1, "e o fragmento entra")

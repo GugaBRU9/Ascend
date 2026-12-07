@@ -52,6 +52,12 @@ enum Silhouette { ROUND, POINTED }
 @export_range(0.0, 1.0) var injury_chance: float = 0.0
 @export var injury_kind: Injury.Kind = Injury.Kind.SCRATCH
 
+@export_group("Fragmentos (CR01)")
+## Tipos de evolução dos fragmentos que ele deixa ao morrer ("forca", "vigor").
+@export var fragment_types: PackedStringArray = PackedStringArray()
+## Chance, de 0 a 1, de deixar um fragmento.
+@export_range(0.0, 1.0) var fragment_chance: float = 0.0
+
 @export_group("Derrubado (CB02)")
 @export var can_be_knocked_down: bool = true
 ## Tempo no chão até levantar, se não for finalizado.
@@ -100,4 +106,7 @@ func validate() -> PackedStringArray:
 		problems.append("os ângulos não podem passar de 360")
 	if injury_chance < 0.0 or injury_chance > 1.0:
 		problems.append("injury_chance deve ficar entre 0 e 1")
+	for type_id: String in fragment_types:
+		if EvolutionType.from_id(type_id) < 0:
+			problems.append("fragment_types tem um tipo desconhecido: '%s'" % type_id)
 	return problems

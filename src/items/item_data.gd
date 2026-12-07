@@ -7,7 +7,8 @@ extends Resource
 ## `id` dele.
 
 ## A forma do ícone segue a categoria, para ela ser reconhecida sem depender só da cor.
-enum Category { MEDICINE, WATER, FOOD, OTHER }
+## Fragmentos do engaste (CR01) são montados pelo jogo, sem arquivo.
+enum Category { MEDICINE, WATER, FOOD, OTHER, FRAGMENT }
 
 ## Itens iguais empilham até este número por espaço (SB06).
 const DEFAULT_STACK: int = 5
@@ -31,6 +32,9 @@ const MAX_GLYPH_LENGTH: int = 2
 @export var is_tool: bool = false
 ## Um prato pronto: a Mochila oferece a ação de comer.
 @export var edible: bool = false
+## Tipo de evolução do fragmento que sai ao desmontar o item ("fogo"); vazio: não se
+## desmonta (CR01, item 2).
+@export var dismantles_into: String = ""
 
 @export_group("Cura (SB04)")
 ## Vida recuperada ao usar. Zero: o item não cura.
@@ -68,6 +72,8 @@ func validate() -> PackedStringArray:
 	for tag: String in tags:
 		if tag.is_empty() or tag.begins_with("#") or tag.contains(" "):
 			problems.append("marca inválida: '%s'" % tag)
+	if not dismantles_into.is_empty() and EvolutionType.from_id(dismantles_into) < 0:
+		problems.append("dismantles_into não é um tipo de evolução: '%s'" % dismantles_into)
 	if refillable and not tracks_water():
 		problems.append("um recipiente precisa de water_portions e de max_stack 1")
 	return problems

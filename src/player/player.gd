@@ -26,6 +26,8 @@ signal interacted(with: Interactable)
 signal quick_item_pressed(slot: int, used: bool)
 ## Emitido quando muda a interação ao alcance; `null` quando não há nenhuma (RF14.1).
 signal focus_changed(interactable: Interactable)
+## Emitido quando um fragmento do engaste solta um pulso (CR01). `kind` é o tipo dele.
+signal gear_pulsed(kind: int)
 
 enum State { NORMAL, DODGING, TRAVERSING, DEAD }
 
@@ -41,11 +43,16 @@ const FOCUS_INTERVAL: int = 6
 const SURVIVOR_ID: StringName = &"protagonista"
 ## Como o protagonista aparece nas listas do grupo.
 const SURVIVOR_NAME: String = "Você"
+## Distância em que um infectado atrás do grupo conta como combate, para os pulsos
+## periódicos (CR01).
+const COMBAT_RANGE_M: float = 12.0
 
 @export var tuning: MovementTuning
 @export var combat: CombatTuning
 @export var weapon: WeaponData
 @export var noise: NoiseTuning
+## Raridade da arma com que ele começa: diz os encaixes e a energia do núcleo (CR01).
+@export var weapon_rarity: FragmentCore.Rarity = FragmentCore.Rarity.COMMON
 
 var state: State = State.NORMAL
 var mode: MovementMode.Mode = MovementMode.Mode.RUN
@@ -62,6 +69,8 @@ var quick_slots: QuickSlots = QuickSlots.new()
 var enemy_field: EnemyField
 ## A interação ao alcance agora, ou `null`.
 var focus: Interactable
+## O engaste da arma em jogo: bônus, pulsos e reforços (CR01).
+var gear: GearEffects
 
 var _movement: MovementModel
 var _dodge: DodgeModel
@@ -107,7 +116,10 @@ func _ready() -> void:
 	_attack = AttackModel.new(weapon)
 	health = HealthModel.new(combat.max_health)
 	survivor = Survivor.new(SURVIVOR_ID, SURVIVOR_NAME, health)
-	survivor.injuries.changed.connect(_apply_injuries)
+	survivor.injuries.changed.connect(_apply_modifiers)
+	gear = GearEffects.new()
+	gear.changed.connect(_apply_modifiers)
+	set_weapon_core(FragmentCore.new(weapon_rarity))
 	_buffer = InputBuffer.new(tuning.input_buffer_window)
 	_aim_assist = AimResolver.Assist.new(
 		tuning.aim_assist_range,
@@ -133,6 +145,7 @@ func _physics_process(delta: float) -> void:
 		_freeze_frames -= 1
 		return
 	_grace_left = maxf(_grace_left - delta, 0.0)
+	_tick_gear(delta)
 	var stick := Input.get_vector(
 		InputScheme.MOVE_LEFT, InputScheme.MOVE_RIGHT, InputScheme.MOVE_UP, InputScheme.MOVE_DOWN
 	)
@@ -207,7 +220,7 @@ func charge_ratio() -> float:
 func take_hit(hit: HitInfo) -> bool:
 	if state == State.DEAD or is_invulnerable() or _grace_left > 0.0:
 		return false
-	var applied := health.damage(hit.damage)
+	var applied := health.damage(hit.damage * gear.damage_taken_scale())
 	if applied <= 0.0:
 		return false
 	_grace_left = combat.hurt_grace_time
@@ -217,7 +230,26 @@ func take_hit(hit: HitInfo) -> bool:
 		Notices.post(Injury.notice(SURVIVOR_NAME, hit.injury as Injury.Kind))
 	if health.is_dead():
 		_die()
+	else:
+		GearApplier.apply_pulses(gear.on_hurt(), self, enemy_field)
 	return true
+
+
+## Troca o núcleo da arma, por exemplo ao carregar um jogo salvo. O engaste passa a ler o
+## núcleo novo e acompanha as mudanças dele.
+func set_weapon_core(core: FragmentCore) -> void:
+	if core == null:
+		return
+	if survivor.weapon_core != null and survivor.weapon_core.changed.is_connected(_on_core_changed):
+		survivor.weapon_core.changed.disconnect(_on_core_changed)
+	survivor.weapon_core = core
+	core.changed.connect(_on_core_changed)
+	_on_core_changed()
+
+
+## Devolve uma carga de esquiva na hora (o pulso de Mente). Falso se já estavam todas.
+func restore_dodge_charge() -> bool:
+	return _dodge.add_charge()
 
 
 ## Velocidade atual em metros por segundo.
@@ -263,7 +295,10 @@ func _update_aim(stick: Vector2) -> void:
 	var origin := position_m()
 	var targets := PackedVector2Array()
 	if enemy_field != null and not stick.is_zero_approx():
-		targets = enemy_field.positions_near(origin, tuning.aim_assist_range)
+		var found: Array[Infected] = []
+		enemy_field.infected_near(origin, tuning.aim_assist_range, found)
+		for infected: Infected in found:
+			targets.append(infected.position_m())
 	aim_direction = AimResolver.from_stick(stick, aim_direction, origin, targets, _aim_assist)
 
 
@@ -281,9 +316,9 @@ func _physics_normal(wish: Vector2, delta: float) -> void:
 			_velocity_m = Vector2.ZERO
 		AttackModel.State.CHARGING:
 			var limit := tuning.walk_speed * combat.charging_speed_scale
-			_step_movement(wish, minf(MovementMode.speed(mode, tuning), limit), delta)
+			_step_movement(wish, minf(_mode_speed(), limit), delta)
 		_:
-			_step_movement(wish, MovementMode.speed(mode, tuning), delta)
+			_step_movement(wish, _mode_speed(), delta)
 	velocity = _velocity_m * GameConfig.PX_PER_M
 	move_and_slide()
 	# A parede pode ter cortado a velocidade; o modelo continua a partir do que sobrou.
@@ -346,16 +381,18 @@ func _resolve_strike(charged: bool) -> void:
 	var hit := HitInfo.new()
 	hit.origin = position_m()
 	hit.direction = _attack.strike_direction
-	hit.reach = weapon.reach
+	hit.reach = weapon.reach + gear.reach_bonus()
 	hit.arc = deg_to_rad(weapon.arc_degrees)
 	hit.damage = _attack.strike_damage
 	hit.knocks_down = charged
 	hit.knockback = _attack.strike_knockback
 	var hits := 0
+	var struck: Array[Infected] = []
 	if enemy_field != null:
-		hits = enemy_field.strike(hit)
+		hits = enemy_field.strike(hit, struck)
 	if hits > 0:
 		_freeze_frames = combat.hit_stop_frames
+		GearApplier.on_strike(self, hit, struck, charged, enemy_field)
 	attack_struck.emit(hit, hits, charged)
 	_make_noise(weapon.noise_radius)
 
@@ -512,10 +549,33 @@ func _check_traversal(wish: Vector2, delta: float) -> void:
 # Os ferimentos valem até serem tratados (SB05): costas distendidas atrasam a recarga
 # da esquiva, corte enfraquece o ataque e queimadura atrasa o golpe carregado. O
 # arranhão, que diminui a vida máxima, é aplicado pela própria ficha.
-func _apply_injuries() -> void:
-	_dodge.recharge_time_scale = survivor.injuries.dodge_recharge_scale()
-	_attack.damage_scale = survivor.injuries.attack_damage_scale()
+# Os ferimentos (SB05) e o engaste (CR01) mudam as mesmas escalas: elas se multiplicam.
+func _apply_modifiers() -> void:
+	_dodge.recharge_time_scale = (
+		survivor.injuries.dodge_recharge_scale() * gear.dodge_recharge_scale()
+	)
+	_attack.damage_scale = survivor.injuries.attack_damage_scale() * gear.damage_scale()
 	_attack.charge_time_scale = survivor.injuries.charge_time_scale()
+	_attack.recovery_time_scale = gear.recovery_time_scale()
+
+
+func _on_core_changed() -> void:
+	gear.set_core(survivor.weapon_core)
+
+
+# Os tempos do engaste e os pulsos periódicos, que só disparam com um infectado atrás do
+# grupo por perto. O(1), mais a busca na grade quando um pulso periódico está pronto.
+func _tick_gear(delta: float) -> void:
+	var in_combat := (
+		gear.periodic_due(delta)
+		and enemy_field != null
+		and enemy_field.nearest_threat(position_m(), COMBAT_RANGE_M) != null
+	)
+	GearApplier.apply_pulses(gear.tick(delta, in_combat), self, enemy_field)
+
+
+func _mode_speed() -> float:
+	return MovementMode.speed(mode, tuning) * gear.move_scale()
 
 
 func _die() -> void:

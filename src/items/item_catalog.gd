@@ -35,6 +35,9 @@ const PATHS: Array[String] = [
 	"res://data/items/leite_quente.tres",
 	"res://data/items/pao_com_manteiga.tres",
 	"res://data/items/torrada_com_manteiga.tres",
+	"res://data/items/isqueiro.tres",
+	"res://data/items/radio_quebrado.tres",
+	"res://data/items/bussola.tres",
 	"res://data/items/sanduiche_ovo.tres",
 	"res://data/items/copo_leite.tres",
 ]
@@ -43,10 +46,15 @@ static var _items: Dictionary = {}
 static var _loaded: bool = false
 
 
-## O item com este `id`, ou `null` se o jogo não o conhece.
+## O item com este `id`, ou `null` se o jogo não o conhece. Os fragmentos do engaste não
+## têm arquivo: o `id` deles ("frag_fogo_ataque_2") diz o que são (CR01).
 static func find(id: StringName) -> ItemData:
 	_ensure_loaded()
-	return _items.get(id) as ItemData
+	var item := _items.get(id) as ItemData
+	if item == null and String(id).begins_with(Fragment.ID_PREFIX):
+		var fragment := Fragment.from_item_id(id)
+		return fragment.item() if fragment != null else null
+	return item
 
 
 ## Todos os itens, na ordem da lista de arquivos.

@@ -96,6 +96,35 @@ const KITCHEN_STATIONS: Array[Dictionary] = [
 	{"name": "Balcão", "id": &"balcao", "at": Vector2(28.6, 1.4)},
 ]
 const KITCHEN_SIZE := Vector2(1.2, 0.8)
+## O engaste (CR01): a bancada, uma caixa com fragmentos de todos os tipos e uma caixa de
+## sucata para desmontar. Na sala, as caixas nunca esvaziam.
+const WORKBENCH_CENTER := Vector2(36.5, 18.6)
+const SOCKET_CACHES: Array[Dictionary] = [
+	{
+		"name": "Caixa de fragmentos",
+		"at": Vector2(38.5, 18.6),
+		"items":
+		[
+			"frag_fogo_ataque_1",
+			"frag_ar_passivo_1",
+			"frag_agua_ataque_1",
+			"frag_energia_passivo_1",
+			"frag_terra_passivo_1",
+			"frag_forca_periodico_2",
+			"frag_velocidade_dano_1",
+			"frag_vigor_passivo_1",
+		],
+		"counts": [1, 1, 1, 1, 1, 1, 1, 1],
+		"comment": "Fragmentos. Dá pra encaixar no pé de cabra.",
+	},
+	{
+		"name": "Sucata",
+		"at": Vector2(38.5, 20.8),
+		"items": ["isqueiro", "radio_quebrado", "bussola"],
+		"counts": [1, 1, 1],
+		"comment": "Sucata. Desmontando, sai alguma coisa.",
+	},
+]
 const NEXT_WAVE_DELAY: float = 4.0
 const RESTART_DELAY: float = 2.0
 
@@ -111,6 +140,8 @@ var _items: ItemField
 var _dialogues: Dictionary = {}
 var _common_infected: InfectedData
 var _infected_dog: InfectedData
+# Sorteio dos fragmentos que os infectados deixam.
+var _drop_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _ready() -> void:
@@ -170,6 +201,8 @@ func _ready() -> void:
 	menus.objective_peek_requested.connect(hud.peek_objective)
 	menus.main_menu_requested.connect(_on_main_menu_requested)
 	_build_kitchen(menus)
+	_build_workbench(menus)
+	_enemies.enemy_died.connect(_on_enemy_died)
 	_dialogue_box.opened.connect(_on_dialogue_opened)
 	_dialogue_box.closed.connect(_on_dialogue_closed)
 	_player.attack_struck.connect(_on_attack_struck)
@@ -412,6 +445,32 @@ func _build_kitchen(menus: GameMenus) -> void:
 		station.station_id = entry["id"]
 		station.interacted.connect(func(_by: Player) -> void: menus.open_crafting(station))
 		_add_kitchen_spot(station, entry["name"], entry["at"])
+
+
+# A bancada abre a tela do engaste; as caixas dão fragmentos e sucata.
+func _build_workbench(menus: GameMenus) -> void:
+	var bench := Interactable.new()
+	bench.prompt = "Usar a bancada"
+	bench.interacted.connect(func(_by: Player) -> void: menus.open_socket())
+	_add_kitchen_spot(bench, "Bancada", WORKBENCH_CENTER)
+	for entry: Dictionary in SOCKET_CACHES:
+		var cache := SupplyCache.new()
+		cache.name = entry["name"]
+		cache.prompt = "Abrir"
+		cache.item_ids = PackedStringArray(entry["items"])
+		cache.counts = PackedInt32Array(entry["counts"])
+		cache.comment = entry["comment"]
+		cache.uses = -1
+		cache.item_field = _items
+		_add_kitchen_spot(cache, entry["name"], entry["at"])
+
+
+# Um infectado derrotado pode deixar um fragmento no chão (CR01, item 2).
+func _on_enemy_died(infected: Infected) -> void:
+	var fragment := FragmentDrop.from_infected(infected.data, _drop_rng)
+	if fragment != null:
+		# A morte acontece no meio do passo de física de quem bateu: o item entra depois.
+		_items.place.call_deferred(fragment.item(), 1, infected.position_m())
 
 
 func _add_kitchen_spot(spot: Interactable, title: String, center_m: Vector2) -> void:

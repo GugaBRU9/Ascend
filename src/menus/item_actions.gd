@@ -1,7 +1,8 @@
 class_name ItemActions
 extends RefCounted
 ## As ações da aba Mochila sobre um item (UI03): usar em alguém do grupo, comer um prato
-## pronto, passar para outra mochila, pôr num atalho de item rápido e largar.
+## pronto, desmontar em fragmento (CR01), passar para outra mochila, pôr num atalho de
+## item rápido e largar.
 ##
 ## Regra pura: monta a lista de ações do item marcado, com as que não valem apagadas e o
 ## motivo ao lado, e executa a escolhida. O protagonista é a pessoa 0 do grupo.
@@ -13,6 +14,7 @@ const USE_PREFIX: String = "usar_"
 const PASS_PREFIX: String = "passar_"
 const QUICK: StringName = &"atalho"
 const EAT: StringName = &"comer"
+const DISMANTLE: StringName = &"desmontar"
 ## Marca da história de quem já comeu algo que preparou.
 const ATE_FLAG: StringName = &"comeu"
 const DROP: StringName = &"largar"
@@ -26,6 +28,8 @@ var quick_slots: QuickSlots
 var can_drop: bool = true
 ## Onde fica marcado que o protagonista comeu. Sem ela, comer só gasta o prato.
 var story: StoryState
+## O sorteio do gatilho do fragmento que sai ao desmontar.
+var rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 ## Monta em `list` as ações do item no espaço `slot` da mochila de `owner`. O(g), com g
@@ -39,6 +43,9 @@ func fill(list: MenuList, owner: int, slot: int) -> void:
 	var usable := _is_usable(item)
 	if item.edible:
 		list.add(EAT, "Comer")
+	if not item.dismantles_into.is_empty():
+		list.add(DISMANTLE, "Desmontar")
+		list.set_value(DISMANTLE, "vira fragmento")
 	for index: int in group.size() if usable else 0:
 		var plan := ItemUse.plan(item, group[index], group)
 		var id := StringName(USE_PREFIX + str(index))
@@ -69,6 +76,8 @@ func run(id: StringName, owner: int, slot: int, step: int = 1) -> String:
 			return _drop(stack, owner, slot)
 		EAT:
 			return _eat(stack, owner, slot)
+		DISMANTLE:
+			return _dismantle(stack, owner, slot)
 		QUICK:
 			if quick_slots != null and owner == 0:
 				quick_slots.cycle(stack.item.id, step)
@@ -112,6 +121,21 @@ func _eat(stack: ItemStack, owner: int, slot: int) -> String:
 	if story != null:
 		story.set_flag(ATE_FLAG)
 	return "Comi: %s" % dish_name.to_lower()
+
+
+# Desmontar gasta uma unidade e põe o fragmento na mesma mochila. Sem espaço para ele, o
+# item volta e nada muda.
+func _dismantle(stack: ItemStack, owner: int, slot: int) -> String:
+	var item := stack.item
+	var fragment := FragmentDrop.from_dismantle(item, rng)
+	if fragment == null:
+		return ""
+	var backpack := group[owner].backpack
+	backpack.remove_at(slot, 1)
+	if backpack.add(fragment.item()) == 0:
+		backpack.add(item)
+		return "Não cabe o fragmento na mochila."
+	return "%s → %s" % [item.display_name, fragment.display_name()]
 
 
 func _stack(owner: int, slot: int) -> ItemStack:

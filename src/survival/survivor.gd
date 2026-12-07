@@ -1,7 +1,7 @@
 class_name Survivor
 extends RefCounted
-## Ficha de sobrevivência de uma pessoa do grupo: vida, ferimentos e mochila (SB04 a
-## SB07).
+## Ficha de sobrevivência de uma pessoa do grupo: vida, ferimentos, mochila (SB04 a
+## SB07) e o núcleo de encaixes da arma que ela leva (CR01).
 ##
 ## O protagonista e cada companheiro têm uma. As regras de itens, de cura e de descanso
 ## trabalham com a lista de fichas do grupo, sem depender dos nós de cena.
@@ -11,6 +11,8 @@ var display_name: String
 var health: HealthModel
 var injuries: InjurySet = InjurySet.new()
 var backpack: Backpack = Backpack.new()
+## O núcleo da arma desta pessoa. Por enquanto só o do protagonista age em combate.
+var weapon_core: FragmentCore = FragmentCore.new()
 
 
 func _init(survivor_id: StringName, survivor_name: String, health_model: HealthModel) -> void:

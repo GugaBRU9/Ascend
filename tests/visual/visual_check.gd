@@ -45,6 +45,9 @@ const FRIDGE_SPOT := Vector2(22.0, 2.6)
 const CUPBOARD_SPOT := Vector2(24.2, 2.6)
 const STOVE_SPOT := Vector2(26.4, 2.6)
 const COUNTER_SPOT := Vector2(28.6, 2.6)
+## O engaste: onde o protagonista fica diante da caixa de fragmentos e da bancada.
+const FRAGMENT_BOX_SPOT := Vector2(38.5, 17.6)
+const WORKBENCH_SPOT := Vector2(36.5, 17.6)
 ## Distância do item em que o roteiro para para pegá-lo, em metros.
 const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
@@ -404,6 +407,7 @@ func _play_supplies(caio: Companion) -> void:
 	caio.survivor.injuries.clear()
 	_player.health.restore_full()
 	await _play_kitchen()
+	await _play_workbench()
 	_player.global_position = SUPPLIES_PATH * GameConfig.PX_PER_M
 	await _frames(20)
 
@@ -494,6 +498,7 @@ func _close_menus() -> void:
 	_menus.pause.close_menu()
 	_menus.character.close_menu()
 	_menus.crafting.close_menu()
+	_menus.socket.close_menu()
 	await _frames(4)
 
 
@@ -508,6 +513,58 @@ func _close_dialogue() -> void:
 			return
 		await _tap(InputScheme.INTERACT)
 		await _frames(2)
+
+
+# O engaste (CR01 a CR06): pegar fragmentos, encaixar Fogo e Ar lado a lado na bancada
+# (a combinação vai para o catálogo) e ver a queimadura que se espalha num golpe. No fim,
+# o núcleo volta vazio, para as cenas seguintes serem as mesmas de antes.
+func _play_workbench() -> void:
+	_player.global_position = FRAGMENT_BOX_SPOT * GameConfig.PX_PER_M
+	await _frames(15)
+	await _tap(InputScheme.INTERACT)
+	await _frames(15)
+	_player.global_position = WORKBENCH_SPOT * GameConfig.PX_PER_M
+	await _frames(15)
+	await _tap(InputScheme.INTERACT)
+	await _frames(4)
+	var socket := _menus.socket
+	if not socket.is_open():
+		GameLog.warning("capturas", "A bancada não abriu a tela do engaste.")
+		return
+	await _capture("bancada")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("bancada_escolha")
+	socket.choice_list().select_id(&"frag_fogo_ataque_1")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _tap_menu(&"ui_down")
+	await _tap_menu(MenuInput.ACCEPT)
+	socket.choice_list().select_id(&"frag_ar_passivo_1")
+	await _tap_menu(MenuInput.ACCEPT)
+	await _capture("bancada_combinacao")
+	await _tap_menu(MenuInput.BACK)
+	await _frames(30)
+	await _capture("bancada_descoberta")
+	await _close_menus()
+	var common := (load(COMMON_PATH) as InfectedData).duplicate() as InfectedData
+	common.max_health = 200.0
+	common.vision_range = 0.01
+	common.sense_radius = 0.0
+	var target := _field.spawn(common, _player.position_m() + Vector2(0.0, 1.8))
+	_field.spawn(common, _player.position_m() + Vector2(1.6, 2.8))
+	InputDevice.current = InputDevice.Device.GAMEPAD
+	_player.aim_direction = Vector2.DOWN
+	await _frames(2)
+	await _tap(InputScheme.ATTACK)
+	await _frames(20)
+	await _capture("chamas_que_se_espalham")
+	InputDevice.current = InputDevice.Device.KEYBOARD_MOUSE
+	if target.ailments.is_burning():
+		GameLog.info("capturas", "O golpe com Fogo queimou o alvo.")
+	_clear_field()
+	var core := _player.survivor.weapon_core
+	for slot: int in core.slot_count():
+		core.remove(slot)
+	await _frames(10)
 
 
 # Anda até um ponto da sala, em linha reta, apertando as direções. Para a `tolerance_m`

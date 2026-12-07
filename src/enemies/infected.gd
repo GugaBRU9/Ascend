@@ -38,6 +38,8 @@ var slot: int = -1
 ## Horda a que ele pertence, ou -1 se anda sozinho.
 var horde_id: int = -1
 var active: bool = false
+## Queimadura, lentidão, atordoamento e empurrão dos fragmentos (CR01).
+var ailments: InfectedAilments = InfectedAilments.new()
 
 var _circle: CircleShape2D
 ## Quem ele está vendo agora: o mais próximo do grupo que está à vista.
@@ -76,6 +78,7 @@ func activate(infected_data: InfectedData, spawn_m: Vector2, rng: RandomNumberGe
 	_direct_path = true
 	_frame = 0
 	_freeze_frames = 0
+	ailments.clear()
 	horde_id = -1
 	active = true
 	visible = true
@@ -108,6 +111,29 @@ func take_hit(hit: HitInfo) -> bool:
 		return false
 	_freeze_frames = HIT_STOP_FRAMES
 	_alert_horde_if_started(was_hunting, hit.origin)
+	_settle(result)
+	return true
+
+
+## Dano que não é golpe (queimadura, choque, salto da Energia): não derruba nem finaliza
+## quem está no chão. Devolve falso se não teve efeito.
+func take_damage(amount: float) -> bool:
+	if not active:
+		return false
+	var result := brain.take_damage(amount)
+	if result == InfectedBrain.HitResult.IGNORED:
+		return false
+	_settle(result)
+	return true
+
+
+## Verdadeiro enquanto ele pode receber os efeitos dos fragmentos: em jogo e vivo.
+func is_affectable() -> bool:
+	return active and not brain.is_dead()
+
+
+# O que vem depois de um golpe ou dano: cair, morrer e avisar.
+func _settle(result: InfectedBrain.HitResult) -> void:
 	if result == InfectedBrain.HitResult.KNOCKED_DOWN:
 		# No chão ele não bloqueia a passagem; a grade espacial ainda o acha para o golpe
 		# que finaliza.
@@ -116,10 +142,10 @@ func take_hit(hit: HitInfo) -> bool:
 		collision_layer = 0
 		collision_mask = 0
 		_despawn_left = DESPAWN_TIME
+		ailments.clear()
 		field.on_killed(self)
 		died.emit()
 	hit_taken.emit(result)
-	return true
 
 
 ## Roda a 60 Hz para cada infectado ativo. O(1) na maior parte dos passos; a cada 6
@@ -135,9 +161,17 @@ func _physics_process(delta: float) -> void:
 		if _despawn_left <= 0.0:
 			field.release(self)
 		return
+	var burned := ailments.tick(delta)
+	if burned > 0.0 and take_damage(burned) and brain.is_dead():
+		return
 	_frame += 1
 	if (_frame + slot) % PERCEPTION_INTERVAL == 0:
 		_perceive()
+	# Atordoado, ele fica parado e não pensa; só o empurrão ainda o move.
+	if ailments.is_stunned():
+		velocity = ailments.push_velocity() * GameConfig.PX_PER_M
+		move_and_slide()
+		return
 	_move(delta)
 	var was_hunting := brain.is_hunting()
 	var target_m := _seen_target_m()
@@ -172,6 +206,7 @@ func _move(delta: float) -> void:
 			velocity = (_travel_velocity() + field.separation(self)) * GameConfig.PX_PER_M
 		_:
 			velocity = Vector2.ZERO
+	velocity = velocity * ailments.speed_scale() + ailments.push_velocity() * GameConfig.PX_PER_M
 	move_and_slide()
 
 

@@ -1,7 +1,8 @@
 class_name GameMenus
 extends Node
 ## Os menus que abrem a partir do jogo (UI04): Pausa (Esc ou Start), Personagem (Tab ou
-## Select; M abre direto no Mapa) e a estação de crafting (Interagir num fogão ou balcão).
+## Select; M abre direto no Mapa), a estação de crafting (Interagir num fogão ou balcão) e
+## a bancada do engaste.
 ## Cuida de qual está aberto e dos botões que abrem e fecham.
 ##
 ## Um menu não abre por cima de outro nem de um diálogo. O botão de Personagem tem dois
@@ -20,6 +21,8 @@ var pause: PauseMenu
 var character: CharacterMenu
 ## A tela das estações de crafting comum (fogão, balcão).
 var crafting: CraftingMenu
+## A bancada do engaste (CR01).
+var socket: SocketMenu
 
 var _character_button: TapOrHold = TapOrHold.new()
 
@@ -33,6 +36,8 @@ func _init() -> void:
 	add_child(character)
 	crafting = CraftingMenu.new()
 	add_child(crafting)
+	socket = SocketMenu.new()
+	add_child(socket)
 
 
 func _ready() -> void:
@@ -41,10 +46,12 @@ func _ready() -> void:
 	character.item_field = item_field
 	crafting.player = player
 	crafting.party = party
+	socket.player = player
+	socket.party = party
 
 
 func is_any_open() -> bool:
-	return pause.is_open() or character.is_open() or crafting.is_open()
+	return pause.is_open() or character.is_open() or crafting.is_open() or socket.is_open()
 
 
 ## Abre a tela de uma estação de crafting, se nenhum menu ou diálogo está aberto. Ligado
@@ -53,6 +60,13 @@ func open_crafting(station: CraftStation) -> bool:
 	if is_any_open() or GamePause.is_paused():
 		return false
 	return crafting.open_station(station)
+
+
+## Abre a bancada do engaste, se nenhum menu ou diálogo está aberto.
+func open_socket() -> bool:
+	if is_any_open() or GamePause.is_paused():
+		return false
+	return socket.open_menu()
 
 
 ## Lê os botões que abrem e fecham os menus, mesmo com o jogo pausado. O(1).
@@ -96,3 +110,5 @@ func _read_close_buttons() -> void:
 			character.close_menu()
 	elif crafting.is_armed() and start:
 		crafting.close_menu()
+	elif socket.is_armed() and start:
+		socket.close_menu()

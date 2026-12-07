@@ -17,6 +17,8 @@ var state: State = State.IDLE
 var damage_scale: float = 1.0
 ## Multiplica o tempo de carga. O ferimento de queimadura deixa o golpe mais lento (SB05).
 var charge_time_scale: float = 1.0
+## Multiplica o tempo parado depois de cada golpe. A Velocidade do engaste o diminui.
+var recovery_time_scale: float = 1.0
 ## Dados do último golpe que acertou o tempo de bater. Valem quando `tick` devolve um golpe.
 var strike_damage: float = 0.0
 var strike_knockback: float = 0.0
@@ -155,12 +157,13 @@ func _tick_windup(delta: float) -> Strike:
 	if _charged:
 		strike_damage = _weapon.charged_damage * damage_scale
 		strike_knockback = _weapon.charged_knockback
-		_phase_time = _weapon.charged_recovery_time
+		_phase_time = _weapon.charged_recovery_time * _recovery_scale()
 		return Strike.CHARGED
 	strike_damage = _weapon.combo_damage[hit_index] * damage_scale
 	strike_knockback = 0.0
 	var is_last := hit_index == _weapon.combo_length() - 1
 	_phase_time = _weapon.final_recovery_time if is_last else _weapon.recovery_time
+	_phase_time *= _recovery_scale()
 	return Strike.LIGHT
 
 
@@ -201,6 +204,10 @@ func _to_idle() -> void:
 	_idle_time = 0.0
 	_lunge_left = 0.0
 	_held_since_press = false
+
+
+func _recovery_scale() -> float:
+	return clampf(recovery_time_scale, 0.25, 4.0)
 
 
 func _charge_time() -> float:

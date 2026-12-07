@@ -206,6 +206,18 @@ func take_hit(hit: HitInfo) -> HitResult:
 	return HitResult.HURT
 
 
+## Dano que não é golpe: a queimadura e o choque dos fragmentos (CR01). Não derruba nem
+## finaliza quem está no chão; só mata quando a vida acaba.
+func take_damage(amount: float) -> HitResult:
+	if state == State.DEAD or amount <= 0.0:
+		return HitResult.IGNORED
+	health.damage(amount)
+	if health.is_dead():
+		_enter(State.DEAD)
+		return HitResult.KILLED
+	return HitResult.HURT
+
+
 func _tick_wander(delta: float, position: Vector2) -> void:
 	_wander_time -= delta
 	if not _walking:

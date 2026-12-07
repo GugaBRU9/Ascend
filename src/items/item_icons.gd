@@ -32,7 +32,7 @@ static func draw(canvas: CanvasItem, item: ItemData, rect: Rect2) -> void:
 	)
 
 
-# Remédio: cruz. Água: gota. Comida: losango. Outros: quadrado.
+# Remédio: cruz. Água: gota. Comida: losango. Fragmento: hexágono. Outros: quadrado.
 static func _shape(category: ItemData.Category, rect: Rect2) -> PackedVector2Array:
 	match category:
 		ItemData.Category.MEDICINE:
@@ -70,6 +70,18 @@ static func _shape(category: ItemData.Category, rect: Rect2) -> PackedVector2Arr
 		ItemData.Category.FOOD:
 			return _points(
 				rect, [Vector2(0.5, 0.0), Vector2(1.0, 0.5), Vector2(0.5, 1.0), Vector2(0.0, 0.5)]
+			)
+		ItemData.Category.FRAGMENT:
+			return _points(
+				rect,
+				[
+					Vector2(0.25, 0.05),
+					Vector2(0.75, 0.05),
+					Vector2(1.0, 0.5),
+					Vector2(0.75, 0.95),
+					Vector2(0.25, 0.95),
+					Vector2(0.0, 0.5),
+				]
 			)
 		_:
 			return _points(

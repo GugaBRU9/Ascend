@@ -4,12 +4,16 @@ extends Node2D
 ##
 ## O infectado comum é um círculo; o cão é uma ponta de seta menor. Ele pisca ao levar um
 ## golpe, mostra a área do ataque enquanto se prepara e fica achatado e escuro no chão.
+## Os efeitos dos fragmentos aparecem por forma, não só por cor (RV05): uma chama acima
+## dele (queimadura), um anel em volta (lentidão) e duas estrelas (atordoamento).
 ## Só lê o estado do `Infected`; nenhuma regra depende deste nó (RV02).
 
 const BLINK_TIME: float = 0.12
 const ARC_POINTS: int = 10
 const DOWNED_SCALE: float = 0.7
 const FACING_MARK_WIDTH: float = 3.0
+const MARK_SIZE: float = 5.0
+const SLOW_RING_WIDTH: float = 2.0
 
 var _infected: Infected
 var _blink_left: float = 0.0
@@ -37,7 +41,7 @@ func _process(delta: float) -> void:
 		rotation = brain.facing.angle()
 	if brain.is_dead():
 		modulate.a = maxf(modulate.a - delta / Infected.DESPAWN_TIME, 0.0)
-	var look := int(brain.state) * 2 + (1 if _blink_left > 0.0 else 0)
+	var look := int(brain.state) * 2 + (1 if _blink_left > 0.0 else 0) + _marks() * 100
 	if look != _look or brain.state == InfectedBrain.State.WINDUP:
 		_look = look
 		queue_redraw()
@@ -72,6 +76,43 @@ func _draw() -> void:
 			Vector2(radius * 0.4, 0.0), Vector2(radius, 0.0), Palette.ENEMY_MARK, FACING_MARK_WIDTH
 		)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	if not brain.is_dead():
+		_draw_ailments(radius)
+
+
+# As marcas ficam de pé, sem girar com o corpo.
+func _draw_ailments(radius: float) -> void:
+	var ailments := _infected.ailments
+	draw_set_transform(Vector2.ZERO, -rotation, Vector2.ONE)
+	var top := -radius - MARK_SIZE * 2.0
+	if ailments.is_burning():
+		var flame := PackedVector2Array(
+			[
+				Vector2(-MARK_SIZE - 4.0, top + MARK_SIZE),
+				Vector2(-4.0, top - MARK_SIZE),
+				Vector2(MARK_SIZE - 4.0, top + MARK_SIZE),
+			]
+		)
+		draw_colored_polygon(flame, EvolutionType.color(EvolutionType.Kind.FIRE))
+	if ailments.is_slowed():
+		var water := EvolutionType.color(EvolutionType.Kind.WATER)
+		draw_arc(Vector2.ZERO, radius + 4.0, 0.0, TAU, 20, water, SLOW_RING_WIDTH)
+	if ailments.is_stunned():
+		var energy := EvolutionType.color(EvolutionType.Kind.ENERGY)
+		for offset: float in [6.0, 14.0]:
+			var center := Vector2(offset - 4.0, top)
+			draw_line(center + Vector2(-3, -3), center + Vector2(3, 3), energy, 2.0)
+			draw_line(center + Vector2(-3, 3), center + Vector2(3, -3), energy, 2.0)
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+
+func _marks() -> int:
+	var ailments := _infected.ailments
+	return (
+		(1 if ailments.is_burning() else 0)
+		+ (2 if ailments.is_slowed() else 0)
+		+ (4 if ailments.is_stunned() else 0)
+	)
 
 
 # A área do ataque aparece assim que ele começa a se preparar e fica mais forte até o

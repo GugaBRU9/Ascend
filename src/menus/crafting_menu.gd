@@ -17,7 +17,9 @@ const LIST_WIDTH: float = 520.0
 const LIST_HEIGHT: float = 300.0
 const FEEDBACK_HEIGHT: float = 44.0
 ## Categorias que não vão ao fogão nem ao balcão.
-const LEFT_OUT: Array[ItemData.Category] = [ItemData.Category.MEDICINE, ItemData.Category.WATER]
+const LEFT_OUT: Array[ItemData.Category] = [
+	ItemData.Category.MEDICINE, ItemData.Category.WATER, ItemData.Category.FRAGMENT
+]
 const IN_MIX: String = "na mistura"
 const NOTHING: String = "nada"
 const FULL_MIX: String = "No máximo %d coisas de cada vez."

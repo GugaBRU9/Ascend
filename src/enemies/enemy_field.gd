@@ -205,8 +205,9 @@ func path_is_clear(infected: Infected, to_m: Vector2) -> bool:
 
 
 ## Aplica um golpe do jogador a todos os infectados dentro do arco e devolve quantos
-## foram atingidos. O(c + k): as células cobertas pelo alcance e os infectados nelas.
-func strike(hit: HitInfo) -> int:
+## foram atingidos; quem foi atingido entra em `struck`, se ela for dada. O(c + k): as
+## células cobertas pelo alcance e os infectados nelas.
+func strike(hit: HitInfo, struck: Array[Infected] = []) -> int:
 	_query.clear()
 	_grid.query_circle(hit.origin, hit.reach + MAX_BODY_RADIUS_M, _query)
 	var hits := 0
@@ -216,7 +217,24 @@ func strike(hit: HitInfo) -> int:
 			continue
 		if infected.take_hit(hit):
 			hits += 1
+			struck.append(infected)
 	return hits
+
+
+## Põe em `found` os infectados vivos a até `radius_m` de `center_m`, sem `except`. A
+## assistência de mira (MV12) e os pulsos dos fragmentos (CR01) usam esta busca. O(c + k).
+func infected_near(
+	center_m: Vector2, radius_m: float, found: Array[Infected], except: Infected = null
+) -> void:
+	_query.clear()
+	_grid.query_circle(center_m, radius_m + MAX_BODY_RADIUS_M, _query)
+	for slot: int in _query:
+		var infected := _slots[slot]
+		if infected == except or not infected.is_affectable():
+			continue
+		var reach := radius_m + infected.data.body_radius
+		if infected.position_m().distance_squared_to(center_m) <= reach * reach:
+			found.append(infected)
 
 
 ## Aplica o ataque de um infectado a todos os alvos dentro do arco. Devolve verdadeiro se
@@ -251,17 +269,6 @@ func nearest_threat(center_m: Vector2, radius_m: float) -> Infected:
 			best = infected
 			best_distance = distance
 	return best
-
-
-## Posições dos infectados vivos a até `radius_m` de `center_m`, para a assistência de
-## mira (MV12). O(c + k).
-func positions_near(center_m: Vector2, radius_m: float) -> PackedVector2Array:
-	_query.clear()
-	_grid.query_circle(center_m, radius_m, _query)
-	var positions := PackedVector2Array()
-	for slot: int in _query:
-		positions.append(_grid.position_of(slot))
-	return positions
 
 
 ## Velocidade, em m/s, com que um infectado se afasta dos vizinhos que estão em cima dele,

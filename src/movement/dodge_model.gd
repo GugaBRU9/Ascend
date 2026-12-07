@@ -63,6 +63,16 @@ func advance(delta: float) -> Vector2:
 	return direction * step_length
 
 
+## Devolve uma carga de esquiva na hora (o pulso de Mente). Falso se já estavam todas.
+func add_charge() -> bool:
+	if charges >= _tuning.dodge_charges:
+		return false
+	charges += 1
+	if charges >= _tuning.dodge_charges:
+		_recharge_progress = 0.0
+	return true
+
+
 ## Avança a recarga das cargas, uma de cada vez. O(1) amortizado.
 func recharge(delta: float) -> void:
 	if charges >= _tuning.dodge_charges:
