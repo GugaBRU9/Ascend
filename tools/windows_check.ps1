@@ -42,7 +42,14 @@ if ($Mode -eq "window" -and $Shot -ne "") {
     $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
     $graphics.CopyFromScreen($bounds.Location, [System.Drawing.Point]::Empty, $bounds.Size)
     $bitmap.Save($Shot, [System.Drawing.Imaging.ImageFormat]::Png)
-    $graphics.Dispose(); $bitmap.Dispose()
+    # Miniatura em texto no log, para conferir a foto sem baixar o pacote.
+    $thumb = New-Object System.Drawing.Bitmap 640, ([int](640 * $bounds.Height / $bounds.Width))
+    $thumbGraphics = [System.Drawing.Graphics]::FromImage($thumb)
+    $thumbGraphics.DrawImage($bitmap, 0, 0, $thumb.Width, $thumb.Height)
+    $thumbFile = [System.IO.Path]::ChangeExtension($Shot, ".mini.jpg")
+    $thumb.Save($thumbFile, [System.Drawing.Imaging.ImageFormat]::Jpeg)
+    Write-Output ("MINIATURA windows_menu.mini.jpg " + [Convert]::ToBase64String([IO.File]::ReadAllBytes($thumbFile)))
+    $thumbGraphics.Dispose(); $thumb.Dispose(); $graphics.Dispose(); $bitmap.Dispose()
     if ($menu.HasExited) { Show-Output "menu"; throw "O jogo fechou antes da foto (código $($menu.ExitCode))." }
     Stop-Process -Id $menu.Id -Force
     Start-Sleep -Seconds 2
