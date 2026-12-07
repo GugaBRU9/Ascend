@@ -9,7 +9,7 @@ var _changes: int
 func before_each() -> void:
 	_backpack = Backpack.new()
 	_changes = 0
-	_backpack.changed.connect(func() -> void: _changes += 1)
+	_backpack.changed.connect(_on_changed)
 
 
 func test_equal_items_stack_up_to_five_per_slot() -> void:
@@ -166,3 +166,9 @@ func _water(id: StringName, portions: int, stack: int, refillable: bool) -> Item
 	item.max_stack = stack
 	item.refillable = refillable
 	return item
+
+
+# Ligado a um método, e não a uma lambda: a lambda prenderia este teste no objeto que ele
+# guarda (um ciclo de referências que só some quando o jogo fecha).
+func _on_changed() -> void:
+	_changes += 1

@@ -13,7 +13,7 @@ func before_each() -> void:
 	_list.add(&"d", "Opções", MenuIcons.OPTIONS)
 	_list.add(&"e", "Sair", MenuIcons.QUIT)
 	_changes = [0]
-	_list.changed.connect(func() -> void: _changes[0] += 1)
+	_list.changed.connect(_on_changed)
 
 
 func test_first_enabled_item_starts_selected() -> void:
@@ -71,3 +71,9 @@ func test_every_icon_name_is_known() -> void:
 		assert_true(names.has(_list.item_at(index).icon), "o ícone de cada opção existe")
 	for index: int in CharacterMenu.TAB_ICONS.size():
 		assert_true(names.has(CharacterMenu.TAB_ICONS[index]), "e o de cada aba também")
+
+
+# Ligado a um método, e não a uma lambda: a lambda prenderia este teste no objeto que ele
+# guarda (um ciclo de referências que só some quando o jogo fecha).
+func _on_changed() -> void:
+	_changes[0] += 1

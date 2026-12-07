@@ -3,7 +3,8 @@
 #
 # Uso: tools/ci_check_log.sh <arquivo-de-log> <nome-da-etapa> [texto-obrigatorio]
 #
-# Falha se o log tiver erro de script ou se faltar o texto obrigatório. Quando roda no
+# Falha se o log tiver erro de script, se a engine avisar de objetos ou recursos presos na
+# memória ao fechar (vazamentos) ou se faltar o texto obrigatório. Quando roda no
 # GitHub Actions, publica as linhas de erro como anotação da verificação, para o motivo
 # da falha aparecer sem precisar abrir o log inteiro.
 set -euo pipefail
@@ -17,7 +18,7 @@ if [ ! -f "$log_file" ]; then
 	exit 1
 fi
 
-problems="$(grep -nE 'SCRIPT ERROR|Parse Error|Compile Error|Failed to load script|FALHOU|Invalid call|Invalid access|Nonexistent function' "$log_file" | head -n 40 || true)"
+problems="$(grep -nE 'SCRIPT ERROR|Parse Error|Compile Error|Failed to load script|FALHOU|Invalid call|Invalid access|Nonexistent function|leaked at exit|still in use at exit' "$log_file" | head -n 40 || true)"
 
 if [ -n "$required_text" ] && ! grep -qF "$required_text" "$log_file"; then
 	problems="${problems}"$'\n'"Texto esperado ausente: ${required_text}"

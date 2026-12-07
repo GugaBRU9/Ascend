@@ -54,11 +54,9 @@ func before_each() -> void:
 	_shown = PackedStringArray()
 	_offered = []
 	_finished = [0]
-	_runner.line_shown.connect(func(line: DialogueLine) -> void: _shown.append(line.text))
-	_runner.choices_shown.connect(
-		func(choices: Array[DialogueChoice]) -> void: _offered.append(choices.size())
-	)
-	_runner.finished.connect(func() -> void: _finished[0] += 1)
+	_runner.line_shown.connect(_on_line_shown)
+	_runner.choices_shown.connect(_on_choices_shown)
+	_runner.finished.connect(_on_finished)
 
 
 func test_shows_one_line_at_a_time() -> void:
@@ -225,3 +223,17 @@ func _reach_choices() -> void:
 	_runner.start(_branching(), _state)
 	_runner.advance()
 	_runner.advance()
+
+
+# Ligado a um método, e não a uma lambda: a lambda prenderia este teste no objeto que ele
+# guarda (um ciclo de referências que só some quando o jogo fecha).
+func _on_line_shown(line: DialogueLine) -> void:
+	_shown.append(line.text)
+
+
+func _on_choices_shown(choices: Array[DialogueChoice]) -> void:
+	_offered.append(choices.size())
+
+
+func _on_finished() -> void:
+	_finished[0] += 1

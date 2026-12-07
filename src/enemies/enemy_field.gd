@@ -236,18 +236,18 @@ func separation_of(slot: int) -> Vector2:
 	_query.clear()
 	_grid.query_circle(position_m, own_radius + MAX_BODY_RADIUS_M, _query)
 	var push := Vector2.ZERO
-	for slot: int in _query:
-		if slot == infected.slot:
+	for near: int in _query:
+		if near == slot:
 			continue
-		var other := _slots[slot]
+		var other := _slots[near]
 		var min_distance := own_radius + other.data.body_radius
-		var away := position_m - _grid.position_of(slot)
+		var away := position_m - _grid.position_of(near)
 		var distance := away.length()
 		if distance >= min_distance:
 			continue
 		if distance < 0.001:
 			# Exatamente no mesmo ponto: cada um sai para um lado fixo, conforme o índice.
-			away = Vector2.from_angle(float(infected.slot) * 2.4)
+			away = Vector2.from_angle(float(slot) * 2.4)
 			distance = 0.0
 		else:
 			away /= distance
