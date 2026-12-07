@@ -167,9 +167,12 @@ func _free_man() -> void:
 		return
 	man.say("Obrigado... obrigado. Toma, leva isso. Eu vou pro outro lado.")
 	var item := ItemCatalog.find(FLASHLIGHT)
-	if item != null and player.survivor.backpack.add(item) == 0:
-		items.drop(item, 1, player.position_m())
-	Notices.post("Recebeu: %s." % ItemCatalog.name_of(FLASHLIGHT))
+	if item == null:
+		GameLog.error("lugar", "Item da lanterna ausente do catálogo.")
+	else:
+		if player.survivor.backpack.add(item) == 0:
+			items.drop(item, 1, player.position_m())
+		Notices.post("Recebeu: %s." % ItemCatalog.name_of(FLASHLIGHT))
 	await cutscene.wait(2.5)
 	if is_instance_valid(man):
 		await man.walk_to(MAN_EXIT, 3.0)

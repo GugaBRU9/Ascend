@@ -16,6 +16,20 @@ func test_every_item_file_is_loaded() -> void:
 	assert_eq(ItemCatalog.name_of(&"nao_existe"), "nao_existe", "ou o próprio id, se não há item")
 
 
+# Um arquivo novo esquecido fora da lista fixa some do jogo sem aviso: a pasta e a lista
+# precisam bater (no projeto, onde a pasta pode ser lida).
+func test_the_item_folder_matches_the_list() -> void:
+	var files := DirAccess.get_files_at("res://data/items")
+	var listed := 0
+	for file_name: String in files:
+		if not file_name.ends_with(".tres"):
+			continue
+		listed += 1
+		var path := "res://data/items/" + file_name
+		assert_true(ItemCatalog.PATHS.has(path), "%s está na lista do catálogo" % file_name)
+	assert_eq(listed, ItemCatalog.PATHS.size(), "e a lista não tem arquivos a mais")
+
+
 func test_every_treatment_uses_known_medicine() -> void:
 	for kind: Injury.Kind in Injury.KINDS:
 		var alternatives := Injury.treatments(kind)
