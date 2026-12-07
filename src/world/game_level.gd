@@ -75,6 +75,8 @@ var _dialogues: Dictionary = {}
 # Sorteio dos fragmentos que os infectados deixam.
 var _drop_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _changing_place: bool = false
+var _furniture: Array[PushableFurniture] = []
+var _barricades: Array[Barricade] = []
 
 
 func _ready() -> void:
@@ -86,6 +88,7 @@ func _ready() -> void:
 	infected_dog = _load_infected(INFECTED_DOG_PATH)
 	_build_systems()
 	_wire(self)
+	_link_barricades()
 	_build_party()
 	_setup()
 	director.begin()
@@ -149,6 +152,23 @@ func piece(node_name: String) -> Node:
 			if found != null:
 				return found
 	return find_child(node_name, true, false)
+
+
+## Troca a pessoa `npc` por um infectado `data` no mesmo lugar: alguém que vira diante do
+## grupo. Devolve o infectado (nulo se não houve vaga).
+func turn_infected(npc: Npc, data: InfectedData) -> Infected:
+	if npc == null or not is_instance_valid(npc):
+		return null
+	var at := npc.position_m()
+	remove_piece(npc)
+	return enemies.spawn(data, at)
+
+
+## Tira uma peça da cena na hora (a busca por nome já não a acha) e a libera depois.
+func remove_piece(node: Node) -> void:
+	if node != null and is_instance_valid(node) and node.get_parent() != null:
+		node.get_parent().remove_child(node)
+		node.queue_free()
 
 
 ## Fecha o trecho jogável: a tela escurece com o aviso de que o prólogo continua na
@@ -307,6 +327,18 @@ func _wire_piece(node: Node) -> void:
 	elif node is Npc:
 		var npc := node as Npc
 		npc.talked.connect(func(_by: Player) -> void: _on_npc_talked(npc))
+	elif node is PushableFurniture:
+		(node as PushableFurniture).party = party
+		_furniture.append(node as PushableFurniture)
+	elif node is Barricade:
+		_barricades.append(node as Barricade)
+
+
+# Cada barricada passa a contar todos os móveis pesados do lugar.
+func _link_barricades() -> void:
+	for barricade: Barricade in _barricades:
+		for furniture: PushableFurniture in _furniture:
+			barricade.watch(furniture)
 
 
 # Quem vem de um save (carregar ou trocar de lugar) traz o grupo dele; numa partida nova,

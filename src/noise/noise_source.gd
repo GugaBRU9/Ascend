@@ -23,13 +23,15 @@ signal finished
 
 ## Por onde o barulho é avisado. Sem ele, o objeto não faz nada.
 var bus: NoiseBus
+## A interação que liga o barulho; desligada, o jogador não consegue ligar.
+var interactable: Interactable
 
 var _time_left: float = 0.0
 var _pulse_left: float = 0.0
 
 
 func _ready() -> void:
-	var interactable := Interactable.new()
+	interactable = Interactable.new()
 	interactable.prompt = prompt
 	interactable.reach_m = reach_m
 	interactable.interacted.connect(_on_interacted)

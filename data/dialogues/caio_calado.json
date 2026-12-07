@@ -1,0 +1,11 @@
+{
+  "id": "caio_calado",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Caio", "text": "(Não responde. Olha para o ônibus, lá atrás.)"}
+      ]
+    }
+  }
+}

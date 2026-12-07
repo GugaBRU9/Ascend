@@ -15,6 +15,11 @@ const SCENES: Dictionary = {
 	&"sala_de_prova": "res://src/places/sala_de_prova.tscn",
 	&"instituto_queda": "res://src/places/instituto_queda.tscn",
 	&"estacionamento": "res://src/places/estacionamento.tscn",
+	&"avenida": "res://src/places/avenida.tscn",
+	&"ruas_de_tras": "res://src/places/ruas_de_tras.tscn",
+	&"rua_de_casa_tarde": "res://src/places/rua_de_casa_tarde.tscn",
+	&"predio_tarde": "res://src/places/predio_tarde.tscn",
+	&"apartamento_tarde": "res://src/places/apartamento_tarde.tscn",
 	&"sala_de_testes": "res://src/world/test_arena.tscn",
 }
 

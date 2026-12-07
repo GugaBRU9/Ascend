@@ -59,7 +59,7 @@ func _setup() -> void:
 
 func _start() -> void:
 	if Story.state.has_flag(CROWBAR_FLAG):
-		_remove(piece("PeDeCabra"))
+		remove_piece(piece("PeDeCabra"))
 	if Story.state.has_flag(DECISION_MILESTONE):
 		_after_rescue(false)
 		_after_decision()
@@ -122,7 +122,7 @@ func _on_lab_door(_by: Player) -> void:
 func _on_crowbar(by: Player) -> void:
 	Story.state.set_flag(CROWBAR_FLAG)
 	SpeechBubble.say_on(by, "Um pé de cabra... Pode servir.")
-	_remove(piece("PeDeCabra"))
+	remove_piece(piece("PeDeCabra"))
 
 
 # O protagonista faz um resgate, e o Caio faz o outro. Quem resgata sem o pé de cabra se
@@ -206,8 +206,8 @@ func _first_infected() -> void:
 	await cutscene.wait(1.8)
 	girl.say("Ai! Me solta!")
 	await cutscene.wait(0.8)
-	_remove(renan)
-	_remove(girl)
+	remove_piece(renan)
+	remove_piece(girl)
 	enemies.spawn(common_infected, RENAN_AT)
 	enemies.spawn(common_infected, GIRL_AT)
 	(piece("Abel") as Npc).say("Corre!")
@@ -283,9 +283,3 @@ func _after_decision() -> void:
 func _on_look_back(by: Player) -> void:
 	Story.state.set_flag(LOOKED_BACK_FLAG)
 	SpeechBubble.say_on(by, LOOK_BACK_TEXT, 5.0)
-
-
-func _remove(node: Node) -> void:
-	if node != null and is_instance_valid(node):
-		node.get_parent().remove_child(node)
-		node.queue_free()

@@ -43,6 +43,12 @@ enum Traversal { VAULT, CRAWL, CLIMB }
 @export var climb_hold_time: float = 0.3
 @export var climb_duration: float = 0.6
 
+@export_group("Empurrar móveis (MV09)")
+## Velocidade de quem empurra sozinho um móvel pesado.
+@export var push_speed: float = 1.0
+## Quanto cada companheiro por perto soma à velocidade de empurrar.
+@export var push_help_speed: float = 0.25
+
 @export_group("Mira no controle (MV12)")
 @export var aim_assist_range: float = 6.0
 @export var aim_assist_cone_degrees: float = 30.0
@@ -65,6 +71,7 @@ func validate() -> PackedStringArray:
 		"vault_duration": vault_duration,
 		"crawl_duration": crawl_duration,
 		"climb_duration": climb_duration,
+		"push_speed": push_speed,
 	}
 	for field: String in positives:
 		var value: float = positives[field]
@@ -76,6 +83,7 @@ func validate() -> PackedStringArray:
 		"vault_hold_time": vault_hold_time,
 		"crawl_hold_time": crawl_hold_time,
 		"climb_hold_time": climb_hold_time,
+		"push_help_speed": push_help_speed,
 		"aim_assist_range": aim_assist_range,
 		"aim_assist_cone_degrees": aim_assist_cone_degrees,
 		"aim_assist_max_correction_degrees": aim_assist_max_correction_degrees,

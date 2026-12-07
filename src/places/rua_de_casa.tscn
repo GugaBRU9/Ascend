@@ -178,6 +178,11 @@ script = ExtResource("8_entry_point")
 position = Vector2(128, 73.6)
 entry_id = &"portaria"
 
+[node name="Esquina" type="Marker2D" parent="Entradas"]
+script = ExtResource("8_entry_point")
+position = Vector2(979.2, 96)
+entry_id = &"esquina"
+
 [node name="Nomes" type="Node2D" parent="."]
 
 [node name="PontoDeOnibus" type="Label" parent="Nomes"]

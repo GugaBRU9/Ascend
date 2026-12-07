@@ -196,7 +196,7 @@ func take_hit(hit: HitInfo) -> HitResult:
 	if health.is_dead():
 		_enter(State.DEAD)
 		return HitResult.KILLED
-	if hit.knocks_down and _data.can_be_knocked_down:
+	if (hit.knocks_down or _data.falls_on_any_hit) and _data.can_be_knocked_down:
 		_start_slide(State.DOWNED, hit.direction, hit.knockback, _data.knockback_time)
 		_last_seen = hit.origin
 		_unseen_time = 0.0

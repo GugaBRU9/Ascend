@@ -1,0 +1,14 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"lanterna"
+display_name = "Lanterna"
+description = "Uma lanterna de borracha, pesada, com as pilhas pela metade. Presente de um homem preso num carro capotado."
+category = 3
+tint = Color(0.93, 0.83, 0.42, 1)
+glyph = "La"
+is_tool = true
+max_stack = 1

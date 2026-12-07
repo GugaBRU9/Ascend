@@ -83,10 +83,7 @@ func _on_dialogue_finished(dialogue_id: StringName) -> void:
 
 
 func _remove_door_caio() -> void:
-	var npc := door_caio()
-	if npc != null:
-		npc.get_parent().remove_child(npc)
-		npc.queue_free()
+	remove_piece(door_caio())
 
 
 func _start_guiding() -> void:

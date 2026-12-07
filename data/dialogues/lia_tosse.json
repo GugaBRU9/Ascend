@@ -1,0 +1,14 @@
+{
+  "id": "lia_tosse",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Lia", "text": "(Tosse.)"},
+        {"speaker": "Você", "text": "Tu tá bem? Essa tosse..."},
+        {"speaker": "Lia", "text": "É fumaça. Do laboratório. É fumaça."}
+      ],
+      "effects": {"set_flags": ["perguntou_da_tosse"]}
+    }
+  }
+}

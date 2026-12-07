@@ -1,0 +1,371 @@
+extends GameLevel
+## Cena 6: a Antônio Carlos, no fim da manhã. Ensina a corrida sem stamina (MV04) e o
+## combate com o pé de cabra.
+##
+## Parte 1, a rua residencial: uma janela se quebra e um infectado de perna torta cai lá de
+## cima; basta correr até o fim da rua. Parte 2, a avenida: o homem de terno que vira diante
+## do grupo, a Lia que tosse, o pé de cabra devolvido pelo Caio, a escolha do ônibus (o
+## alarme de um carro tira os infectados de perto dele) e a mulher de avental, que precisa
+## de dois golpes. Depois da luta, o Caio leva o grupo para as ruas de trás.
+
+const TITLE: String = "Dia 0, fim da manhã"
+const SUBTITLE: String = "Uns quarenta minutos a pé até em casa."
+const GO_HOME: StringName = &"chegar_em_casa"
+const RUN: StringName = &"correr_ate_a_avenida"
+const ALARM_GOAL: StringName = &"disparar_o_alarme"
+const DEFEND: StringName = &"defender_a_lia"
+const FOLLOW_CAIO: StringName = &"seguir_o_caio"
+const ARRIVED_MILESTONE: StringName = &"marco_chegou_a_avenida"
+const BUS_MILESTONE: StringName = &"marco_onibus"
+const APRON_MILESTONE: StringName = &"marco_mulher_de_avental"
+const KEPT_CROWBAR_FLAG: StringName = &"ficou_com_pe_de_cabra"
+const RETURNED_CROWBAR_FLAG: StringName = &"pe_de_cabra_devolvido"
+const HELP_BUS_FLAG: StringName = &"ajudar_onibus"
+const HELPED_BUS_FLAG: StringName = &"ajudou_onibus"
+const SKIPPED_BUS_FLAG: StringName = &"seguiu_onibus"
+## Um dos passageiros pode reaparecer mais tarde (RF13).
+const PASSENGER_FLAG: StringName = &"passageiro_do_onibus_vivo"
+const CAIO: StringName = &"caio"
+const LIA: StringName = &"lia"
+const LAME_PATH: String = "res://data/enemies/infectado_manco.tres"
+const APRON_PATH: String = "res://data/enemies/mulher_de_avental.tres"
+const INFECTED_SKIN := Color("6f8597")
+const WINDOW_SPOT := Vector2(18.0, 6.0)
+const STREET_END := Vector2(40.0, 11.0)
+## Mais longe que isto do protagonista, o de perna torta fica para trás na multidão.
+const LEFT_BEHIND_M: float = 5.0
+const SUIT_STOP := Vector2(56.0, 6.2)
+const SUIT_GONE := Vector2(61.0, 0.6)
+const BUS_CENTER := Vector2(78.0, 11.0)
+const BUS_CROWD: Array[Vector2] = [
+	Vector2(81.0, 7.2),
+	Vector2(81.4, 9.0),
+	Vector2(80.8, 10.6),
+	Vector2(81.6, 12.0),
+	Vector2(81.0, 13.4),
+	Vector2(81.5, 14.8),
+	Vector2(82.6, 11.2),
+]
+## Sem infectado vivo até esta distância do ônibus, os passageiros conseguem fugir.
+const BUS_FREE_RADIUS_M: float = 8.0
+const PASSENGER_EXIT := Vector2(126.0, 11.0)
+const APRON_SPOT := Vector2(97.6, 13.4)
+const BACK_STREETS := Vector2(111.0, 19.0)
+const REFUSE_COOLDOWN: float = 3.0
+const OTHER_WAY_LINE: String = (
+	"Pela avenida a gente não chega. Conheço um caminho pelas ruas de trás, beirando o"
+	+ " córrego."
+)
+
+var _lame: Infected
+var _apron: Infected
+var _bus_crowd: InfectedGroup = InfectedGroup.new()
+var _bus_check: Timer
+var _guide_call: GuideCall
+var _bus_asked: bool = false
+var _refused_at: float = -INF
+
+
+func _setup() -> void:
+	(piece("Janela") as TriggerZone).entered.connect(_on_window)
+	(piece("FimDaRua") as TriggerZone).entered.connect(_on_street_end)
+	(piece("Esquina") as TriggerZone).entered.connect(_on_corner)
+	(piece("PertoDoOnibus") as TriggerZone).entered.connect(_on_near_bus)
+	(piece("Avental") as TriggerZone).entered.connect(_on_apron_zone)
+	var alarm := _alarm()
+	alarm.interactable.enabled = false
+	alarm.activated.connect(_on_alarm)
+	player.combat_enabled = has_crowbar()
+	player.attack_refused.connect(_on_attack_refused)
+	enemies.enemy_died.connect(_on_enemy_died)
+	_bus_check = Timer.new()
+	_bus_check.wait_time = 0.5
+	_bus_check.timeout.connect(_check_bus)
+	add_child(_bus_check)
+	(piece("HomemDeTerno") as Npc).visible = false
+
+
+func _start() -> void:
+	var state := Story.state
+	if not state.has_flag(HELPED_BUS_FLAG):
+		for spot: Vector2 in BUS_CROWD:
+			_bus_crowd.add(enemies.spawn(common_infected, spot))
+	else:
+		_clear_passengers()
+	if state.has_flag(HELP_BUS_FLAG) and not state.has_flag(BUS_MILESTONE):
+		_arm_alarm()
+	if state.has_flag(APRON_MILESTONE):
+		# Depois da luta, a cena volta só com o caminho das ruas de trás.
+		for zone: String in ["Janela", "FimDaRua", "Esquina", "PertoDoOnibus", "Avental"]:
+			(piece(zone) as TriggerZone).armed = false
+		_bus_check.stop()
+		_follow_caio()
+		return
+	if not state.has_flag(ARRIVED_MILESTONE):
+		Story.set_objective(Objective.new(GO_HOME, "Chegue em casa."))
+		Story.reach_milestone(ARRIVED_MILESTONE)
+		await _play_opening()
+
+
+## Diz se o protagonista está com o pé de cabra: ficou com ele no resgate, ou o Caio já
+## devolveu.
+func has_crowbar() -> bool:
+	return Story.state.has_flag(KEPT_CROWBAR_FLAG) or Story.state.has_flag(RETURNED_CROWBAR_FLAG)
+
+
+## Os infectados que batem no ônibus.
+func bus_crowd() -> InfectedGroup:
+	return _bus_crowd
+
+
+## A mulher de avental, enquanto a luta dura.
+func apron() -> Infected:
+	return _apron
+
+
+func guide_call() -> GuideCall:
+	return _guide_call
+
+
+func _companion_dialogue(companion_id: StringName) -> String:
+	if companion_id == LIA:
+		return "lia_tosse"
+	if (
+		companion_id == CAIO
+		and Story.state.has_flag(SKIPPED_BUS_FLAG)
+		and not Story.state.has_flag(APRON_MILESTONE)
+	):
+		return "caio_calado"
+	return ""
+
+
+func _play_opening() -> void:
+	cutscene.set_control(false)
+	cutscene.cover()
+	cutscene.show_title(TITLE, SUBTITLE)
+	await cutscene.wait(2.8)
+	cutscene.clear_title()
+	await cutscene.fade_in(1.0)
+	cutscene.set_control(true)
+
+
+func _alarm() -> NoiseSource:
+	return piece("CarroComAlarme") as NoiseSource
+
+
+# Parte 1: a janela do segundo andar se quebra e o de perna torta vem.
+func _on_window(_by: Player) -> void:
+	camera.shake(DEBRIS_SHAKE)
+	noise.emit_noise(WINDOW_SPOT, 22.0)
+	_lame = enemies.spawn(_load_infected(LAME_PATH), WINDOW_SPOT)
+	var caio := party.member(CAIO)
+	if caio != null:
+		SpeechBubble.say_on(caio, "Corre! CORRE!")
+	Notices.post("Correr não cansa. Corra até o fim da rua.")
+	Story.set_objective(Objective.new(RUN, "Corra até o fim da rua.").at(STREET_END))
+
+
+func _on_street_end(_by: Player) -> void:
+	if _is_alive(_lame) and _lame.position_m().distance_to(player.position_m()) > LEFT_BEHIND_M:
+		enemies.release(_lame)
+		Notices.post("O de perna torta ficou para trás, no meio da gente correndo.")
+	_lame = null
+	Story.set_objective(Objective.new(GO_HOME, "Chegue em casa."))
+	var lia := party.member(LIA)
+	if lia != null:
+		SpeechBubble.say_on(lia, "(Tosse.)")
+	_play_suit()
+
+
+# O homem de terno corre do lado do grupo, tropeça, tosse, para e vira.
+func _play_suit() -> void:
+	var suit := piece("HomemDeTerno") as Npc
+	if suit == null:
+		return
+	suit.visible = true
+	suit.say("Sai da frente! Sai!")
+	await suit.walk_to(SUIT_STOP, 4.6)
+	if not is_instance_valid(suit):
+		return
+	suit.say("(Tropeça. Tosse. Para.)")
+	await cutscene.wait(1.6)
+	suit.color = INFECTED_SKIN
+	suit.say("(A pele fica cinza. Os olhos, leitosos.)")
+	await cutscene.wait(1.4)
+	await suit.walk_to(SUIT_GONE, 5.5)
+	remove_piece(suit)
+
+
+# Numa esquina, o Caio devolve o pé de cabra (se ficou com ele no resgate).
+func _on_corner(_by: Player) -> void:
+	_return_crowbar()
+
+
+func _return_crowbar() -> void:
+	if has_crowbar():
+		return
+	Story.state.set_flag(RETURNED_CROWBAR_FLAG)
+	player.combat_enabled = true
+	var caio := party.member(CAIO)
+	if caio != null:
+		SpeechBubble.say_on(caio, "Isso aqui é teu.")
+	Notices.post("Pé de cabra de volta.")
+
+
+func _on_attack_refused() -> void:
+	var now := Time.get_ticks_msec() / 1000.0
+	if has_crowbar() or now - _refused_at < REFUSE_COOLDOWN:
+		return
+	_refused_at = now
+	SpeechBubble.say_on(player, "De mão vazia, não. O pé de cabra tá com o Caio.")
+
+
+# O ônibus atravessado: a escolha de ajudar ou seguir.
+func _on_near_bus(_by: Player) -> void:
+	var state := Story.state
+	if _bus_asked or state.has_flag(HELP_BUS_FLAG) or state.has_flag(SKIPPED_BUS_FLAG):
+		return
+	_bus_asked = true
+	cutscene.set_control(false)
+	for index: int in 3:
+		var passenger := piece("Passageiro%d" % (index + 1)) as Npc
+		if passenger != null:
+			passenger.say("(Bate no vidro.)")
+	await cutscene.wait(1.0)
+	await talk("onibus")
+	cutscene.set_control(true)
+	if state.has_flag(HELP_BUS_FLAG):
+		_arm_alarm()
+	else:
+		Story.reach_milestone(BUS_MILESTONE)
+
+
+func _arm_alarm() -> void:
+	var alarm := _alarm()
+	alarm.interactable.enabled = true
+	var target := alarm.global_position / GameConfig.PX_PER_M
+	Story.set_objective(
+		Objective.new(ALARM_GOAL, "Dispare o alarme do carro e se esconda.").at(target)
+	)
+	_bus_check.start()
+
+
+func _on_alarm() -> void:
+	_alarm().interactable.enabled = false
+	var caio := party.member(CAIO)
+	if caio != null:
+		SpeechBubble.say_on(caio, "Agora! Pra trás dos carros!")
+
+
+# Sem infectado perto do ônibus (atraídos pelo alarme ou mortos), os passageiros fogem.
+func _check_bus() -> void:
+	if _bus_crowd.count_near(BUS_CENTER, BUS_FREE_RADIUS_M) > 0:
+		return
+	_bus_check.stop()
+	var state := Story.state
+	state.set_flag(HELPED_BUS_FLAG)
+	state.set_flag(PASSENGER_FLAG)
+	state.add_trust(CAIO, 1)
+	var caio := party.member(CAIO)
+	if caio != null:
+		SpeechBubble.say_on(caio, "Valeu, cara.")
+	Story.set_objective(Objective.new(GO_HOME, "Chegue em casa."))
+	Story.reach_milestone(BUS_MILESTONE)
+	for index: int in 3:
+		var passenger := piece("Passageiro%d" % (index + 1)) as Npc
+		if passenger != null:
+			_flee(passenger, index)
+
+
+func _flee(passenger: Npc, index: int) -> void:
+	if index == 0:
+		passenger.say("Obrigado! Obrigado!")
+	await passenger.walk_to(PASSENGER_EXIT + Vector2(0.0, index * 1.2 - 1.2), 4.5)
+	remove_piece(passenger)
+
+
+func _clear_passengers() -> void:
+	for index: int in 3:
+		remove_piece(piece("Passageiro%d" % (index + 1)))
+
+
+# A mulher de avental sai de trás de um carro bem na frente da Lia.
+func _on_apron_zone(_by: Player) -> void:
+	var state := Story.state
+	if state.has_flag(APRON_MILESTONE) or _is_alive(_apron):
+		return
+	if not state.has_flag(BUS_MILESTONE):
+		# Passou pelo ônibus sem ter disparado o alarme: conta como seguir.
+		_bus_check.stop()
+		_alarm().interactable.enabled = false
+		state.set_flag(SKIPPED_BUS_FLAG)
+		state.add_trust(CAIO, -1)
+		Story.reach_milestone(BUS_MILESTONE)
+	_return_crowbar()
+	_set_companions_fighting(false)
+	_apron = enemies.spawn(_load_infected(APRON_PATH), APRON_SPOT)
+	var lia := party.member(LIA)
+	if lia != null:
+		SpeechBubble.say_on(lia, "Ai! AI!")
+	var gamepad := InputDevice.is_gamepad()
+	(
+		Notices
+		. post(
+			(
+				"%s · %s no meio da luta"
+				% [
+					InputPrompts.hint(InputScheme.ATTACK, "atacar", gamepad),
+					InputPrompts.hint(InputScheme.DODGE, "esquivar", gamepad),
+				]
+			)
+		)
+	)
+	Story.set_objective(Objective.new(DEFEND, "Defenda a Lia."))
+
+
+func _on_enemy_died(infected: Infected) -> void:
+	if infected == _apron and _apron != null:
+		_apron = null
+		_after_apron()
+
+
+# Depois da luta: o braço formiga, o protagonista vomita, e o Caio conhece outro caminho.
+func _after_apron() -> void:
+	_set_companions_fighting(true)
+	cutscene.set_control(false)
+	await cutscene.wait(0.8)
+	SpeechBubble.say_on(player, "(Olha para o pé de cabra. O braço formiga.)", 2.4)
+	await cutscene.wait(2.4)
+	SpeechBubble.say_on(player, "(Vomita na calçada.)", 2.4)
+	var lia := party.member(LIA)
+	if lia != null:
+		SpeechBubble.say_on(lia, "(Segura o ombro até terminar.)", 2.6)
+	await cutscene.wait(2.6)
+	var caio := party.member(CAIO)
+	if caio != null:
+		SpeechBubble.say_on(caio, OTHER_WAY_LINE, 4.0)
+	await cutscene.wait(2.0)
+	cutscene.set_control(true)
+	Story.reach_milestone(APRON_MILESTONE)
+	_follow_caio()
+
+
+func _follow_caio() -> void:
+	Story.set_objective(
+		Objective.new(FOLLOW_CAIO, "Siga o Caio pelas ruas de trás.").at(BACK_STREETS)
+	)
+	var caio := party.member(CAIO)
+	if caio == null or _guide_call != null:
+		return
+	caio.guide_to(BACK_STREETS + Vector2(-1.2, -0.6))
+	_guide_call = GuideCall.new(caio, player, "É por aqui. As ruas de trás!")
+	add_child(_guide_call)
+
+
+func _set_companions_fighting(value: bool) -> void:
+	for member: Companion in party.members():
+		member.fights = value
+
+
+func _is_alive(infected: Infected) -> bool:
+	return is_instance_valid(infected) and infected.active and not infected.brain.is_dead()

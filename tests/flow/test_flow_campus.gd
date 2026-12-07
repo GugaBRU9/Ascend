@@ -148,10 +148,14 @@ func test_the_parking_lot_guides_to_the_hole_in_the_fence() -> void:
 	(level.piece("PertoDaMoca") as TriggerZone).entered.emit(level.player)
 	await frames(200)
 	assert_true(Story.state.has_flag(&"cobriu_o_nariz"), "a Lia manda cobrir o nariz")
+	var asked: Array[StringName] = []
+	level.place_change_requested.connect(
+		func(place: StringName, entry: StringName) -> void: asked.append_array([place, entry])
+	)
 	(level.piece("PassouPelaGrade") as TriggerZone).entered.emit(level.player)
 	await frames(70)
 	assert_true(Story.state.has_flag(&"marco_saiu_do_campus"), "passar pela grade é um marco")
-	assert_eq(level.cutscene.title_text(), "Fim do trecho jogável", "e fecha o trecho jogável")
+	assert_eq(asked, [&"avenida", &"campus"] as Array[StringName], "e leva à avenida")
 
 
 func test_leaving_alone_regroups_with_low_trust() -> void:

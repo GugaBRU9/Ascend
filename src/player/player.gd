@@ -31,6 +31,9 @@ signal gear_pulsed(kind: int)
 ## Emitido quando uma habilidade é usada (RF12.4), com a direção da mira e quantos
 ## infectados ela atingiu.
 signal ability_used(ability: AbilityData, direction: Vector2, hits: int)
+## Emitido quando o jogador aperta o ataque num momento em que o jogo o tira (a luta com
+## a Dona Zélia, ou sem o pé de cabra).
+signal attack_refused
 
 enum State { NORMAL, DODGING, TRAVERSING, DEAD }
 
@@ -49,6 +52,8 @@ const SURVIVOR_NAME: String = "Você"
 ## Distância em que um infectado atrás do grupo conta como combate, para os pulsos
 ## periódicos (CR01).
 const COMBAT_RANGE_M: float = 12.0
+## Folga, em pixels, para continuar empurrando um móvel em que ele já está encostado.
+const PUSH_CONTACT_PX: float = 4.0
 const LEVEL_NOTICE: String = "Nível %d: +%d pontos"
 
 @export var tuning: MovementTuning
@@ -103,6 +108,8 @@ var _clock: float = 0.0
 var _crouching: bool = false
 var _velocity_m: Vector2 = Vector2.ZERO
 var _push_time: float = 0.0
+var _pushing: PushableFurniture
+var _push_axis: Vector2 = Vector2.ZERO
 var _traversal_from: Vector2 = Vector2.ZERO
 var _traversal_to: Vector2 = Vector2.ZERO
 var _traversal_elapsed: float = 0.0
@@ -198,6 +205,11 @@ func _physics_process(delta: float) -> void:
 
 func is_crouching() -> bool:
 	return _crouching
+
+
+## Diz se ele está empurrando um móvel pesado (MV09).
+func is_pushing() -> bool:
+	return state == State.NORMAL and _pushing != null
 
 
 ## Verdadeiro no trecho da esquiva em que o personagem não recebe dano (MV03).
@@ -344,8 +356,11 @@ func use_quick_item(slot: int) -> bool:
 func _capture_presses() -> void:
 	if Input.is_action_just_pressed(InputScheme.DODGE):
 		_buffer.press(InputScheme.DODGE, _clock)
-	if combat_enabled and Input.is_action_just_pressed(InputScheme.ATTACK):
-		_buffer.press(InputScheme.ATTACK, _clock)
+	if Input.is_action_just_pressed(InputScheme.ATTACK):
+		if combat_enabled:
+			_buffer.press(InputScheme.ATTACK, _clock)
+		else:
+			attack_refused.emit()
 	if Input.is_action_just_pressed(InputScheme.INTERACT):
 		_buffer.press(InputScheme.INTERACT, _clock)
 	if Input.is_action_just_pressed(InputScheme.CROUCH):
@@ -383,6 +398,8 @@ func _physics_normal(wish: Vector2, delta: float) -> void:
 	if _buffer.has(InputScheme.ATTACK, _clock) and _attack.try_start(aim_direction):
 		_buffer.clear(InputScheme.ATTACK)
 		attack_started.emit(_attack.strike_direction, false)
+	if _attack.state != AttackModel.State.IDLE:
+		_pushing = null
 	match _attack.state:
 		AttackModel.State.WINDUP:
 			# A investida do golpe substitui o movimento (MV07).
@@ -393,7 +410,10 @@ func _physics_normal(wish: Vector2, delta: float) -> void:
 			var limit := tuning.walk_speed * combat.charging_speed_scale
 			_step_movement(wish, minf(_mode_speed(), limit), delta)
 		_:
-			_step_movement(wish, _mode_speed(), delta)
+			if _find_push(wish):
+				_push(delta)
+			else:
+				_step_movement(wish, _mode_speed(), delta)
 	velocity = _velocity_m * GameConfig.PX_PER_M
 	move_and_slide()
 	# A parede pode ter cortado a velocidade; o modelo continua a partir do que sobrou.
@@ -430,6 +450,42 @@ func _try_dodge(delta: float) -> bool:
 	_make_noise(noise.dodge_radius)
 	_physics_dodge(delta)
 	return true
+
+
+# Acha o móvel que ele empurra: o que está encostado e na direção apertada, ao longo de um
+# eixo. Continua o mesmo móvel enquanto encostado nele, mesmo num quadro em que a física
+# não registrou a colisão. O(c), com c as colisões do último passo.
+func _find_push(wish: Vector2) -> bool:
+	if wish == Vector2.ZERO:
+		_pushing = null
+		return false
+	var alignment := tuning.traversal_alignment
+	if (
+		is_instance_valid(_pushing)
+		and wish.dot(_push_axis) >= alignment
+		and _pushing.touches(global_position, _body_radius() + PUSH_CONTACT_PX)
+	):
+		return true
+	_pushing = null
+	for index: int in get_slide_collision_count():
+		var collision := get_slide_collision(index)
+		var candidate := collision.get_collider() as PushableFurniture
+		if candidate == null:
+			continue
+		var axis := _dominant_axis(-collision.get_normal())
+		if wish.dot(axis) >= alignment:
+			_pushing = candidate
+			_push_axis = axis
+			return true
+	return false
+
+
+# Empurra na velocidade de empurrar (com a ajuda de quem estiver por perto): o móvel anda
+# primeiro, e ele vai atrás o quanto o móvel andou.
+func _push(delta: float) -> void:
+	var speed := minf(_mode_speed(), _pushing.push_speed(tuning.push_speed, tuning.push_help_speed))
+	var moved := _pushing.push(_push_axis * speed * delta * GameConfig.PX_PER_M)
+	_velocity_m = moved / GameConfig.PX_PER_M / delta
 
 
 func _step_movement(wish: Vector2, speed: float, delta: float) -> void:

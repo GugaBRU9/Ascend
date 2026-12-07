@@ -64,6 +64,9 @@ enum Silhouette { ROUND, POINTED }
 
 @export_group("Derrubado (CB02)")
 @export var can_be_knocked_down: bool = true
+## Cai com qualquer golpe, não só com o carregado (a mulher de avental, do tutorial de
+## combate: ela cai, tenta levantar e precisa de um segundo golpe).
+@export var falls_on_any_hit: bool = false
 ## Tempo no chão até levantar, se não for finalizado.
 @export var downed_time: float = 2.0
 ## Duração do deslize ao ser empurrado pelo golpe carregado.

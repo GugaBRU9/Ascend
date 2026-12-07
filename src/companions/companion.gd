@@ -45,6 +45,9 @@ var survivor: Survivor
 var party: Party
 ## Posição dele no grupo, para as percepções não caírem todas no mesmo passo.
 var index: int = 0
+## Falso enquanto o roteiro quer a luta só do protagonista (o tutorial de combate): ele
+## não escolhe infectado para atacar.
+var fights: bool = true
 
 var _senses: CompanionSenses = CompanionSenses.new()
 var _enemy: Infected
@@ -191,7 +194,7 @@ func _fill_senses() -> void:
 func _perceive() -> void:
 	_enemy = null
 	var field := party.enemy_field
-	if field != null:
+	if field != null and fights:
 		var threat := field.nearest_threat(position_m(), data.engage_radius)
 		if threat != null:
 			var from_leader := threat.position_m().distance_to(party.leader.position_m())
