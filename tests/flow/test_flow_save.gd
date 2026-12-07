@@ -117,9 +117,12 @@ func test_travel_between_discovered_points() -> void:
 	await frames(3)
 	var rest := _menus.rest
 	assert_eq(rest.list().value_of(RestMenu.TRAVEL), "1 lugar", "um lugar para viajar")
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_false(rest.feedback_text().is_empty(), "Salvar deixa um retorno na tela")
 	rest.list().select_id(RestMenu.TRAVEL)
 	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(rest.level(), 1, "Viajar abre os destinos (segundo nível)")
+	assert_eq(rest.feedback_text(), "", "e tira o retorno da lista")
 	assert_eq(rest.destination_list().item_at(0).label, "Barraca", "a barraca descoberta")
 	await _tap_ui(MenuInput.ACCEPT)
 	await frames(4)

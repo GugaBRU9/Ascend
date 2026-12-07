@@ -132,6 +132,7 @@ func _read_input() -> void:
 	var active := _list if _level == Level.LIST else _destinations
 	if MenuInput.back():
 		if _level == Level.TRAVEL:
+			_feedback.text = ""
 			_show_list()
 		else:
 			close_menu()
@@ -179,6 +180,7 @@ func _show_list() -> void:
 
 
 func _open_destinations() -> void:
+	_feedback.text = ""
 	_destinations.clear()
 	for target: RestPoint in director.destinations(_point):
 		var id := StringName(DESTINATION_PREFIX + String(target.point_id))

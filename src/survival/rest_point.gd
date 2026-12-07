@@ -5,9 +5,9 @@ extends Interactable
 ## Viajar. Quem passa por um pela primeira vez o descobre (SB12).
 
 const PROMPT: String = "Ponto de descanso"
-## Onde o grupo aparece ao chegar de viagem ou ao carregar um save feito aqui: um pouco
-## abaixo do ponto, em metros.
-const ARRIVAL_OFFSET_M := Vector2(0.0, 1.2)
+## Onde o grupo aparece ao chegar de viagem ou ao carregar um save feito aqui, em metros:
+## abaixo do ponto e do nome dele, para o protagonista não cobrir o nome.
+const ARRIVAL_OFFSET_M := Vector2(0.0, 1.6)
 
 ## Id estável, gravado nos saves.
 @export var point_id: StringName = &""
