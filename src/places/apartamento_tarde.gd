@@ -58,7 +58,7 @@ const ASIDE_SPOTS: Dictionary = {
 	"MesaDaCozinha": Vector2(14.0, 8.0),
 	"Geladeira": Vector2(15.45, 6.6),
 }
-const FILL_TEXT: String = "Encha tudo que segura água: panelas, balde, garrafas, a pia e a bacia."
+const FILL_TEXT: String = "Encha tudo que segura água: as panelas, o balde, a pia e a bacia."
 const STEPS_TEXT: String = "(As batidas param no meio. Passos arrastados descem a escada.)"
 const STAIN_LINES: Array[String] = [
 	"(A água escorre cinza.)",
@@ -156,7 +156,7 @@ func _enter(next: Stage) -> void:
 			_light(DAY_LIGHT)
 			for piece_name: String in ["Torneira", "PiaDaCozinha", "Bacia", "Panelas", "Balde"]:
 				_enable(piece_name)
-			_enable("Garrafas")
+			_enable("PanelaDePressao")
 			_aim(FILL_WATER, FILL_TEXT, "Torneira")
 		Stage.DINNER:
 			_light(DUSK_LIGHT)

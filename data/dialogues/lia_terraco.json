@@ -1,0 +1,15 @@
+{
+  "id": "lia_terraco",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Lia", "text": "Eu contei. No estacionamento da faculdade, antes de a gente correr."},
+        {"speaker": "Lia", "text": "De cada dez pessoas, sete viraram."},
+        {"speaker": "Você", "text": "Belo Horizonte tem mais de dois milhões de pessoas. Sete de cada dez..."},
+        {"speaker": "Você", "text": "(Para de fazer a conta.)"}
+      ],
+      "effects": {"set_flags": ["ouviu_a_lia_no_terraco"]}
+    }
+  }
+}

@@ -17,6 +17,12 @@ func test_the_tap_runs_dry_while_filling() -> void:
 	assert_eq(level.stage(), HOME_SCRIPT.Stage.WATER, "depois da barricada, a água")
 	var tap: WaterTap = level.tap()
 	var before := tap.water_left
+	var water_before := _group_water(level)
+	for cache_name: String in ["Panelas", "Balde", "PanelaDePressao"]:
+		(level.piece(cache_name) as Interactable).interact(level.player)
+	assert_eq(
+		_group_water(level), water_before, "panelas e balde saem vazios, para encher na torneira"
+	)
 	(level.piece("PiaDaCozinha") as Interactable).interact(level.player)
 	(level.piece("Bacia") as Interactable).interact(level.player)
 	assert_eq(tap.water_left, before - 6, "a pia e a bacia levam três porções cada")
@@ -90,6 +96,13 @@ func test_loading_the_morning_skips_the_night() -> void:
 	assert_eq(level.stage(), HOME_SCRIPT.Stage.MORNING, "o save da manhã volta na manhã")
 	assert_true((level.piece("PortaDeSaida") as Exit).is_open(), "com a porta aberta")
 	assert_true(level.cutscene.has_control(), "sem repetir a abertura")
+
+
+func _group_water(level: GameLevel) -> int:
+	var water := 0
+	for survivor: Survivor in level.party.survivors():
+		water += survivor.backpack.water()
+	return water
 
 
 # O apartamento à tarde com o grupo e a história até o marco `milestone` (os anteriores

@@ -83,8 +83,14 @@ func test_reads_requirements_and_effects() -> void:
 	assert_true(first.choices[1].effect == null, "opção sem efeito")
 
 
+# Todo arquivo da pasta, para um diálogo recusado aparecer aqui e não só na hora de jogar.
 func test_game_files_are_valid() -> void:
-	for dialogue_name: String in ["sala_caio", "sala_lia", "zelia_bom_dia"]:
+	var names := PackedStringArray()
+	for file_name: String in DirAccess.get_files_at(DialogueLoader.DIALOGUE_DIR):
+		if file_name.ends_with(".json"):
+			names.append(file_name.get_basename())
+	assert_true(names.size() >= 15, "a pasta tem os diálogos do jogo (%d)" % names.size())
+	for dialogue_name: String in names:
 		var problems := PackedStringArray()
 		var dialogue := DialogueLoader.load_named(dialogue_name, problems)
 		assert_true(dialogue != null, "o arquivo %s é aceito: %s" % [dialogue_name, problems])

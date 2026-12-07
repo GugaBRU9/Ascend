@@ -318,17 +318,17 @@ uses = 1
 emptied_flag = &"balde_pego"
 enabled = false
 
-[node name="Garrafas" type="Area2D" parent="Pontos"]
+[node name="PanelaDePressao" type="Area2D" parent="Pontos"]
 script = ExtResource("10_supply_cache")
 position = Vector2(204.8, 188.8)
-prompt = "Pegar as garrafas"
-item_ids = PackedStringArray("garrafa_agua")
-counts = PackedInt32Array(4)
+prompt = "Pegar a panela de pressão"
+item_ids = PackedStringArray("panela")
+counts = PackedInt32Array(1)
 empty_containers = true
-comment = "Quatro garrafas vazias."
+comment = "A panela de pressão, sem a borracha."
 empty_comment = "Já peguei."
 uses = 1
-emptied_flag = &"garrafas_pegas"
+emptied_flag = &"panela_de_pressao_pega"
 enabled = false
 
 [node name="Sobras" type="Area2D" parent="Pontos"]

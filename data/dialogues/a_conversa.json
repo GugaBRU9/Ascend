@@ -103,9 +103,20 @@
               "perguntou_e_agora"
             ]
           }
+        },
+        {
+          "id": "chega",
+          "text": "(Encostar a cabeça na geladeira.)",
+          "next": "fim",
+          "requires": {
+            "flags": [
+              "perguntou_o_que_sabe",
+              "perguntou_o_que_tem",
+              "perguntou_e_agora"
+            ]
+          }
         }
-      ],
-      "next": "fim"
+      ]
     },
     "sabe": {
       "lines": [

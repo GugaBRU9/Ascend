@@ -1,0 +1,39 @@
+{
+  "id": "caio_virar",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Caio", "text": "Fala logo. Que eu vou virar."},
+        {"speaker": "Caio", "text": "Vai, fala. Vocês tão pensando."}
+      ],
+      "choices": [
+        {"id": "aviso", "text": "Se você virar, eu te aviso.", "next": "aviso"},
+        {"id": "tosse", "text": "Faz uma hora. Você não tossiu nenhuma vez.", "next": "tosse"}
+      ]
+    },
+    "aviso": {
+      "lines": [
+        {"speaker": "Caio", "text": "Uai, que amigo."},
+        {"speaker": "Você", "text": "(Ele ri de verdade. Um riso curto, meio quebrado.)"}
+      ],
+      "next": "lia"
+    },
+    "tosse": {
+      "lines": [
+        {"speaker": "Caio", "text": "É... né?"},
+        {"speaker": "Você", "text": "(Ele olha para o braço e se acalma um pouco.)"}
+      ],
+      "next": "lia"
+    },
+    "lia": {
+      "lines": [
+        {"speaker": "Lia", "text": "A gente não pode ficar aqui."},
+        {"speaker": "Lia", "text": "Meu pai sempre diz que, num desastre, você precisa de três coisas: abrigo, água e informação."},
+        {"speaker": "Lia", "text": "A água dá pra três dias. Esse abrigo tem uma porta arranhada. E informação a gente não tem nenhuma."},
+        {"speaker": "Lia", "text": "O terraço. O prédio fica no alto do morro. Lá de cima dá pra ver a cidade inteira."}
+      ],
+      "effects": {"set_flags": ["plano_do_terraco"]}
+    }
+  }
+}
