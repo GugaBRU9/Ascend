@@ -32,6 +32,8 @@ const END_TITLE: String = "Fim do trecho jogável"
 const END_SUBTITLE: String = "O prólogo continua (%s) na próxima entrega."
 ## Tremor da câmera quando um pedaço do teto cai, em metros.
 const DEBRIS_SHAKE: float = 0.22
+## Os grupos da cena onde ficam as peças com que se interage, na ordem da busca de `piece`.
+const PIECE_GROUPS: Array[String] = ["Pontos", "Gente"]
 const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
 const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 
@@ -136,8 +138,16 @@ func join_party(companion_id: StringName) -> Companion:
 	return _add_companion(companion_id, party.members().size())
 
 
-## Acha uma peça do cenário pelo nome do nó, em qualquer nível da cena.
+## Acha uma peça do cenário pelo nome do nó. Procura primeiro nos grupos de peças com que
+## se interage (`Pontos` e `Gente`), porque um móvel ou um pedaço de chão pode ter o mesmo
+## nome (a porta desenhada e a saída por ela); depois, em qualquer nível da cena.
 func piece(node_name: String) -> Node:
+	for group_name: String in PIECE_GROUPS:
+		var group := get_node_or_null(group_name)
+		if group != null:
+			var found := group.find_child(node_name, true, false)
+			if found != null:
+				return found
 	return find_child(node_name, true, false)
 
 
