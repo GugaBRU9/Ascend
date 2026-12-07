@@ -1,3 +1,0 @@
-extends Node
-var a: InputPrompts
-var b: Player

@@ -1,3 +1,0 @@
-extends Node
-var a: InputScheme
-var b: Player

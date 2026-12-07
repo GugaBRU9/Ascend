@@ -67,17 +67,6 @@ jobs:
           cat "$RUNNER_TEMP/sala.log"
           tools/ci_check_log.sh "$RUNNER_TEMP/sala.log" "Sala de testes" "Sala de testes carregada."
 
-      - name: Diagnostico temporario de vazamento
-        if: ${{ !cancelled() }}
-        run: |
-          for f in tools/diag/*.txt; do
-            out=$(godot --headless --path . -s res://tools/diag_load.gd -- "res://$f" 2>&1)
-            n=$(echo "$out" | grep -oE "[0-9]+ ObjectDB instances" || echo "0 ObjectDB")
-            c=$(echo "$out" | grep -oE "compilado .*" | head -1)
-            echo "VAZ $f => $n | $c"
-          done
-          godot --headless --verbose --path . -s res://tools/diag_load.gd -- res://tools/diag/m_scheme_player.txt 2>&1 | grep "still in use:" | sed 's/^/VAZR /' || true
-
       - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
         run: |
