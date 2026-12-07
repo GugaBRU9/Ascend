@@ -70,10 +70,11 @@ jobs:
       - name: Diagnostico temporario de vazamento
         if: ${{ !cancelled() }}
         run: |
-          for f in src/world/test_arena.gd; do
-            n=$(godot --headless --path . -s res://tools/diag_load.gd -- "res://$f" 2>&1 | grep -oE "[0-9]+ ObjectDB instances" || echo "0 ObjectDB")
+          for f in Player SaveDirector RestMenu GameMenus RestPoint DeathScreen Session SaveGame SaveStore Survivor EvolutionState Party Companion Story StoryState Objective JsonValues Backpack QuickSlots InjurySet Injury MainMenu PauseMenu SaveSlotsScreen CharacterMenu SocketMenu FollowCamera Palette Interactable; do
+            n=$(godot --headless --path . -s res://tools/diag_load.gd -- "$f" 2>&1 | grep -oE "[0-9]+ ObjectDB instances" || echo "0 ObjectDB")
             echo "VAZ $f => $n"
           done
+
       - name: Capturas de tela do menu e da sala de testes
         if: ${{ !cancelled() }}
         run: |
