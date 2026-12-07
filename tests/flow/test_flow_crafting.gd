@@ -82,6 +82,7 @@ func test_the_stove_makes_a_dish_that_goes_to_the_catalog() -> void:
 	assert_eq(backpack.count_of(&"ovo"), 1, "gastando um ovo")
 	assert_eq(backpack.count_of(&"frigideira"), 1, "e não a frigideira")
 	assert_true(crafting.feedback_text().contains("Ovo frito"), "a tela diz o que saiu")
+	assert_true(crafting.feedback_text().contains(CraftingMenu.NEW_IN_CATALOG), "e que é novo")
 	assert_eq(crafting.selected_ids().size(), 0, "e a mistura fica vazia")
 	assert_true(Story.state.has_discovery(&"ovo_frito"), "a receita entra no catálogo (CR05)")
 	await _tap_ui(MenuInput.BACK)

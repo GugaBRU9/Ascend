@@ -46,8 +46,8 @@ const CUPBOARD_SPOT := Vector2(24.2, 2.6)
 const STOVE_SPOT := Vector2(26.4, 2.6)
 const COUNTER_SPOT := Vector2(28.6, 2.6)
 ## O engaste: onde o protagonista fica diante da caixa de fragmentos e da bancada.
-const FRAGMENT_BOX_SPOT := Vector2(38.5, 17.6)
-const WORKBENCH_SPOT := Vector2(36.5, 17.6)
+const FRAGMENT_BOX_SPOT := Vector2(38.5, 18.6)
+const WORKBENCH_SPOT := Vector2(36.5, 18.6)
 ## Distância do item em que o roteiro para para pegá-lo, em metros.
 const PICKUP_TOLERANCE: float = 0.35
 ## Um ponto livre da sala, para a cena da luta em grupo.
@@ -443,7 +443,7 @@ func _play_kitchen() -> void:
 	await _tap_menu(MenuInput.ACCEPT)
 	await _capture("cozinha_ovos_mexidos")
 	await _tap_menu(MenuInput.BACK)
-	await _frames(30)
+	await _frames(120)
 	await _capture("cozinha_descoberta")
 	_player.global_position = COUNTER_SPOT * GameConfig.PX_PER_M
 	await _frames(10)
@@ -542,7 +542,8 @@ func _play_workbench() -> void:
 	await _tap_menu(MenuInput.ACCEPT)
 	await _capture("bancada_combinacao")
 	await _tap_menu(MenuInput.BACK)
-	await _frames(30)
+	# Os avisos de coleta dos fragmentos vêm antes na fila: espera a vez da descoberta.
+	await _frames(150)
 	await _capture("bancada_descoberta")
 	await _close_menus()
 	var common := (load(COMMON_PATH) as InfectedData).duplicate() as InfectedData

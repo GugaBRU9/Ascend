@@ -57,6 +57,8 @@ func _init() -> void:
 	_detail.custom_minimum_size = Vector2(LIST_WIDTH, DETAIL_HEIGHT)
 	column.add_child(_detail)
 	_feedback = MenuStyle.label("", MenuStyle.TEXT_SIZE, Palette.MENU_ACCENT)
+	_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_feedback.custom_minimum_size.x = LIST_WIDTH
 	column.add_child(_feedback)
 	_hint = MenuStyle.hint()
 	column.add_child(_hint)
@@ -108,9 +110,11 @@ func pick(id: StringName) -> void:
 		var problem := SocketRunner.insert(
 			_core(), _slot, _choice_fragments[id] as Fragment, _group(), Story.state, discovered
 		)
-		_feedback.text = problem
+		var lines := PackedStringArray([problem]) if not problem.is_empty() else PackedStringArray()
 		for text: String in discovered:
 			Notices.post(DISCOVERY_NOTICE % text)
+			lines.append(DISCOVERY_NOTICE % text)
+		_feedback.text = " ".join(lines)
 	else:
 		return
 	_back_to_slots()

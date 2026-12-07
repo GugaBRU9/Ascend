@@ -24,6 +24,8 @@ const IN_MIX: String = "na mistura"
 const NOTHING: String = "nada"
 const FULL_MIX: String = "No máximo %d coisas de cada vez."
 const DISCOVERY_NOTICE: String = "Descoberta: %s"
+## Dito na própria tela, que cobre o canto dos avisos enquanto está aberta.
+const NEW_IN_CATALOG: String = "Novo no catálogo."
 
 @export var player: Player
 @export var party: Party
@@ -223,6 +225,8 @@ func _describe(outcome: CraftOutcome) -> String:
 	var parts := PackedStringArray()
 	if outcome.is_made():
 		parts.append("Feito: %s." % outcome.result.display_name)
+		if outcome.discovered:
+			parts.append(NEW_IN_CATALOG)
 	if not outcome.line.is_empty():
 		parts.append('"%s"' % outcome.line)
 	if outcome.wasted:

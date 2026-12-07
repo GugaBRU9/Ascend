@@ -54,6 +54,7 @@ func test_the_workbench_inserts_and_removes_fragments() -> void:
 	await _tap_ui(MenuInput.ACCEPT)
 	assert_eq(core.combos().size(), 1, "Fogo ao lado de Ar combina")
 	assert_true(Story.state.has_discovery(&"engaste_chamas_que_se_espalham"), "e vai ao catálogo")
+	assert_eq(socket.feedback_text(), "Descoberta: Chamas que se espalham", "a tela diz que é novo")
 	assert_true(_player.gear.stats.has_combo(FragmentCombo.Kind.SPREADING_FLAMES), "e vale já")
 	await _tap_ui(&"ui_up")
 	await _tap_ui(MenuInput.ACCEPT)

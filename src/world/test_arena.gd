@@ -98,11 +98,11 @@ const KITCHEN_STATIONS: Array[Dictionary] = [
 const KITCHEN_SIZE := Vector2(1.2, 0.8)
 ## O engaste (CR01): a bancada, uma caixa com fragmentos de todos os tipos e uma caixa de
 ## sucata para desmontar. Na sala, as caixas nunca esvaziam.
-const WORKBENCH_CENTER := Vector2(36.5, 18.6)
+const WORKBENCH_CENTER := Vector2(36.5, 19.6)
 const SOCKET_CACHES: Array[Dictionary] = [
 	{
 		"name": "Caixa de fragmentos",
-		"at": Vector2(38.5, 18.6),
+		"at": Vector2(38.5, 19.6),
 		"items":
 		[
 			"frag_fogo_ataque_1",
@@ -119,7 +119,7 @@ const SOCKET_CACHES: Array[Dictionary] = [
 	},
 	{
 		"name": "Sucata",
-		"at": Vector2(38.5, 20.8),
+		"at": Vector2(38.5, 21.8),
 		"items": ["isqueiro", "radio_quebrado", "bussola"],
 		"counts": [1, 1, 1],
 		"comment": "Sucata. Desmontando, sai alguma coisa.",
