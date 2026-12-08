@@ -117,7 +117,7 @@ func _hold_the_stairs() -> void:
 			_climbers.append(member)
 	var stairs := piece("EscadaDoTerraco") as Node2D
 	Story.set_objective(
-		Objective.new(HOLD, "Segure a escada enquanto eles sobem.").at(
+		Objective.new(HOLD, "Segure o corredor enquanto o Caio e a Lia sobem.").at(
 			stairs.global_position / GameConfig.PX_PER_M
 		)
 	)

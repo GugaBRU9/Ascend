@@ -140,6 +140,19 @@ func test_clearing_the_overturned_car_frees_the_man() -> void:
 	assert_true(Story.state.has_flag(&"marco_homem_do_carro"), "a escolha é um marco")
 
 
+func test_near_the_car_the_choice_becomes_the_objective() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_ruas_de_tras")
+	var level := open_level(BACK_STREETS)
+	await frames(2)
+	(level.piece("PertoDoCarro") as TriggerZone).entered.emit(level.player)
+	assert_eq(Story.objective.id, &"tirar_o_homem_do_carro", "perto do carro, a escolha")
+	assert_true(Story.objective.text.contains("deixe ele"), "dizendo que seguir é deixá-lo")
+	assert_false(level.party.member(&"caio").is_guiding(), "e o Caio para de puxar")
+	(level.piece("Esquina") as TriggerZone).entered.emit(level.player)
+	assert_eq(Story.objective.id, &"chegar_em_casa_sem_barulho", "decidido, volta a ser a casa")
+
+
 func test_leaving_the_man_behind() -> void:
 	_party_flags()
 	Story.state.set_flag(&"marco_ruas_de_tras")

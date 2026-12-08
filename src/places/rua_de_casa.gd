@@ -7,6 +7,7 @@ extends GameLevel
 
 const NEXT_PLACE: StringName = &"instituto"
 const BOARD: StringName = &"embarcar"
+const GO_TO_STOP: StringName = &"ir_ao_ponto"
 const BOARDED_FLAG: StringName = &"pegou_onibus"
 ## Quanto o ônibus demora depois de o protagonista chegar ao ponto, em segundos.
 const BUS_DELAY: float = 2.5
@@ -26,6 +27,14 @@ func _setup() -> void:
 	_board.enabled = false
 	_board.interacted.connect(_on_board)
 	(piece("PontoDeOnibus") as TriggerZone).entered.connect(_on_stop_reached)
+
+
+# O objetivo leva ao ponto: é chegar nele que faz o ônibus vir.
+func _start() -> void:
+	var stop := piece("PontoDeOnibus") as Node2D
+	if stop != null and not Story.state.has_flag(BOARDED_FLAG):
+		var target := stop.global_position / GameConfig.PX_PER_M
+		Story.set_objective(Objective.new(GO_TO_STOP, "Vá até o ponto de ônibus.").at(target))
 
 
 ## Diz se o ônibus já está parado no ponto, esperando.

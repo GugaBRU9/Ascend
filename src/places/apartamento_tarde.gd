@@ -15,9 +15,10 @@ extends GameLevel
 ## barricada e sai para a farmácia.
 
 enum Stage { BARRICADE, WATER, DINNER, TALK, NIGHT, MORNING }
+## O que falta na água, em ordem: o objetivo diz um passo de cada vez (como o café da manhã).
+enum WaterStep { GET_CONTAINERS, FILL_CONTAINERS, FILL_SINK, FILL_BASIN, MORE_CONTAINERS }
 
 const BARRICADE: StringName = &"montar_a_barricada"
-const FILL_WATER: StringName = &"encher_de_agua"
 const DINNER: StringName = &"jantar"
 const SIT_DOWN: StringName = &"sentar_com_o_grupo"
 const WASH: StringName = &"lavar_os_bracos"
@@ -58,7 +59,41 @@ const ASIDE_SPOTS: Dictionary = {
 	"MesaDaCozinha": Vector2(14.0, 8.0),
 	"Geladeira": Vector2(15.45, 6.6),
 }
-const FILL_TEXT: String = "Encha tudo que segura água: as panelas, o balde, a pia e a bacia."
+## Cada passo da água: o `id` do objetivo, o texto e a peça para onde a seta aponta.
+const WATER_STEPS: Dictionary = {
+	WaterStep.GET_CONTAINERS:
+	{
+		"id": &"agua_pegar_recipientes",
+		"text": "Pegue recipientes: panelas no armário, o balde e a panela de pressão.",
+		"target": "Panelas",
+	},
+	WaterStep.FILL_CONTAINERS:
+	{
+		"id": &"agua_encher_recipientes",
+		"text": "Encha os recipientes na torneira da cozinha.",
+		"target": "Torneira",
+	},
+	WaterStep.FILL_SINK:
+	{
+		"id": &"agua_encher_a_pia",
+		"text": "Tampe o ralo e encha a pia da cozinha.",
+		"target": "PiaDaCozinha",
+	},
+	WaterStep.FILL_BASIN:
+	{"id": &"agua_encher_a_bacia", "text": "Encha a bacia de roupa.", "target": "Bacia"},
+	WaterStep.MORE_CONTAINERS:
+	{
+		"id": &"agua_ate_secar",
+		"text": "Ainda sai água: pegue mais recipientes e encha até a torneira secar.",
+		"target": "Torneira",
+	},
+}
+## Os móveis da barricada e como o objetivo fala deles.
+const BARRICADE_PIECES: Dictionary = {
+	"Sofa": "o sofá", "MesaDaCozinha": "a mesa", "Geladeira": "a geladeira"
+}
+## Onde mais o grupo pode ter guardado pão com manteiga (os armazéns de casa).
+const HOME_STORAGES: Array[StringName] = [&"casa_geladeira", &"casa_armario"]
 const STEPS_TEXT: String = "(As batidas param no meio. Passos arrastados descem a escada.)"
 const STAIN_LINES: Array[String] = [
 	"(A água escorre cinza.)",
@@ -73,6 +108,10 @@ var _stage: Stage = Stage.BARRICADE
 var _busy: bool = false
 var _dinner_check: Timer
 var _knocks: Timer
+var _guide_queued: bool = false
+# Pão com manteiga montado no jantar: conta cada um que aparece, mesmo se for comido depois.
+var _meals_made: int = 0
+var _meals_seen: int = 0
 
 
 func _setup() -> void:
@@ -82,11 +121,18 @@ func _setup() -> void:
 	(piece("Bacia") as Interactable).interacted.connect(_on_basin)
 	(piece("Sentar") as Interactable).interacted.connect(_on_sit)
 	(piece("PiaDoBanheiro") as Interactable).interacted.connect(_on_wash)
+	for piece_name: String in BARRICADE_PIECES:
+		var furniture := piece(piece_name) as PushableFurniture
+		if furniture != null:
+			furniture.moved.connect(_queue_guide)
 	_dinner_check = _timer(0.5, _check_dinner)
 	_knocks = _timer(KNOCK_INTERVAL, _knock)
 
 
 func _start() -> void:
+	Story.state.changed.connect(_queue_guide)
+	for survivor: Survivor in party.survivors():
+		survivor.backpack.changed.connect(_queue_guide)
 	_stage = stage_from_story()
 	if _stage == Stage.BARRICADE:
 		_start_barricade()
@@ -113,6 +159,25 @@ func stage() -> Stage:
 	return _stage
 
 
+## O passo da água: recipientes vazios na mão vão para a torneira; sem nenhum, buscar; com
+## os cheios, a pia, a bacia e, por fim, mais recipientes até a torneira secar. O(1).
+static func water_step(has_container: bool, has_empty: bool, sink: bool, basin: bool) -> WaterStep:
+	if has_empty:
+		return WaterStep.FILL_CONTAINERS
+	if not has_container:
+		return WaterStep.GET_CONTAINERS
+	if not sink:
+		return WaterStep.FILL_SINK
+	if not basin:
+		return WaterStep.FILL_BASIN
+	return WaterStep.MORE_CONTAINERS
+
+
+## Quantos pães com manteiga o grupo já montou no jantar.
+func meals_made() -> int:
+	return _meals_made
+
+
 func barricade() -> Barricade:
 	return piece("Barricada") as Barricade
 
@@ -122,10 +187,7 @@ func tap() -> WaterTap:
 
 
 func _start_barricade() -> void:
-	var target := barricade().global_position / GameConfig.PX_PER_M
-	Story.set_objective(
-		Objective.new(BARRICADE, "Empurre o sofá, a mesa e a geladeira contra a porta.").at(target)
-	)
+	_guide_barricade()
 	if not Story.state.has_flag(ARRIVED_MILESTONE):
 		Story.reach_milestone(ARRIVED_MILESTONE)
 		var caio := party.member(CAIO)
@@ -151,17 +213,21 @@ func _on_barricade_ready() -> void:
 
 func _enter(next: Stage) -> void:
 	_stage = next
+	# O armário de casa abre a partir da água, também para quem carrega um save depois dela.
+	_enable("Panelas")
 	match next:
 		Stage.WATER:
 			_light(DAY_LIGHT)
 			for piece_name: String in ["Torneira", "PiaDaCozinha", "Bacia", "Panelas", "Balde"]:
 				_enable(piece_name)
 			_enable("PanelaDePressao")
-			_aim(FILL_WATER, FILL_TEXT, "Torneira")
+			_guide_water()
 		Stage.DINNER:
 			_light(DUSK_LIGHT)
 			_enable("Sobras")
-			_aim(DINNER, "Jantar: pão com manteiga para três, no balcão.", "Balcao")
+			_meals_seen = _meals_in_reach()
+			_meals_made = _meals_seen
+			_guide_dinner()
 			_dinner_check.start()
 		Stage.TALK:
 			_light(DUSK_LIGHT)
@@ -171,6 +237,102 @@ func _enter(next: Stage) -> void:
 			_enter_night()
 		Stage.MORNING:
 			_enter_morning(false)
+
+
+# O objetivo é refeito uma vez por quadro, depois de a história ou uma mochila mudar.
+func _queue_guide() -> void:
+	if _guide_queued:
+		return
+	_guide_queued = true
+	_guide.call_deferred()
+
+
+func _guide() -> void:
+	_guide_queued = false
+	match _stage:
+		Stage.BARRICADE:
+			_guide_barricade()
+		Stage.WATER:
+			_guide_water()
+		Stage.DINNER:
+			_count_meals()
+			_guide_dinner()
+
+
+# Os móveis que faltam encostar na porta, com a seta no primeiro deles.
+func _guide_barricade() -> void:
+	var inside := barricade().pieces_inside()
+	var missing: Array[String] = []
+	for piece_name: String in BARRICADE_PIECES:
+		var furniture := piece(piece_name) as PushableFurniture
+		if furniture != null and not inside.has(furniture):
+			missing.append(piece_name)
+	if missing.is_empty():
+		var door := barricade().global_position / GameConfig.PX_PER_M
+		Story.set_objective(Objective.new(BARRICADE, "Encoste bem os móveis na porta.").at(door))
+		return
+	var names := PackedStringArray()
+	for piece_name: String in missing:
+		names.append(BARRICADE_PIECES[piece_name] as String)
+	var text := "Empurre contra a porta: %s." % ", ".join(names)
+	_aim(BARRICADE, text, missing[0])
+
+
+func _guide_water() -> void:
+	var has_container := false
+	var has_empty := false
+	for survivor: Survivor in party.survivors():
+		for slot: int in Backpack.SLOTS:
+			var stack := survivor.backpack.stack_at(slot)
+			if stack == null or not stack.item.refillable:
+				continue
+			has_container = true
+			has_empty = has_empty or stack.water_left < stack.item.water_portions
+	var state := Story.state
+	var step := water_step(
+		has_container,
+		has_empty and not tap().is_dry(),
+		state.has_flag(SINK_FLAG),
+		state.has_flag(BASIN_FLAG)
+	)
+	var data := WATER_STEPS[step] as Dictionary
+	_aim(data["id"] as StringName, data["text"] as String, data["target"] as String)
+
+
+# O pão e a manteiga primeiro, se faltam; depois, quantos pães já foram montados.
+func _guide_dinner() -> void:
+	var has_bread := false
+	var has_butter := false
+	for survivor: Survivor in party.survivors():
+		has_bread = has_bread or survivor.backpack.count_of(&"pao") > 0
+		has_butter = has_butter or survivor.backpack.count_of(&"manteiga") > 0
+	if not (has_bread and has_butter):
+		var leftovers := piece("Sobras") as SupplyCache
+		if leftovers != null and not leftovers.is_empty():
+			_aim(DINNER, "Pegue o pão e a manteiga que sobraram, no balcão.", "Sobras")
+		else:
+			_aim(DINNER, "Pegue pão e manteiga na geladeira ou no armário.", "Panelas")
+		return
+	var text := "Monte pão com manteiga no balcão: %d de %d." % [_meals_made, MEALS_NEEDED]
+	_aim(DINNER, text, "Balcao")
+
+
+# Conta os pães novos: o que o grupo tem e o que guardou em casa, contra a última conta.
+# Um pão comido não desconta o que já foi montado. O(mochilas).
+func _count_meals() -> void:
+	var now := _meals_in_reach()
+	if now > _meals_seen:
+		_meals_made += now - _meals_seen
+	_meals_seen = now
+
+
+func _meals_in_reach() -> int:
+	var total := 0
+	for survivor: Survivor in party.survivors():
+		total += survivor.backpack.count_of(MEAL)
+	for storage_id: StringName in HOME_STORAGES:
+		total += Story.state.storage(storage_id).count_of(MEAL)
+	return total
 
 
 func _enable(piece_name: String) -> void:
@@ -229,10 +391,8 @@ func _on_dry() -> void:
 
 
 func _check_dinner() -> void:
-	var made := 0
-	for survivor: Survivor in party.survivors():
-		made += survivor.backpack.count_of(MEAL)
-	if made < MEALS_NEEDED:
+	_count_meals()
+	if _meals_made < MEALS_NEEDED:
 		return
 	_dinner_check.stop()
 	Story.reach_milestone(DINNER_MILESTONE)
@@ -297,7 +457,7 @@ func _on_wash(by: Player) -> void:
 
 func _start_knocking() -> void:
 	(piece("Cama") as PointOfInterest).comment = "Não dá pra dormir com isso."
-	_aim(SPEND_NIGHT, "Passe a noite.", "Sentar")
+	_aim(SPEND_NIGHT, "Sente encostado na barricada para passar a noite.", "Sentar")
 	_knocks.start()
 	_knock()
 

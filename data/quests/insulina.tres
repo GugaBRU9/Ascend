@@ -9,5 +9,5 @@ title = "Insulina"
 giver = "na igreja da praça"
 main = false
 start_flag = &"missao_insulina"
-step_texts = PackedStringArray("Achar insulina no posto de saúde.", "Levar a insulina para a igreja da praça.")
+step_texts = PackedStringArray("Pegar a insulina na geladeira das vacinas do posto de saúde.", "Levar a insulina para a igreja da praça.")
 step_flags = PackedStringArray("insulina_achada", "insulina_entregue")

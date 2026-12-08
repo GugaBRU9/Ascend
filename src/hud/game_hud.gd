@@ -16,6 +16,9 @@ const WEAPON_FONT_SIZE: int = 15
 const INJURY_FONT_SIZE: int = 13
 ## Tempo que os atalhos ficam na tela depois de um item ser usado ou trocado.
 const QUICK_LINGER: float = 3.0
+## Quanto as cargas da esquiva, as habilidades e a arma ficam depois do combate, em
+## segundos: um infectado que perde e reacha a pista não faz os painéis piscarem.
+const COMBAT_LINGER: float = 2.0
 
 @export var player: Player
 @export var enemy_field: EnemyField
@@ -37,6 +40,7 @@ var _quick: HudQuickItems
 var _boss: HudBossBar
 var _health_rule: LingerVisibility = LingerVisibility.new(HEALTH_LINGER)
 var _quick_rule: LingerVisibility = LingerVisibility.new(QUICK_LINGER)
+var _combat_rule: LingerVisibility = LingerVisibility.new(COMBAT_LINGER)
 var _poll_left: float = 0.0
 
 
@@ -157,12 +161,13 @@ func _process(delta: float) -> void:
 	var ratio := player.health.ratio()
 	_health.set_ratio(ratio)
 	_health.visible = _health_rule.tick(delta, fighting or ratio < LOW_HEALTH)
+	var combat_shown := _combat_rule.tick(delta, fighting) and not player.is_dead()
 	_dodge.set_counts(player.dodge_charges(), player.tuning.dodge_charges)
-	_dodge.visible = fighting
-	if fighting:
+	_dodge.visible = combat_shown
+	if combat_shown:
 		_abilities.refresh(InputDevice.is_gamepad())
-	_abilities.visible = fighting and _abilities.has_any()
-	_weapon_panel.visible = fighting and not _weapon_label.text.is_empty()
+	_abilities.visible = combat_shown and _abilities.has_any()
+	_weapon_panel.visible = combat_shown and not _weapon_label.text.is_empty()
 	_injuries.visible = _health.visible and not _injuries.text.is_empty()
 	_quick.visible = _quick_rule.tick(delta, fighting) and not player.quick_slots.is_empty()
 	if _quick.visible:

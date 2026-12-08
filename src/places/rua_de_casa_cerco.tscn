@@ -135,6 +135,7 @@ script = ExtResource("4_noise_source")
 position = Vector2(1011.2, 236.8)
 radius_m = 60
 duration = 4
+ring_interval = 4.0
 
 [node name="Anel" type="Node2D" parent="Pontos/Tiros"]
 script = ExtResource("5_noise_source")

@@ -53,6 +53,28 @@ const STEP_TARGETS: Dictionary = {
 	&"bateria_entregue": Vector2(9.0, 21.0),
 	&"escola_agua_entregue": Vector2(16.0, 50.0),
 }
+## Os itens de missão guardados em armazéns: o passo "achar" conclui quando o item sai do
+## armazém (`found`), e não só ao abrir (`stocked`: o estoque inicial já entrou).
+const KEY_ITEMS: Array[Dictionary] = [
+	{
+		"storage": &"bairro_posto_geladeira",
+		"item": &"insulina",
+		"stocked": &"posto_geladeira_aberta",
+		"found": &"insulina_achada",
+	},
+	{
+		"storage": &"bairro_loja_estoque",
+		"item": &"bateria_carro",
+		"stocked": &"loja_estoque_aberto",
+		"found": &"bateria_achada",
+	},
+]
+## Onde está quem pede cada missão secundária, para a seta antes de a missão começar.
+const GIVER_SPOTS: Dictionary = {
+	&"insulina": Vector2(46.0, 24.4),
+	&"bateria": Vector2(9.0, 21.0),
+	&"escola": Vector2(16.0, 50.0),
+}
 ## Os infectados de cada parte do bairro e o marco que a deixa limpa (vazio: sempre).
 const ENCOUNTERS: Array[Dictionary] = [
 	{"clear": &"", "spots": [Vector2(30.0, 10.0), Vector2(44.0, 11.0), Vector2(62.0, 9.6)]},
@@ -94,11 +116,13 @@ func _setup() -> void:
 
 func _start() -> void:
 	_cast_people()
+	_migrate_key_items()
 	_populate()
 	if Story.state.has_flag(BOSS_MILESTONE):
 		_open_the_back()
 	else:
 		_spawn_boss()
+	Story.state.changed.connect(_check_key_items)
 	Story.state.changed.connect(_queue_objective)
 	if not Story.state.has_flag(ARRIVED_MILESTONE):
 		_arrive()
@@ -366,6 +390,25 @@ func _drive_away(_dialogue_id: StringName, npc: Npc) -> void:
 	remove_piece(npc)
 
 
+# Um item de missão que saiu do armazém foi achado. O(itens de missão).
+func _check_key_items() -> void:
+	var state := Story.state
+	for key: Dictionary in KEY_ITEMS:
+		var found := key["found"] as StringName
+		if state.has_flag(found) or not state.has_flag(key["stocked"] as StringName):
+			continue
+		if state.storage(key["storage"] as StringName).count_of(key["item"] as StringName) == 0:
+			state.set_flag(found)
+
+
+# Saves de antes dos armazéns: quem já achou o item não recebe outro no armazém.
+func _migrate_key_items() -> void:
+	var state := Story.state
+	for key: Dictionary in KEY_ITEMS:
+		if state.has_flag(key["found"] as StringName):
+			state.set_flag(key["stocked"] as StringName)
+
+
 func _queue_objective() -> void:
 	if _objective_queued:
 		return
@@ -380,7 +423,11 @@ func _refresh_objective() -> void:
 	if not state.has_flag(MARKET_ENTERED):
 		_aim(&"achar_comida", "Ache comida: o supermercado, depois da praça.", MARKET_DOOR)
 	elif not state.has_flag(BOSS_MILESTONE):
-		_aim(&"derrotar_o_acougueiro", "Algo grande se mexe no açougue.", BUTCHER_DOOR)
+		_aim(
+			&"derrotar_o_acougueiro",
+			"Derrote o que se mexe no açougue, no fundo do mercado.",
+			BUTCHER_DOOR
+		)
 	elif not state.has_flag(FOOD_FLAG):
 		_aim(&"pegar_a_comida", "Pegue a comida da câmara fria.", COLD_ROOM)
 	else:
@@ -399,7 +446,17 @@ func _aim_side_quest() -> void:
 	if QuestLog.side_done(Story.state) >= QuestLog.side_total():
 		Story.set_objective(Objective.new(&"bairro_quieto", "O bairro está quieto. Por enquanto."))
 	else:
-		Story.set_objective(Objective.new(&"ajudar_o_bairro", "Ajude quem ficou no bairro."))
+		_aim(&"ajudar_o_bairro", "Ajude quem ficou no bairro.", _next_giver_spot())
+
+
+# Onde está quem ainda não pediu ajuda, na ordem do diário; sem ninguém, sem seta.
+func _next_giver_spot() -> Vector2:
+	for quest: QuestData in QuestLog.all():
+		if quest.main or QuestLog.status(quest, Story.state) != QuestLog.Status.NOT_STARTED:
+			continue
+		if GIVER_SPOTS.has(quest.id):
+			return GIVER_SPOTS[quest.id] as Vector2
+	return Vector2.INF
 
 
 func _aim(objective_id: StringName, text: String, target_m: Vector2) -> void:

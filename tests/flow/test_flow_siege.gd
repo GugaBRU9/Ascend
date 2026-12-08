@@ -122,14 +122,18 @@ func test_the_roof_views_bring_the_night() -> void:
 	var level := open_level(ROOF)
 	await frames(2)
 	assert_eq(Story.objective.id, &"ver_a_cidade", "ver o tamanho do que aconteceu")
-	for view_name: String in ["PortaDeFerro", "Centro", "Mineirao", "Lagoa", "Ruas", "Oeste"]:
+	assert_eq(Story.objective.text, "Olhe a cidade do parapeito: 0 de 8.", "com a conta")
+	assert_true(Story.objective.has_target, "e a seta no próximo ponto")
+	for view_name: String in [
+		"PortaDeFerro", "Centro", "Mineirao", "Lagoa", "Ruas", "Oeste", "Sul"
+	]:
 		(level.piece(view_name) as PointOfInterest).examined.emit(level.player)
+	assert_false(level.is_night(), "sem a Lia, ainda não escurece")
+	assert_eq(Story.objective.text, "Fale com a Lia, no parapeito.", "o que falta é a Lia")
 	level.talk("lia_terraco")
 	await frames(2)
 	await finish_dialogue(level)
-	assert_false(level.is_night(), "falta um ponto")
-	(level.piece("Sul") as PointOfInterest).examined.emit(level.player)
-	assert_true(level.is_night(), "visto tudo, escurece")
+	assert_true(level.is_night(), "visto tudo e ouvida a Lia, escurece")
 	await frames(NIGHT_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_anoitecer"), "é um marco")
 	assert_true((level.piece("Braco") as Interactable).enabled, "só sobra o braço")

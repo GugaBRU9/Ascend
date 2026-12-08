@@ -38,17 +38,25 @@ func test_the_tap_runs_dry_while_filling() -> void:
 func test_dinner_is_bread_and_butter_for_three() -> void:
 	var level := _home_after(&"marco_agua")
 	await frames(2)
+	assert_true(Story.objective.text.contains("sobraram"), "primeiro: pegar as sobras")
 	(level.piece("Sobras") as Interactable).interact(level.player)
+	await frames(2)
 	var bread := 0
 	var butter := 0
 	for survivor: Survivor in level.party.survivors():
 		bread += survivor.backpack.count_of(&"pao")
 		butter += survivor.backpack.count_of(&"manteiga")
-	assert_eq([bread, butter], [3, 3], "pão e manteiga para três")
-	level.player.survivor.backpack.add(ItemCatalog.find(&"pao_com_manteiga"), 2)
+	assert_eq([bread, butter], [4, 4], "pão e manteiga para três, com um de folga")
+	assert_true(Story.objective.text.contains("0 de 3"), "depois, montar no balcão, com a conta")
+	var backpack := level.player.survivor.backpack
+	backpack.add(ItemCatalog.find(&"pao_com_manteiga"), 2)
 	await frames(40)
 	assert_false(Story.state.has_flag(&"marco_jantar"), "dois não bastam")
-	level.player.survivor.backpack.add(ItemCatalog.find(&"pao_com_manteiga"), 1)
+	assert_true(Story.objective.text.contains("2 de 3"), "a conta sobe")
+	backpack.remove_item(&"pao_com_manteiga", 1)
+	await frames(2)
+	assert_eq(level.meals_made(), 2, "comer um não desfaz o que foi montado")
+	backpack.add(ItemCatalog.find(&"pao_com_manteiga"), 1)
 	await frames(40)
 	assert_true(Story.state.has_flag(&"marco_jantar"), "com três, o jantar está pronto")
 	assert_eq(level.stage(), HOME_SCRIPT.Stage.TALK, "e o grupo senta para conversar")
@@ -122,3 +130,23 @@ func _home_after(milestone: StringName) -> GameLevel:
 		Story.state.set_flag(&"conversa_da_noite")
 		Story.state.set_flag(&"mancha_no_braco")
 	return open_level(HOME)
+
+
+func test_the_water_steps_say_what_is_left() -> void:
+	var step := func(has: bool, empty: bool, sink: bool, basin: bool) -> int:
+		return HOME_SCRIPT.water_step(has, empty, sink, basin)
+	var steps: Dictionary = HOME_SCRIPT.WaterStep
+	assert_eq(
+		step.call(false, false, false, false), steps["GET_CONTAINERS"], "sem recipiente: pegar"
+	)
+	assert_eq(step.call(true, true, false, false), steps["FILL_CONTAINERS"], "vazio na mão: encher")
+	assert_eq(step.call(true, false, false, false), steps["FILL_SINK"], "cheios: a pia")
+	assert_eq(step.call(true, false, true, false), steps["FILL_BASIN"], "depois, a bacia")
+	assert_eq(step.call(true, false, true, true), steps["MORE_CONTAINERS"], "e mais, até secar")
+	var level := _home_after(&"marco_barricada")
+	await frames(2)
+	assert_eq(Story.objective.id, &"agua_pegar_recipientes", "a água começa pelos recipientes")
+	(level.piece("Balde") as Interactable).interact(level.player)
+	await frames(2)
+	assert_eq(Story.objective.id, &"agua_encher_recipientes", "com o balde vazio: a torneira")
+	assert_true(Story.objective.has_target, "com a seta")

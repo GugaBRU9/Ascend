@@ -9,5 +9,5 @@ title = "A bateria"
 giver = "na oficina da rua de baixo"
 main = false
 start_flag = &"missao_bateria"
-step_texts = PackedStringArray("Achar uma bateria de carro no posto de gasolina.", "Levar a bateria para a oficina.")
+step_texts = PackedStringArray("Pegar a bateria no estoque da loja do posto de gasolina.", "Levar a bateria para a oficina.")
 step_flags = PackedStringArray("bateria_achada", "bateria_entregue")

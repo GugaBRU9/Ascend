@@ -9,6 +9,7 @@ extends GameLevel
 ## lanterna; seguir deixa o homem para trás.
 
 const TITLE: String = "Dia 0, tarde"
+const FREE_THE_MAN: StringName = &"tirar_o_homem_do_carro"
 const GO_HOME_QUIETLY: StringName = &"chegar_em_casa_sem_barulho"
 const ARRIVED_MILESTONE: StringName = &"marco_ruas_de_tras"
 const MAN_MILESTONE: StringName = &"marco_homem_do_carro"
@@ -27,12 +28,18 @@ const MAN_EXIT := Vector2(44.0, -2.0)
 const HOME_CORNER := Vector2(66.0, 12.4)
 const HORN_DELAY: float = 1.2
 const CALL_INTERVAL: float = 4.0
+## O homem pede socorro a cada tantas checagens (12 s), e só com o protagonista perto.
+const CALL_EVERY_TICKS: int = 3
+const CALL_HEARD_M: float = 18.0
 const HELP_LINE: String = "Socorro! Alguém me tira daqui!"
 const RUN_TIP: String = "Correndo, eles escutam. Andando, menos. Agachado, quase nada."
 const WALL_TIP: String = "Cola no muro. E para na esquina antes de virar."
 
 var _car_crowd: InfectedGroup = InfectedGroup.new()
 var _man_timer: Timer
+var _man_ticks: int = 0
+# Perto do carro, com o homem ainda preso: o Caio espera a escolha em vez de guiar.
+var _choosing: bool = false
 var _guide_call: GuideCall
 
 
@@ -57,7 +64,7 @@ func _start() -> void:
 	else:
 		remove_piece(piece("HomemDoCarro"))
 	if not Story.state.has_flag(ARRIVED_MILESTONE):
-		Story.set_objective(Objective.new(GO_HOME_QUIETLY, "Chegue em casa sem chamar atenção."))
+		Story.set_objective(_home_objective())
 		Story.reach_milestone(ARRIVED_MILESTONE)
 		await _play_opening()
 	# A buzina toca a cada chegada: é ela que tira o bando do caminho. O Caio só sai na
@@ -108,6 +115,8 @@ func _guide() -> void:
 	caio.guide_to(HOME_CORNER)
 	_guide_call = GuideCall.new(caio, player, "Por aqui. Devagar.")
 	add_child(_guide_call)
+	if _choosing:
+		caio.stop_guiding()
 
 
 func _on_run_tip(_by: Player) -> void:
@@ -142,6 +151,31 @@ func _on_near_car(_by: Player) -> void:
 	if caio != null:
 		SpeechBubble.say_on(caio, "Tem alguém preso ali dentro.")
 	Notices.post("Lute, ou use o alarme do carro para atrair os três para longe.")
+	# A escolha vira objetivo, e o Caio para de puxar para a esquina enquanto ela está em
+	# aberto: virar a esquina é deixar o homem para trás.
+	_choosing = true
+	if caio != null:
+		caio.stop_guiding()
+	var car := piece("CarroComAlarme") as Node2D
+	var choice := Objective.new(
+		FREE_THE_MAN, "Tire o homem do carro (lute ou use o alarme), ou siga e deixe ele."
+	)
+	Story.set_objective(choice.at(car.global_position / GameConfig.PX_PER_M) if car else choice)
+
+
+# Decidido o homem do carro: o objetivo volta a ser a casa, e o Caio volta a guiar.
+func _resume_home() -> void:
+	_choosing = false
+	Story.set_objective(_home_objective())
+	var caio := party.member(CAIO)
+	if caio != null and _guide_call != null:
+		caio.guide_to(HOME_CORNER)
+
+
+func _home_objective() -> Objective:
+	var street := piece("RuaDeCasa") as Node2D
+	var home := Objective.new(GO_HOME_QUIETLY, "Chegue em casa sem chamar atenção.")
+	return home.at(street.global_position / GameConfig.PX_PER_M) if street else home
 
 
 # O homem chama de tempos em tempos; com o carro livre, ele sai.
@@ -154,11 +188,17 @@ func _on_man_tick() -> void:
 		_free_man()
 		return
 	var man := piece("HomemDoCarro") as Npc
-	if man != null:
+	if man == null:
+		return
+	_man_ticks += 1
+	var near := man.position_m().distance_to(player.position_m()) <= CALL_HEARD_M
+	if near and _man_ticks >= CALL_EVERY_TICKS:
+		_man_ticks = 0
 		man.say(HELP_LINE)
 
 
 func _free_man() -> void:
+	_resume_home.call_deferred()
 	var state := Story.state
 	state.set_flag(HELPED_MAN_FLAG)
 	Story.reach_milestone(MAN_MILESTONE)
@@ -188,6 +228,7 @@ func _on_corner(_by: Player) -> void:
 	state.add_trust(CAIO, -1)
 	_man_timer.stop()
 	Story.reach_milestone(MAN_MILESTONE)
+	_resume_home()
 	SpeechBubble.say_on(player, "(Segura o braço do Caio.)")
 	var caio := party.member(CAIO)
 	if caio != null:

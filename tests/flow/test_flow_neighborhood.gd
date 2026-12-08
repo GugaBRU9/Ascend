@@ -69,7 +69,12 @@ func test_the_insulin_reaches_the_church() -> void:
 	assert_true(Story.state.has_flag(&"missao_insulina"), "aceitar começa a missão")
 	assert_true(Story.state.has_met(&"cida"), "e ela entra no Diário")
 	(level.piece("Geladeira") as SupplyCache).interact(level.player)
+	assert_true(level.menus.storage.is_open(), "a geladeira das vacinas é um armazém")
+	assert_false(Story.state.has_flag(&"insulina_achada"), "abrir não é achar: está lá dentro")
+	level.menus.storage.take_all()
+	level.menus.storage.close_menu()
 	assert_eq(_held(level, &"insulina"), 1, "a insulina do posto vai para a mochila")
+	assert_true(Story.state.has_flag(&"insulina_achada"), "pegar, sim")
 	var drinks := _held(level, &"isotonico")
 	var experience := _experience(level)
 	var trust := Story.state.trust_of(&"lia")
@@ -83,6 +88,18 @@ func test_the_insulin_reaches_the_church() -> void:
 	await finish_dialogue(level)
 	var quest := QuestLog.find(&"insulina")
 	assert_eq(QuestLog.status(quest, Story.state), QuestLog.Status.DONE, "missão concluída")
+
+
+func test_an_old_save_with_the_insulin_found_gets_no_second_one() -> void:
+	_party_flags()
+	Story.state.set_flag(&"insulina_achada")
+	var level := open_level(NEIGHBORHOOD)
+	await frames(2)
+	assert_true(Story.state.has_flag(&"posto_geladeira_aberta"), "o estoque conta como aberto")
+	var fridge := level.piece("Geladeira") as SupplyCache
+	fridge.interact(level.player)
+	assert_eq(fridge.storage().count_of(&"insulina"), 0, "sem insulina repetida")
+	level.menus.storage.close_menu()
 
 
 func test_the_school_needs_three_bottles() -> void:
@@ -120,6 +137,9 @@ func test_the_battery_lets_marcao_drive_away() -> void:
 	await finish_dialogue(level, 0)
 	assert_true(Story.state.has_flag(&"missao_bateria"), "ele pede a bateria")
 	(level.piece("Bateria") as SupplyCache).interact(level.player)
+	assert_false(Story.state.has_flag(&"bateria_achada"), "ainda no estoque da loja")
+	level.menus.storage.take_all()
+	level.menus.storage.close_menu()
 	assert_true(Story.state.has_flag(&"bateria_achada"), "a bateria da loja do posto")
 	var trust := Story.state.trust_of(&"caio")
 	mechanic.talked.emit(level.player)
@@ -153,10 +173,13 @@ func test_the_butcher_guards_the_cold_room() -> void:
 	assert_eq(Story.objective.id, &"pegar_a_comida", "o objetivo é a comida")
 	var experience := _experience(level)
 	cold_room.interact(level.player)
+	level.menus.storage.take_all()
+	level.menus.storage.close_menu()
 	await frames(2)
 	assert_true(Story.state.has_flag(&"mercado_comida"), "a comida vai para as mochilas")
 	assert_true(_experience(level) > experience, "a missão da história dá experiência")
 	assert_eq(Story.objective.id, &"ajudar_o_bairro", "depois, ajudar quem ficou")
+	assert_true(Story.objective.has_target, "com a seta para quem pede ajuda")
 	var quest := QuestLog.find(&"mercado")
 	assert_eq(QuestLog.status(quest, Story.state), QuestLog.Status.DONE, "missão concluída")
 

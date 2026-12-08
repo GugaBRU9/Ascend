@@ -35,7 +35,9 @@ func _start() -> void:
 		return
 	if not Story.state.has_flag(ARRIVED_MILESTONE):
 		Story.reach_milestone(ARRIVED_MILESTONE)
-	Story.set_objective(Objective.new(GO_INSIDE, "Entre em casa."))
+	var door := piece("PortaDoApartamento") as Node2D
+	var inside := Objective.new(GO_INSIDE, "Entre em casa.")
+	Story.set_objective(inside.at(door.global_position / GameConfig.PX_PER_M) if door else inside)
 
 
 ## Diz se a Dona Zélia já foi trancada no apartamento dela.

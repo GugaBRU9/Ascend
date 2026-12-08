@@ -29,6 +29,9 @@ const STEP_RING_WIDTH: float = 1.5
 const STEP_RING_POINTS: int = 64
 ## Quão rápido o anel aparece, some e muda de raio (andar e correr), por segundo.
 const STEP_RING_SHARPNESS: float = 8.0
+## Até onde um infectado precisa estar, em metros, para o anel dos passos aparecer: um
+## pouco além do raio da corrida (8 m). Longe disso, os passos não importam.
+const STEP_RING_NEAR_M: float = 14.0
 
 var _player: Player
 var _dust: CPUParticles2D
@@ -46,6 +49,8 @@ var _swing_color: Color = Palette.PLAYER_SWING
 var _hurt_left: float = 0.0
 var _step_ring_m: float = 0.0
 var _step_ring_alpha: float = 0.0
+# Os infectados perto, para o anel dos passos; reaproveitada a cada quadro.
+var _near: Array[Infected] = []
 
 
 func _ready() -> void:
@@ -108,7 +113,11 @@ func step_ring_alpha() -> float:
 # pulsar a cada passo. O(1).
 func _update_step_ring(delta: float) -> void:
 	var field := _player.enemy_field
-	var heard := field != null and field.alive_count() > 0
+	var heard := false
+	if field != null and field.alive_count() > 0:
+		_near.clear()
+		field.infected_near(_player.position_m(), STEP_RING_NEAR_M, _near)
+		heard = not _near.is_empty()
 	var speed_m := _player.velocity.length() / GameConfig.PX_PER_M
 	var moving := heard and not _player.is_dead()
 	var radius := _player.noise.step_radius(speed_m, _player.mode) if moving else 0.0

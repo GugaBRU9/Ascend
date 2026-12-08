@@ -61,7 +61,7 @@ func _start() -> void:
 		Story.reach_milestone(ARRIVED_MILESTONE)
 		await _arrive()
 	_place_companions()
-	Story.set_objective(Objective.new(SEE, "Veja o tamanho do que aconteceu."))
+	_guide_views()
 
 
 ## Quantos pontos já foram vistos (a fala da Lia conta como um).
@@ -122,11 +122,29 @@ func _on_view(_by: Player, view_name: String) -> void:
 		return
 	_seen[view_name] = true
 	_check_all_seen()
+	_guide_views()
+
+
+# Quantos pontos faltam, com a seta no próximo; vistos todos, falta ouvir a Lia (como o
+# café da cena 1, a condição escondida vira o objetivo).
+func _guide_views() -> void:
+	if _night:
+		return
+	for view_name: String in VIEWS:
+		if not _seen.has(view_name):
+			var text := "Olhe a cidade do parapeito: %d de %d." % [seen_count(), views_needed()]
+			var spot := piece(view_name) as Node2D
+			var objective := Objective.new(SEE, text)
+			Story.set_objective(objective.at(spot.global_position / GameConfig.PX_PER_M))
+			return
+	if not Story.state.has_flag(LIA_HEARD_FLAG):
+		Story.set_objective(Objective.new(SEE, "Fale com a Lia, no parapeito.").at(LIA_SPOT))
 
 
 func _on_dialogue_finished(dialogue_id: StringName) -> void:
 	if String(dialogue_id) == LIA_DIALOGUE:
 		_check_all_seen()
+		_guide_views()
 
 
 func _check_all_seen() -> void:

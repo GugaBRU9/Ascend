@@ -282,7 +282,7 @@ prompt = "Abrir a porta"
 [node name="EscadaPrincipal" type="Area2D" parent="Pontos"]
 script = ExtResource("7_interactable")
 position = Vector2(28.8, 390.4)
-prompt = "Descer pela escada principal"
+prompt = "Descer sozinho pela escada principal"
 
 [node name="EscadaDeIncendio" type="Area2D" parent="Pontos"]
 script = ExtResource("8_exit")
@@ -291,7 +291,7 @@ prompt = "Descer pela escada de incêndio"
 target_place = &"estacionamento"
 target_entry = &"escada_incendio"
 locked = true
-locked_comment = "Primeiro, o professor."
+locked_comment = "Não vou deixar eles pra trás."
 
 [node name="OlharParaTras" type="Area2D" parent="Pontos"]
 script = ExtResource("7_interactable")

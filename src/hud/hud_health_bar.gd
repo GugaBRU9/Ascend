@@ -4,12 +4,14 @@ extends Control
 ## ela aparece é o `GameHud`.
 ##
 ## O tamanho da barra é a informação; abaixo de 50% ela também muda de cor e a cruz ao
-## lado pisca, para o aviso não depender só da cor (RV05).
+## lado fica vermelha. Só abaixo de 25% a cruz pisca: vida baixa por muito tempo, entre um
+## combate e outro, não deixa a tela piscando o tempo todo (RV05).
 
 const BAR_SIZE := Vector2(220.0, 14.0)
 const ICON_SIZE: float = 14.0
 const GAP: float = 8.0
 const LOW_RATIO: float = 0.5
+const CRITICAL_RATIO: float = 0.25
 const BLINK_SPEED: float = 6.0
 
 var _ratio: float = 1.0
@@ -34,9 +36,14 @@ func ratio() -> float:
 	return _ratio
 
 
-## Só roda com a barra na tela e a vida baixa, para a cruz piscar. O(1).
+## Diz se a cruz está piscando: vida crítica.
+func is_blinking() -> bool:
+	return _ratio < CRITICAL_RATIO
+
+
+## Só roda com a barra na tela e a vida crítica, para a cruz piscar. O(1).
 func _process(delta: float) -> void:
-	if not visible or _ratio >= LOW_RATIO:
+	if not visible or not is_blinking():
 		return
 	_clock += delta
 	queue_redraw()
@@ -45,7 +52,7 @@ func _process(delta: float) -> void:
 func _draw() -> void:
 	var low := _ratio < LOW_RATIO
 	var color := Palette.HUD_HEALTH_LOW if low else Palette.HUD_HEALTH
-	var icon_alpha := 0.55 + 0.45 * absf(sin(_clock * BLINK_SPEED)) if low else 1.0
+	var icon_alpha := 0.55 + 0.45 * absf(sin(_clock * BLINK_SPEED)) if is_blinking() else 1.0
 	var icon_color := Color(color, icon_alpha)
 	var third := ICON_SIZE / 3.0
 	draw_rect(Rect2(third, 0.0, third, ICON_SIZE), icon_color)

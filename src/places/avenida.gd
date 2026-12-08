@@ -37,6 +37,8 @@ const LEFT_BEHIND_M: float = 5.0
 const SUIT_STOP := Vector2(56.0, 6.2)
 const SUIT_GONE := Vector2(61.0, 0.6)
 const BUS_CENTER := Vector2(78.0, 11.0)
+## Quantos metros depois do ônibus o Caio lembra dele, se a escolha foi ajudar.
+const BUS_WARN_PAST_M: float = 6.0
 const BUS_CROWD: Array[Vector2] = [
 	Vector2(81.0, 7.2),
 	Vector2(81.4, 9.0),
@@ -63,6 +65,7 @@ var _bus_crowd: InfectedGroup = InfectedGroup.new()
 var _bus_check: Timer
 var _guide_call: GuideCall
 var _bus_asked: bool = false
+var _bus_warned: bool = false
 var _refused_at: float = -INF
 
 
@@ -75,6 +78,7 @@ func _setup() -> void:
 	var alarm := _alarm()
 	alarm.interactable.enabled = false
 	alarm.activated.connect(_on_alarm)
+	alarm.finished.connect(_on_alarm_over)
 	player.combat_enabled = has_crowbar()
 	player.attack_refused.connect(_on_attack_refused)
 	enemies.enemy_died.connect(_on_infected_died)
@@ -102,7 +106,7 @@ func _start() -> void:
 		_follow_caio()
 		return
 	if not state.has_flag(ARRIVED_MILESTONE):
-		Story.set_objective(Objective.new(GO_HOME, "Chegue em casa."))
+		Story.set_objective(_home_objective())
 		Story.reach_milestone(ARRIVED_MILESTONE)
 		await _play_opening()
 
@@ -170,7 +174,7 @@ func _on_street_end(_by: Player) -> void:
 		enemies.release(_lame)
 		Notices.post("O de perna torta ficou para trás, no meio da gente correndo.")
 	_lame = null
-	Story.set_objective(Objective.new(GO_HOME, "Chegue em casa."))
+	Story.set_objective(_home_objective())
 	var lia := party.member(LIA)
 	if lia != null:
 		SpeechBubble.say_on(lia, "(Tosse.)")
@@ -255,11 +259,33 @@ func _on_alarm() -> void:
 	var caio := party.member(CAIO)
 	if caio != null:
 		SpeechBubble.say_on(caio, "Agora! Pra trás dos carros!")
+	if not Story.state.has_flag(BUS_MILESTONE):
+		var bus := piece("OnibusPorDentro") as Node2D
+		var hide := Objective.new(ALARM_GOAL, "Fique atrás dos carros até eles largarem o ônibus.")
+		Story.set_objective(hide.at(bus.global_position / GameConfig.PX_PER_M) if bus else hide)
+
+
+# O alarme acabou e ainda há infectados no ônibus: o que falta é tirá-los de lá.
+func _on_alarm_over() -> void:
+	if Story.state.has_flag(BUS_MILESTONE) or not Story.state.has_flag(HELP_BUS_FLAG):
+		return
+	Story.set_objective(
+		Objective.new(ALARM_GOAL, "Tire os que sobraram de perto do ônibus.").at(BUS_CENTER)
+	)
+
+
+# O caminho para casa, com a seta: o ônibus atravessado e, depois dele, o fim da avenida.
+func _home_objective() -> Objective:
+	var next := "Avental" if Story.state.has_flag(BUS_MILESTONE) else "PertoDoOnibus"
+	var spot := piece(next) as Node2D
+	var objective := Objective.new(GO_HOME, "Siga pela avenida, rumo a casa.")
+	return objective.at(spot.global_position / GameConfig.PX_PER_M) if spot else objective
 
 
 # Sem infectado perto do ônibus (atraídos pelo alarme ou mortos), os passageiros fogem.
 func _check_bus() -> void:
 	if _bus_crowd.count_near(BUS_CENTER, BUS_FREE_RADIUS_M) > 0:
+		_warn_leaving_the_bus()
 		return
 	_bus_check.stop()
 	var state := Story.state
@@ -269,12 +295,21 @@ func _check_bus() -> void:
 	var caio := party.member(CAIO)
 	if caio != null:
 		SpeechBubble.say_on(caio, "Valeu, cara.")
-	Story.set_objective(Objective.new(GO_HOME, "Chegue em casa."))
+	Story.set_objective(_home_objective())
 	Story.reach_milestone(BUS_MILESTONE)
 	for index: int in 3:
 		var passenger := piece("Passageiro%d" % (index + 1)) as Npc
 		if passenger != null:
 			_flee(passenger, index)
+
+
+# Quem escolheu ajudar e segue em frente ouve o Caio antes de a escolha virar "seguir".
+func _warn_leaving_the_bus() -> void:
+	if _bus_warned or player.position_m().x < BUS_CENTER.x + BUS_WARN_PAST_M:
+		return
+	_bus_warned = true
+	var caio := party.member(CAIO)
+	SpeechBubble.say_on(caio if caio != null else player, "E o ônibus, cara? Tem gente lá dentro.")
 
 
 func _flee(passenger: Npc, index: int) -> void:

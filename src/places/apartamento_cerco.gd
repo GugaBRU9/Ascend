@@ -99,7 +99,10 @@ func _start_healing() -> void:
 	if ItemUse.treatable_injuries(party.survivors()) == 0:
 		_healed()
 		return
-	_aim(HEAL, "Trate os ferimentos do grupo com o que sobrou.", "Balcao")
+	# Trata-se pela mochila, não no balcão: o objetivo não aponta para lugar nenhum.
+	Story.set_objective(
+		Objective.new(HEAL, "Trate os ferimentos: abra a mochila e use os remédios no ferido.")
+	)
 	Notices.post(HEAL_TIP)
 	_heal_check.start()
 

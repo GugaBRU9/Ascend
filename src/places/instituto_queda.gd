@@ -16,6 +16,7 @@ const TITLE: String = "Dia 0, 10h02"
 const CAIO: StringName = &"caio"
 const LIA: StringName = &"lia"
 const LEAVE: StringName = &"sair_do_predio"
+const HELP: StringName = &"ajudar_alguem"
 const FLEE: StringName = &"fugir_pela_escada_de_incendio"
 const ARRIVED_MILESTONE: StringName = &"marco_clarao"
 const RESCUE_MILESTONE: StringName = &"marco_resgate"
@@ -105,6 +106,9 @@ func _play_opening() -> void:
 	SpeechBubble.say_on(
 		piece("PortaDoLab") as Node2D, "Socorro! A porta não abre! Tem fumaça aqui!"
 	)
+	# A escolha vira objetivo: a escada principal é sair sozinho, e nada mais dizia isso.
+	if _rescue == Rescue.NONE:
+		Story.set_objective(Objective.new(HELP, "O professor e a Lia pedem ajuda. Ajude um deles."))
 
 
 func _on_npc_talked(npc: Npc) -> void:

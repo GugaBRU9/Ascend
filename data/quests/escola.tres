@@ -9,5 +9,5 @@ title = "Água para a escola"
 giver = "Professora Nair, na escola municipal"
 main = false
 start_flag = &"missao_escola"
-step_texts = PackedStringArray("Levar 3 garrafas de água para a escola.")
+step_texts = PackedStringArray("Levar 3 garrafas de água para a escola (tem na câmara fria do mercado).")
 step_flags = PackedStringArray("escola_agua_entregue")

@@ -38,7 +38,10 @@ func _start() -> void:
 	var target := player.position_m()
 	if door_caio() != null:
 		target = door_caio().position_m()
-	Story.set_objective(Objective.new(REACH_THE_ROOM, "Chegue à sala de prova.").at(target))
+	# A escada só libera depois de falar com o Caio: o objetivo diz isso, e não só o destino.
+	Story.set_objective(
+		Objective.new(REACH_THE_ROOM, "Fale com o Caio, na porta do instituto.").at(target)
+	)
 	Story.reach_milestone(ARRIVED_MILESTONE)
 	_play_opening()
 

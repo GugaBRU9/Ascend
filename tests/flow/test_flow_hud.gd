@@ -44,7 +44,11 @@ func test_health_shows_on_damage_and_hides_after() -> void:
 	assert_true(_hud.is_weapon_shown(), "e a arma em uso")
 	assert_eq(_hud.weapon_text(), "Pé de cabra", "com o nome dela")
 	await frames(250)
-	assert_false(_hud.is_dodge_shown(), "4 s sem golpes, o combate acaba e as cargas somem")
+	assert_true(_hud.is_dodge_shown(), "logo depois do combate, as cargas ainda ficam")
+	await frames(120)
+	assert_false(
+		_hud.is_dodge_shown(), "4 s sem golpes e mais 2, o combate acaba e as cargas somem"
+	)
 	assert_false(_hud.is_weapon_shown(), "a arma também")
 	assert_true(_hud.is_health_shown(), "a vida fica mais um pouco")
 	await frames(190)
@@ -77,6 +81,8 @@ func test_hunters_mean_combat_and_off_screen_ones_raise_an_alert() -> void:
 	_field.release(near)
 	await frames(10)
 	assert_eq(_hud.threat_count(), 0, "sem ele, a seta some")
+	assert_true(_hud.is_dodge_shown(), "os painéis do combate ficam um pouco, sem piscar")
+	await frames(130)
 	assert_false(_hud.is_dodge_shown(), "e o combate acaba")
 
 

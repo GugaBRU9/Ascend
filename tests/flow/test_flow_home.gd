@@ -95,6 +95,11 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	await frames(2)
 	var barricade: Barricade = level.barricade()
 	assert_eq(Story.objective.id, &"montar_a_barricada", "o objetivo é a barricada")
+	assert_eq(
+		Story.objective.text,
+		"Empurre contra a porta: o sofá, a mesa, a geladeira.",
+		"diz quais móveis faltam"
+	)
 	assert_eq(barricade.weight(), 0, "nada na frente da porta")
 	assert_eq(
 		(level.piece("Relogio") as PointOfInterest).comment.left(15),
@@ -113,6 +118,14 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	release(InputScheme.MOVE_DOWN)
 	assert_true(barricade.pieces_inside().has(table), "a mesa chegou à porta")
 	assert_false(barricade.is_complete(), "só a mesa não segura a porta")
+	await frames(1)
+	assert_eq(
+		Story.objective.text,
+		"Empurre contra a porta: o sofá, a geladeira.",
+		"a mesa sai da lista do que falta"
+	)
+	var sofa := (level.piece("Sofa") as Node2D).global_position / GameConfig.PX_PER_M
+	assert_vector_almost(Story.objective.target_m, sofa, "a seta vai para o próximo", 0.01)
 	for piece_name: String in ["Sofa", "Geladeira"]:
 		var furniture := level.piece(piece_name) as PushableFurniture
 		furniture.global_position = (
@@ -126,7 +139,7 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	assert_true(level.dialogue_box.is_open(), "a Lia fala da água")
 	await finish_dialogue(level)
 	assert_eq(level.stage(), HOME_SCRIPT.Stage.WATER, "a noite segue com a água")
-	assert_eq(Story.objective.id, &"encher_de_agua", "o objetivo é encher tudo")
+	assert_eq(Story.objective.id, &"agua_pegar_recipientes", "a água começa por pegar recipientes")
 	assert_true((level.piece("Torneira") as Interactable).enabled, "a torneira libera")
 
 

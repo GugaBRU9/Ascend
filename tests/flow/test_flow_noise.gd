@@ -114,7 +114,13 @@ func test_steps_show_one_steady_ring_only_with_infected_around() -> void:
 	release(InputScheme.MOVE_RIGHT)
 	await frames(30)
 	var field := spawn_field(player)
-	field.spawn(_blind(), START + Vector2(30.0, 0.0))
+	field.spawn(_blind(), START + Vector2(-40.0, 0.0))
+	press(InputScheme.MOVE_RIGHT)
+	await frames(30)
+	assert_eq(visual.step_ring_alpha(), 0.0, "com infectados só longe, também não")
+	release(InputScheme.MOVE_RIGHT)
+	await frames(30)
+	field.spawn(_blind(), position_m(player) + Vector2(10.0, 0.0))
 	press(InputScheme.MOVE_RIGHT)
 	await frames(40)
 	assert_true(visual.step_ring_alpha() > 0.9, "com infectados, correr mostra o anel dos passos")
@@ -417,3 +423,36 @@ func _harmless() -> InfectedData:
 	var data := (load(COMMON_PATH) as InfectedData).duplicate() as InfectedData
 	data.attack_damage = 0.01
 	return data
+
+
+func test_a_long_noise_is_heard_every_pulse_but_rings_rarely() -> void:
+	var player := spawn_player(START)
+	var bus := spawn_bus(player, null)
+	var heard := _record(bus)
+	var shown: Array[float] = []
+	bus.noise_shown.connect(func(_origin: Vector2, radius: float) -> void: shown.append(radius))
+	var car := _spawn_car(bus, START + Vector2(1.2, 0.0))
+	car.duration = 4.0
+	car.activate()
+	await frames(60 * 4 + 5)
+	assert_true(heard.size() >= 8, "os infectados ouvem a cada meio segundo")
+	assert_eq(shown.size(), 2, "a tela mostra um anel a cada 2 s, não a cada pulso")
+
+
+func test_the_guide_waits_longer_after_each_call() -> void:
+	var call := GuideCall.new(null, null, "")
+	assert_eq(call.next_cooldown(), 8.0, "a primeira espera é a de sempre")
+	call.set("_streak", 1)
+	assert_eq(call.next_cooldown(), 16.0, "depois dobra")
+	call.set("_streak", 5)
+	assert_eq(call.next_cooldown(), GuideCall.MAX_COOLDOWN, "até um limite")
+	call.free()
+
+
+func test_the_health_cross_blinks_only_when_critical() -> void:
+	var bar := HudHealthBar.new()
+	bar.set_ratio(0.4)
+	assert_false(bar.is_blinking(), "vida baixa: cruz vermelha, parada")
+	bar.set_ratio(0.2)
+	assert_true(bar.is_blinking(), "vida crítica: a cruz pisca")
+	bar.free()

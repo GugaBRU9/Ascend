@@ -819,10 +819,11 @@ prompt = "Abrir a geladeira das vacinas"
 item_ids = PackedStringArray("insulina", "gaze")
 counts = PackedInt32Array(1, 2)
 comment = "A geladeira das vacinas. O gerador ainda zumbe. Insulina, duas canetas."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
-emptied_flag = &"insulina_achada"
+emptied_flag = &"posto_geladeira_aberta"
 enabled = true
+storage_id = &"bairro_posto_geladeira"
+display_name = "Geladeira das vacinas"
 
 [node name="Bateria" type="Area2D" parent="Pontos"]
 script = ExtResource("6_supply_cache")
@@ -831,10 +832,11 @@ prompt = "Ver o estoque da loja"
 item_ids = PackedStringArray("bateria_carro")
 counts = PackedInt32Array(1)
 comment = "Uma bateria nova, ainda no plástico. Pesada."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
-emptied_flag = &"bateria_achada"
+emptied_flag = &"loja_estoque_aberto"
 enabled = true
+storage_id = &"bairro_loja_estoque"
+display_name = "Estoque da loja"
 
 [node name="Bar" type="Area2D" parent="Pontos"]
 script = ExtResource("6_supply_cache")
@@ -843,10 +845,11 @@ prompt = "Ver o freezer do bar"
 item_ids = PackedStringArray("garrafa_agua", "isotonico")
 counts = PackedInt32Array(2, 1)
 comment = "O freezer do bar, desligado. Água quente, mas é água."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"bairro_bar"
 enabled = true
+storage_id = &"bairro_bar_freezer"
+display_name = "Freezer do bar"
 
 [node name="BauDaVan" type="Area2D" parent="Pontos"]
 script = ExtResource("6_supply_cache")
@@ -855,10 +858,11 @@ prompt = "Abrir a van"
 item_ids = PackedStringArray("garrafa_agua", "barra_cereal")
 counts = PackedInt32Array(2, 2)
 comment = "Uma van de entregas. Ninguém veio buscar."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"bairro_van"
 enabled = true
+storage_id = &"bairro_van"
+display_name = "Van de entregas"
 
 [node name="Cantina" type="Area2D" parent="Pontos"]
 script = ExtResource("6_supply_cache")
@@ -867,10 +871,11 @@ prompt = "Ver a cantina"
 item_ids = PackedStringArray("copo_leite")
 counts = PackedInt32Array(1)
 comment = "Só sobrou um copo de leite."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"bairro_cantina"
 enabled = true
+storage_id = &"bairro_cantina"
+display_name = "Cantina"
 
 [node name="CamaraFria" type="Area2D" parent="Pontos"]
 script = ExtResource("6_supply_cache")
@@ -879,10 +884,11 @@ prompt = "Abrir a câmara fria"
 item_ids = PackedStringArray("pao", "leite", "manteiga", "barra_cereal", "garrafa_agua")
 counts = PackedInt32Array(4, 2, 2, 4, 3)
 comment = "A câmara fria. Ainda fria. Comida pra uma semana, se a gente for esperto."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"mercado_comida"
 enabled = false
+storage_id = &"bairro_camara_fria"
+display_name = "Câmara fria"
 
 [node name="Sino" type="Node2D" parent="Pontos"]
 script = ExtResource("7_noise_source")

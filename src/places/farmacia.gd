@@ -85,7 +85,14 @@ func _start() -> void:
 	if not state.has_flag(ARRIVED_MILESTONE):
 		Story.reach_milestone(ARRIVED_MILESTONE)
 		SpeechBubble.say_on(player, "A porta de vidro estourada. Alguém chegou antes.", 3.0)
-	Story.set_objective(Objective.new(COLLECT, "Pegue o que der: remédios, curativos e água."))
+	# As prateleiras são armazéns: abrir não basta, é preciso passar os itens para a mochila.
+	var shelf := piece("Curativos") as Node2D
+	var collect := Objective.new(
+		COLLECT, "Abra as prateleiras e passe remédios e água para a mochila."
+	)
+	Story.set_objective(
+		collect.at(shelf.global_position / GameConfig.PX_PER_M) if shelf else collect
+	)
 	Notices.post(PACK_TIP)
 	_collect_timer.start()
 
@@ -109,8 +116,12 @@ func _on_pick(_by: Player) -> void:
 	if _engine_started:
 		return
 	_picks += 1
-	if _picks >= PICKS_BEFORE_ENGINE:
-		_engine()
+	if _picks < PICKS_BEFORE_ENGINE:
+		return
+	# O motor espera a tela da prateleira fechar: dá para pegar o que se veio buscar.
+	if menus.storage.is_open():
+		await menus.storage.closed
+	_engine()
 
 
 # Um motor, perto: a caminhonete prata para na porta.

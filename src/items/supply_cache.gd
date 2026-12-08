@@ -93,7 +93,6 @@ func _on_interacted(by: Player) -> void:
 # só abre a tela.
 func _open_storage(by: Player) -> void:
 	if not is_empty():
-		_use_once()
 		if not comment.is_empty():
 			SpeechBubble.say_on(by, comment)
 		var box := storage()
@@ -105,6 +104,8 @@ func _open_storage(by: Player) -> void:
 			var water := 0 if empty_containers and item.tracks_water() else -1
 			if box.add(item, counts[index], water) < counts[index]:
 				GameLog.warning("itens", "%s: o armazém lotou no estoque inicial." % name)
+		# Depois do estoque: quem acompanha o marco já vê os itens lá dentro.
+		_use_once()
 	storage_requested.emit(self)
 
 

@@ -271,9 +271,10 @@ prompt = "Ver a prateleira"
 item_ids = PackedStringArray("analgesico", "anti_inflamatorio")
 counts = PackedInt32Array(2, 1)
 comment = "Metade das caixas no chão. Sobrou um analgésico e um anti-inflamatório."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_analgesicos"
+storage_id = &"farmacia_analgesicos"
+display_name = "Prateleira de analgésicos"
 
 [node name="Curativos" type="Area2D" parent="Pontos"]
 script = ExtResource("7_supply_cache")
@@ -282,9 +283,10 @@ prompt = "Ver a prateleira"
 item_ids = PackedStringArray("gaze", "atadura", "soro")
 counts = PackedInt32Array(2, 2, 1)
 comment = "Gaze, atadura, soro. Pra corte e arranhão."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_curativos"
+storage_id = &"farmacia_curativos"
+display_name = "Prateleira de curativos"
 
 [node name="Pomadas" type="Area2D" parent="Pontos"]
 script = ExtResource("7_supply_cache")
@@ -293,9 +295,10 @@ prompt = "Ver a prateleira"
 item_ids = PackedStringArray("pomada_queimadura")
 counts = PackedInt32Array(2)
 comment = "Pomada pra queimadura. Pras mãos da Lia."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_pomadas"
+storage_id = &"farmacia_pomadas"
+display_name = "Prateleira de pomadas"
 
 [node name="Mascaras" type="Area2D" parent="Pontos"]
 script = ExtResource("7_supply_cache")
@@ -304,9 +307,10 @@ prompt = "Ver a prateleira"
 item_ids = PackedStringArray("mascara_pff2")
 counts = PackedInt32Array(3)
 comment = "Máscaras PFF2. Contra o pó."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_mascaras"
+storage_id = &"farmacia_mascaras"
+display_name = "Prateleira de máscaras"
 
 [node name="Bebidas" type="Area2D" parent="Pontos"]
 script = ExtResource("7_supply_cache")
@@ -315,9 +319,10 @@ prompt = "Abrir a geladeira"
 item_ids = PackedStringArray("garrafa_agua", "isotonico")
 counts = PackedInt32Array(3, 2)
 comment = "Desligada, mas a água tá aqui."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_bebidas"
+storage_id = &"farmacia_bebidas"
+display_name = "Geladeira de bebidas"
 
 [node name="Barras" type="Area2D" parent="Pontos"]
 script = ExtResource("7_supply_cache")
@@ -326,9 +331,10 @@ prompt = "Ver atrás do balcão"
 item_ids = PackedStringArray("barra_cereal")
 counts = PackedInt32Array(3)
 comment = "Barras de cereal, do lado do caixa."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_barras"
+storage_id = &"farmacia_barras"
+display_name = "Atrás do balcão"
 
 [node name="Estoque" type="Area2D" parent="Pontos"]
 script = ExtResource("7_supply_cache")
@@ -337,9 +343,10 @@ prompt = "Abrir as caixas"
 item_ids = PackedStringArray("gaze", "garrafa_agua")
 counts = PackedInt32Array(1, 2)
 comment = "Uma caixa de gaze e duas garrafas."
-empty_comment = "Não sobrou nada aqui."
 uses = 1
 emptied_flag = &"farmacia_estoque"
+storage_id = &"farmacia_estoque"
+display_name = "Caixas do estoque"
 
 [node name="PortaDeVidro" type="Node2D" parent="Pontos"]
 script = ExtResource("8_point_of_int")
