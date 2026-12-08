@@ -4,6 +4,7 @@ extends FlowCase
 ## conversa com a Dona Zélia, o ônibus que chega ao ponto e a torneira que seca.
 
 const APARTMENT: PackedScene = preload("res://src/places/apartamento.tscn")
+const APARTMENT_SCRIPT := preload("res://src/places/apartamento.gd")
 const BUILDING: PackedScene = preload("res://src/places/predio.tscn")
 const STREET: PackedScene = preload("res://src/places/rua_de_casa.tscn")
 const AFTERNOON_HOME: PackedScene = preload("res://src/places/apartamento_tarde.tscn")
@@ -74,6 +75,44 @@ func test_breakfast_and_the_coffee_unlock_the_door() -> void:
 	assert_true(Story.objective.has_target, "com a seta até a porta")
 	var saved := Session.store.read(0, PackedStringArray())
 	assert_true(saved != null and saved.objective.get("id") == "ir_para_faculdade", "e salva")
+
+
+func test_the_tutorial_objective_guides_each_step() -> void:
+	Session.start_new(0, false)
+	var level := open_level(APARTMENT)
+	await frames(1)
+	var door := level.piece("PortaDeSaida") as Exit
+	var backpack := level.player.survivor.backpack
+	assert_true(Story.objective.text.contains("geladeira"), "primeiro: pegar comida")
+	assert_true(Story.objective.has_target, "com a seta até a geladeira")
+	(level.get_node("Pontos/Geladeira") as SupplyCache).interact(level.player)
+	assert_eq(Story.objective.id, &"cafe_cozinhar", "com ingredientes: cozinhar")
+	assert_true(Story.objective.text.contains("fogão"), "no fogão")
+	backpack.remove_item(&"ovo", 2)
+	backpack.add(ItemCatalog.find(&"ovos_mexidos"))
+	assert_eq(Story.objective.id, &"cafe_comer", "com um prato pronto: comer pela mochila")
+	backpack.remove_item(&"ovos_mexidos")
+	Story.state.set_flag(ItemActions.ATE_FLAG)
+	assert_eq(Story.objective.id, &"cafe_fazer_cafe", "comeu: falta o café")
+	assert_true(Story.objective.text.contains("pote de café"), "e diz como")
+	assert_eq(
+		door.locked_comment,
+		"Sem café eu não funciono. Cadê o pote?",
+		"a porta trancada não diz mais barriga vazia para quem já comeu"
+	)
+	Story.state.set_flag(&"tentou_cafe")
+	assert_eq(Story.objective.id, &"ir_para_faculdade", "com o café tentado, a porta libera")
+
+
+func test_breakfast_steps_in_any_order() -> void:
+	var step := func(ate: bool, coffee: bool, food: bool, dish: bool) -> int:
+		return APARTMENT_SCRIPT.breakfast_step(ate, coffee, food, dish)
+	assert_eq(step.call(false, false, false, false), APARTMENT_SCRIPT.Step.GET_FOOD, "começo")
+	assert_eq(step.call(false, false, true, false), APARTMENT_SCRIPT.Step.COOK, "com ingredientes")
+	assert_eq(step.call(false, false, true, true), APARTMENT_SCRIPT.Step.EAT, "com prato pronto")
+	assert_eq(step.call(true, false, false, false), APARTMENT_SCRIPT.Step.COFFEE, "comeu: café")
+	assert_eq(step.call(false, true, true, false), APARTMENT_SCRIPT.Step.COOK, "o café antes vale")
+	assert_eq(step.call(true, true, false, false), APARTMENT_SCRIPT.Step.DONE, "as duas: fim")
 
 
 func test_the_fridge_gives_once_and_stays_empty() -> void:
