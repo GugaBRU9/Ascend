@@ -109,6 +109,7 @@ func spawn_bus(player: Player, field: EnemyField) -> NoiseBus:
 	world.add_child(bus)
 	if player != null:
 		player.noise_made.connect(bus.emit_noise)
+		player.steps_made.connect(bus.emit_steps)
 	if field != null:
 		field.listen_to(bus)
 	return bus

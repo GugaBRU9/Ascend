@@ -320,6 +320,7 @@ func _build_interface() -> void:
 	player.attack_struck.connect(_on_attack_struck)
 	player.hurt.connect(_on_player_hurt)
 	player.noise_made.connect(noise.emit_noise)
+	player.steps_made.connect(noise.emit_steps)
 	director.restart_requested.connect(_on_restart_requested)
 	director.main_menu_requested.connect(_on_main_menu_requested)
 

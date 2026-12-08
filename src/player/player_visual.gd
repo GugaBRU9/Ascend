@@ -22,6 +22,13 @@ const SWING_TIME: float = 0.12
 const SWING_POINTS: int = 12
 const HURT_FLASH_TIME: float = 0.15
 const CHARGE_RING_WIDTH: float = 3.0
+## O anel dos passos (SB02): fixo em volta do personagem, com o raio até onde os passos
+## são ouvidos. Discreto, e só com infectados na área, onde o barulho importa.
+const STEP_RING_ALPHA: float = 0.28
+const STEP_RING_WIDTH: float = 1.5
+const STEP_RING_POINTS: int = 64
+## Quão rápido o anel aparece, some e muda de raio (andar e correr), por segundo.
+const STEP_RING_SHARPNESS: float = 8.0
 
 var _player: Player
 var _dust: CPUParticles2D
@@ -37,6 +44,8 @@ var _swing_left: float = 0.0
 var _swing_points: PackedVector2Array = PackedVector2Array()
 var _swing_color: Color = Palette.PLAYER_SWING
 var _hurt_left: float = 0.0
+var _step_ring_m: float = 0.0
+var _step_ring_alpha: float = 0.0
 
 
 func _ready() -> void:
@@ -81,12 +90,40 @@ func _process(delta: float) -> void:
 		_stretch_target = 0.0
 	var target := DODGE_STRETCH if _player.state == Player.State.DODGING else _stretch_target
 	_stretch = lerpf(_stretch, target, 1.0 - exp(-STRETCH_SHARPNESS * delta))
+	_update_step_ring(delta)
 	queue_redraw()
+
+
+## Raio do anel dos passos agora, em metros (zero: sem anel).
+func step_ring_radius_m() -> float:
+	return _step_ring_m if _step_ring_alpha > 0.01 else 0.0
+
+
+## Quanto o anel dos passos está visível, de 0 a 1.
+func step_ring_alpha() -> float:
+	return _step_ring_alpha
+
+
+# O anel aparece e some aos poucos, e acompanha a troca entre andar e correr, em vez de
+# pulsar a cada passo. O(1).
+func _update_step_ring(delta: float) -> void:
+	var field := _player.enemy_field
+	var heard := field != null and field.alive_count() > 0
+	var speed_m := _player.velocity.length() / GameConfig.PX_PER_M
+	var moving := heard and not _player.is_dead()
+	var radius := _player.noise.step_radius(speed_m, _player.mode) if moving else 0.0
+	var blend := 1.0 - exp(-STEP_RING_SHARPNESS * delta)
+	_step_ring_alpha = lerpf(_step_ring_alpha, 1.0 if radius > 0.0 else 0.0, blend)
+	if radius > 0.0:
+		_step_ring_m = radius if _step_ring_m <= 0.0 else lerpf(_step_ring_m, radius, blend)
+	elif _step_ring_alpha <= 0.01:
+		_step_ring_m = 0.0
 
 
 func _draw() -> void:
 	if _player == null:
 		return
+	_draw_step_ring()
 	if _swing_left > 0.0:
 		var swing_color := _swing_color
 		swing_color.a *= _swing_left / SWING_TIME
@@ -101,6 +138,15 @@ func _draw() -> void:
 	var aim := _player.aim_direction
 	draw_line(aim * _radius * 1.25, aim * _radius * 2.1, Palette.PLAYER_AIM, AIM_MARK_WIDTH)
 	_draw_charge_ring()
+
+
+func _draw_step_ring() -> void:
+	if _step_ring_alpha <= 0.01 or _step_ring_m <= 0.0:
+		return
+	var color := Palette.NOISE
+	color.a *= STEP_RING_ALPHA * _step_ring_alpha
+	var radius := GameConfig.to_px(_step_ring_m)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, STEP_RING_POINTS, color, STEP_RING_WIDTH)
 
 
 # O anel do golpe carregado fecha em volta do personagem conforme a carga enche e muda de

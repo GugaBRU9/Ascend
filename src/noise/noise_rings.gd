@@ -34,9 +34,9 @@ func _init() -> void:
 	set_process(false)
 
 
-## Passa a mostrar os barulhos de `bus`.
+## Passa a mostrar os barulhos de `bus`, menos os passos (ver `NoiseBus.noise_shown`).
 func listen_to(bus: NoiseBus) -> void:
-	bus.noise_made.connect(add_ring)
+	bus.noise_shown.connect(add_ring)
 
 
 ## Número de anéis visíveis agora.

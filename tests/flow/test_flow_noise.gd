@@ -86,9 +86,11 @@ func test_every_noise_shows_a_ring() -> void:
 	world.add_child(rings)
 	assert_eq(rings.active_count(), 0, "sem barulho, não há anel")
 	press(InputScheme.MOVE_RIGHT)
-	await frames(2)
+	await frames(30)
 	release(InputScheme.MOVE_RIGHT)
-	assert_eq(rings.active_count(), 1, "o passo da corrida abre um anel na tela (SB02)")
+	assert_eq(rings.active_count(), 0, "os passos não abrem anel: um a cada 0,4 s pulsava")
+	await tap(InputScheme.DODGE)
+	assert_eq(rings.active_count(), 1, "a esquiva abre um anel na tela (SB02)")
 	await frames(60)
 	assert_eq(rings.active_count(), 0, "o anel some em menos de 1 s")
 	bus.emit_noise(START, 0.0)
@@ -101,6 +103,32 @@ func test_every_noise_shows_a_ring() -> void:
 	for _noise: int in NoiseRings.CAPACITY + 6:
 		bus.emit_noise(START, 5.0)
 	assert_eq(rings.active_count(), NoiseRings.CAPACITY, "os anéis são reaproveitados (CD07)")
+
+
+func test_steps_show_one_steady_ring_only_with_infected_around() -> void:
+	var player := spawn_player(START)
+	var visual := player.get_node("Visual") as PlayerVisual
+	press(InputScheme.MOVE_RIGHT)
+	await frames(30)
+	assert_eq(visual.step_ring_alpha(), 0.0, "sem infectados na área, os passos não mostram anel")
+	release(InputScheme.MOVE_RIGHT)
+	await frames(30)
+	var field := spawn_field(player)
+	field.spawn(_blind(), START + Vector2(30.0, 0.0))
+	press(InputScheme.MOVE_RIGHT)
+	await frames(40)
+	assert_true(visual.step_ring_alpha() > 0.9, "com infectados, correr mostra o anel dos passos")
+	assert_almost(visual.step_ring_radius_m(), 8.0, "do tamanho da corrida", 0.1)
+	var before := visual.step_ring_alpha()
+	await frames(12)
+	assert_almost(visual.step_ring_alpha(), before, "fixo: não pulsa a cada passo", 0.02)
+	press(InputScheme.WALK)
+	await frames(40)
+	assert_almost(visual.step_ring_radius_m(), 2.0, "andando, o anel encolhe para 2 m", 0.1)
+	release(InputScheme.WALK)
+	release(InputScheme.MOVE_RIGHT)
+	await frames(60)
+	assert_true(visual.step_ring_alpha() < 0.05, "parado, o anel some")
 
 
 func test_a_horde_goes_together_to_a_noise() -> void:

@@ -28,6 +28,14 @@ func movement_radius(mode: MovementMode.Mode) -> float:
 			return run_radius
 
 
+## Até onde são ouvidos os passos de quem anda a `speed_m` m/s no modo `mode`: o raio do
+## modo, ou zero abaixo de `step_min_speed`. O(1).
+func step_radius(speed_m: float, mode: MovementMode.Mode) -> float:
+	if speed_m < step_min_speed:
+		return 0.0
+	return movement_radius(mode)
+
+
 ## Devolve a lista de problemas encontrados nos valores; vazia quando está tudo certo.
 func validate() -> PackedStringArray:
 	var problems := PackedStringArray()

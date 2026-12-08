@@ -19,8 +19,11 @@ signal attack_started(direction: Vector2, charged: bool)
 signal attack_struck(hit: HitInfo, hits: int, charged: bool)
 signal hurt(damage: float)
 signal died
-## Emitido a cada barulho do protagonista (SB01): passos, esquiva e golpes.
+## Emitido a cada barulho do protagonista (SB01): esquiva, golpes e habilidades.
 signal noise_made(origin_m: Vector2, radius_m: float)
+## Emitido a cada passo que faz barulho (SB01). Separado de `noise_made` porque a tela não
+## abre um anel por passo: eles são mostrados por um anel fixo (`PlayerVisual`).
+signal steps_made(origin_m: Vector2, radius_m: float)
 signal interacted(with: Interactable)
 ## Emitido quando um atalho de item rápido é apertado. `used` diz se o item foi usado.
 signal quick_item_pressed(slot: int, used: bool)
@@ -551,7 +554,9 @@ func _update_step_noise(delta: float) -> void:
 	if _step_noise_left > 0.0:
 		return
 	_step_noise_left = noise.step_interval
-	_make_noise(noise.movement_radius(mode))
+	var radius := noise.movement_radius(mode)
+	if radius > 0.0:
+		steps_made.emit(position_m(), radius)
 
 
 # Interação com o cenário (RF14.1): acha o que está ao alcance, a 10 Hz e no passo de um
