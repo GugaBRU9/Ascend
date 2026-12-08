@@ -2,7 +2,8 @@ class_name GameMenus
 extends Node
 ## Os menus que abrem a partir do jogo (UI04): Pausa (Esc ou Start), Personagem (Tab ou
 ## Select; M abre direto no Mapa), a estação de crafting (Interagir num fogão ou balcão), a
-## bancada do engaste e o ponto de descanso (Interagir numa fogueira).
+## bancada do engaste, o ponto de descanso (Interagir numa fogueira) e os armazéns (a
+## geladeira e o armário de casa).
 ## Cuida de qual está aberto e dos botões que abrem e fecham.
 ##
 ## Um menu não abre por cima de outro nem de um diálogo. O botão de Personagem tem dois
@@ -27,6 +28,8 @@ var crafting: CraftingMenu
 var socket: SocketMenu
 ## O menu do ponto de descanso (SB11).
 var rest: RestMenu
+## A tela dos armazéns do cenário: pegar e guardar.
+var storage: StorageMenu
 
 var _character_button: TapOrHold = TapOrHold.new()
 # O menu que o ponto de descanso pediu, aberto quando ele terminar de fechar.
@@ -49,6 +52,8 @@ func _init() -> void:
 	rest.respec_requested.connect(_queue_after_rest.bind(open_respec))
 	rest.closed.connect(_on_rest_closed)
 	add_child(rest)
+	storage = StorageMenu.new()
+	add_child(storage)
 
 
 func _ready() -> void:
@@ -61,6 +66,7 @@ func _ready() -> void:
 	socket.party = party
 	rest.party = party
 	rest.director = save_director
+	storage.player = player
 
 
 func is_any_open() -> bool:
@@ -70,6 +76,7 @@ func is_any_open() -> bool:
 		or crafting.is_open()
 		or socket.is_open()
 		or rest.is_open()
+		or storage.is_open()
 	)
 
 
@@ -87,6 +94,14 @@ func open_crafting(station: CraftStation) -> bool:
 	if is_any_open() or GamePause.is_paused():
 		return false
 	return crafting.open_station(station)
+
+
+## Abre a tela do armazém `cache`, se nenhum menu ou diálogo está aberto. Ligado pela cena
+## ao `storage_requested` do armazém.
+func open_storage(cache: SupplyCache) -> bool:
+	if is_any_open() or GamePause.is_paused():
+		return false
+	return storage.open_storage(cache)
 
 
 ## Abre a aba Evolução com a redistribuição de pontos liberada (RF05.1 e SB11), se nenhum
@@ -153,6 +168,8 @@ func _read_close_buttons() -> void:
 		socket.close_menu()
 	elif rest.is_armed() and start:
 		rest.close_menu()
+	elif storage.is_armed() and start:
+		storage.close_menu()
 
 
 func _queue_after_rest(action: Callable) -> void:

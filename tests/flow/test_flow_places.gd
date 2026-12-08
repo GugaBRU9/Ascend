@@ -86,6 +86,9 @@ func test_the_tutorial_objective_guides_each_step() -> void:
 	assert_true(Story.objective.text.contains("geladeira"), "primeiro: pegar comida")
 	assert_true(Story.objective.has_target, "com a seta até a geladeira")
 	(level.get_node("Pontos/Geladeira") as SupplyCache).interact(level.player)
+	assert_eq(Story.objective.id, &"cafe_da_manha", "abrir a geladeira ainda não pega nada")
+	level.menus.storage.take_all()
+	level.menus.storage.close_menu()
 	assert_eq(Story.objective.id, &"cafe_cozinhar", "com ingredientes: cozinhar")
 	assert_true(Story.objective.text.contains("fogão"), "no fogão")
 	backpack.remove_item(&"ovo", 2)
@@ -115,25 +118,91 @@ func test_breakfast_steps_in_any_order() -> void:
 	assert_eq(step.call(true, true, false, false), APARTMENT_SCRIPT.Step.DONE, "as duas: fim")
 
 
-func test_the_fridge_gives_once_and_stays_empty() -> void:
+func test_the_fridge_is_a_storage_to_take_and_put_back() -> void:
 	var level := open_level(APARTMENT)
 	await frames(1)
 	var fridge := level.get_node("Pontos/Geladeira") as SupplyCache
-	fridge.interact(level.player)
+	var menu := level.menus.storage
 	var backpack := level.player.survivor.backpack
-	assert_eq(backpack.count_of(&"ovo"), 2, "dois ovos")
-	assert_eq(backpack.count_of(&"manteiga"), 1, "manteiga")
-	assert_eq(backpack.count_of(&"leite"), 1, "e leite")
-	assert_true(Story.state.has_flag(&"geladeira_vazia"), "a história lembra que esvaziou")
 	fridge.interact(level.player)
-	assert_eq(backpack.count_of(&"ovo"), 2, "abrir de novo não dá mais nada")
-	# Voltar ao apartamento (outra cena, a mesma história): a geladeira continua vazia.
+	assert_true(menu.is_open(), "abrir a geladeira mostra a tela do armazém")
+	assert_eq(menu.title_text(), "Geladeira", "com o nome dela")
+	assert_eq(fridge.storage().count_of(&"ovo"), 2, "os ovos estão lá dentro")
+	assert_eq(backpack.count_of(&"ovo"), 0, "e não na mochila, ainda")
+	assert_true(Story.state.has_flag(&"geladeira_vazia"), "o estoque inicial entra uma vez só")
+	assert_eq(menu.take_all(), 4, "pegar tudo: dois ovos, manteiga e leite")
+	assert_eq(backpack.count_of(&"ovo"), 2, "dois ovos na mochila")
+	assert_eq(backpack.count_of(&"leite"), 1, "e o leite")
+	assert_true(fridge.storage().is_empty(), "a geladeira fica vazia")
+	assert_true(menu.feedback_text().begins_with("Pegou:"), "a tela diz o que pegou")
+	var milk_slot := _slot_of(backpack, &"leite")
+	assert_eq(menu.store(milk_slot), 1, "guardar o leite de volta")
+	assert_eq(backpack.count_of(&"leite"), 0, "ele sai da mochila")
+	assert_eq(fridge.storage().count_of(&"leite"), 1, "e volta para a geladeira")
+	assert_true(menu.feedback_text().begins_with("Guardou:"), "a tela diz o que guardou")
+	menu.close_menu()
+	fridge.interact(level.player)
+	assert_eq(fridge.storage().count_of(&"ovo"), 0, "abrir de novo não cria mais ovos")
+	assert_eq(fridge.storage().count_of(&"leite"), 1, "só tem o que foi guardado")
+	menu.close_menu()
+	# Voltar ao apartamento (outra cena, a mesma história): o que foi guardado continua lá,
+	# e a geladeira da tarde, que é empurrável, é o mesmo armazém.
 	level.queue_free()
 	await frames(1)
 	var again := open_level(APARTMENT)
 	await frames(1)
 	var same_fridge := again.get_node("Pontos/Geladeira") as SupplyCache
-	assert_true(same_fridge.is_empty(), "a geladeira continua vazia")
+	assert_eq(same_fridge.storage().count_of(&"leite"), 1, "o leite continua guardado")
+	again.queue_free()
+	await frames(1)
+	var afternoon := open_level(AFTERNOON_HOME)
+	await frames(1)
+	var pushable_fridge := afternoon.get_node("Moveis/Geladeira/Armazem") as SupplyCache
+	assert_eq(pushable_fridge.storage().count_of(&"leite"), 1, "e de tarde também")
+	assert_eq(pushable_fridge.storage().count_of(&"ovo"), 0, "sem estoque novo")
+
+
+func test_the_storage_screen_moves_stacks_with_the_controls() -> void:
+	var level := open_level(APARTMENT)
+	await frames(1)
+	var cupboard := level.get_node("Pontos/Armario") as SupplyCache
+	var menu := level.menus.storage
+	var backpack := level.player.survivor.backpack
+	cupboard.interact(level.player)
+	assert_eq(menu.title_text(), "Armário", "o armário também é um armazém")
+	var list := menu.list()
+	assert_eq(list.selected_id(), StorageMenu.TAKE_ALL, "abre em Pegar tudo")
+	assert_false(list.item_at(1).enabled, "o título da seção não é escolhível")
+	list.select_id(&"dentro_0")
+	var first := cupboard.storage().stack_at(0).item.id
+	menu.call("_activate", list.selected_id())
+	assert_true(backpack.count_of(first) > 0, "confirmar numa linha de dentro pega a pilha")
+	assert_eq(list.selected_id(), &"dentro_1", "e a marca fica na linha de baixo")
+	var water_pan := ItemCatalog.find(&"panela")
+	backpack.add(water_pan, 1, 2)
+	var pan_slot := _slot_of(backpack, &"panela")
+	menu.call("_activate", StringName(StorageMenu.BACKPACK_PREFIX + str(pan_slot)))
+	var box := cupboard.storage()
+	var stored_slot := _slot_of(box, &"panela")
+	assert_true(stored_slot >= 0, "confirmar numa linha da mochila guarda")
+	assert_eq(box.stack_at(stored_slot).water_left, 2, "a panela guarda a água que tinha")
+	backpack.add(water_pan, Backpack.SLOTS, 0)
+	assert_eq(menu.take(_slot_of(box, &"panela")), 0, "com a mochila cheia, nada vem")
+	assert_eq(menu.feedback_text(), StorageMenu.FULL_BACKPACK, "e a tela avisa")
+	assert_eq(_slot_of(box, &"panela"), stored_slot, "a panela fica no armário")
+	await frames(2)
+	await tap(MenuInput.BACK)
+	await frames(2)
+	assert_false(menu.is_open(), "voltar fecha a tela")
+
+
+# O espaço da primeira pilha do item `item_id` em `box`, ou -1.
+func _slot_of(box: Backpack, item_id: StringName) -> int:
+	for slot: int in Backpack.SLOTS:
+		var stack := box.stack_at(slot)
+		if stack != null and stack.item.id == item_id:
+			return slot
+	return -1
 
 
 func test_travel_takes_the_group_as_it_is_to_the_entry() -> void:

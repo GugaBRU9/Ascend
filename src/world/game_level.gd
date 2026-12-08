@@ -344,7 +344,9 @@ func _wire_piece(node: Node) -> void:
 	elif node is Workbench:
 		(node as Workbench).interacted.connect(func(_by: Player) -> void: menus.open_socket())
 	elif node is SupplyCache:
-		(node as SupplyCache).item_field = items
+		var cache := node as SupplyCache
+		cache.item_field = items
+		cache.storage_requested.connect(menus.open_storage)
 	elif node is WaterTap:
 		(node as WaterTap).party = party
 	elif node is Exit:

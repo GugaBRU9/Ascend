@@ -1,8 +1,9 @@
 class_name StoryState
 extends RefCounted
 ## O que a história guarda sobre o jogador (RF14.4, RF02.1 e CP05): as escolhas feitas, os
-## marcos alcançados, a confiança de cada companheiro, os lugares visitados (aba Mapa) e as
-## pessoas conhecidas (aba Diário, RF13).
+## marcos alcançados, a confiança de cada companheiro, os lugares visitados (aba Mapa), as
+## pessoas conhecidas (aba Diário, RF13) e o que foi guardado nos armazéns do cenário (a
+## geladeira e o armário de casa), que valem em todas as versões do lugar.
 ##
 ## Regra pura, sem nó. A confiança é um número inteiro que nunca aparece na tela: as falas
 ## e as opções mudam conforme o nível dela (baixa, neutra ou alta). `to_dict` e `from_dict`
@@ -17,6 +18,9 @@ const TRUST_MAX: int = 5
 const MAX_DISCOVERY_LENGTH: int = 120
 ## Tamanho máximo do nome de um lugar ou de uma pessoa guardado na história.
 const MAX_NAME_LENGTH: int = 48
+## Limites dos armazéns lidos de um save: quantos e o tamanho do `id` de cada um.
+const MAX_STORAGES: int = 32
+const MAX_STORAGE_ID_LENGTH: int = 64
 ## A confiança é baixa até este valor e alta a partir de `TRUST_HIGH_FROM`.
 const TRUST_LOW_UNTIL: int = -2
 const TRUST_HIGH_FROM: int = 2
@@ -35,6 +39,8 @@ var _discoveries: Dictionary = {}
 # Os lugares visitados e as pessoas conhecidas: o `id` de cada um e o nome, na ordem.
 var _places: Dictionary = {}
 var _people: Dictionary = {}
+# Os armazéns do cenário: o `id` de cada um e o que ele guarda (uma `Backpack`).
+var _storages: Dictionary = {}
 
 
 ## Marca um marco da história (por exemplo, "professor_resgatado").
@@ -136,6 +142,17 @@ func people() -> PackedStringArray:
 	return _names_of(_people)
 
 
+## O que o armazém `storage_id` guarda. Criado vazio na primeira vez; mudar o que ele
+## guarda avisa `changed`, para o salvamento e para quem acompanha a história.
+func storage(storage_id: StringName) -> Backpack:
+	if _storages.has(storage_id):
+		return _storages[storage_id] as Backpack
+	var box := Backpack.new()
+	box.changed.connect(changed.emit)
+	_storages[storage_id] = box
+	return box
+
+
 ## Copia o estado para um dicionário só com tipos simples, pronto para virar JSON.
 func to_dict() -> Dictionary:
 	var flags: Array[String] = []
@@ -152,6 +169,7 @@ func to_dict() -> Dictionary:
 		"discoveries": _records_to_list(_discoveries),
 		"places": _records_to_list(_places),
 		"people": _records_to_list(_people),
+		"storages": _storages_to_dict(),
 	}
 
 
@@ -198,7 +216,34 @@ static func from_dict(
 	# Saves de antes dos lugares e das pessoas não têm essas listas: ficam vazias.
 	_read_records(data, "places", problems, state._places, MAX_NAME_LENGTH)
 	_read_records(data, "people", problems, state._people, MAX_NAME_LENGTH)
+	state._read_storages(data.get("storages", {}), problems)
 	return state
+
+
+func _storages_to_dict() -> Dictionary:
+	var result := {}
+	for storage_id: StringName in _storages:
+		var box := _storages[storage_id] as Backpack
+		if not box.is_empty():
+			result[String(storage_id)] = box.to_list()
+	return result
+
+
+# Saves de antes dos armazéns não têm a chave: ficam todos vazios. Um `id` inválido ou um
+# armazém a mais é ignorado e listado em `problems`.
+func _read_storages(data: Variant, problems: PackedStringArray) -> void:
+	if not data is Dictionary:
+		problems.append("'storages' não é um dicionário")
+		return
+	for key: Variant in data as Dictionary:
+		var valid_id := key is String and not (key as String).is_empty()
+		if not valid_id or (key as String).length() > MAX_STORAGE_ID_LENGTH:
+			problems.append("armazém com nome inválido ignorado")
+			continue
+		if _storages.size() >= MAX_STORAGES:
+			problems.append("armazéns a mais ignorados")
+			return
+		storage(StringName(key as String)).restore((data as Dictionary)[key], problems)
 
 
 static func _is_choice_entry(entry: Variant) -> bool:

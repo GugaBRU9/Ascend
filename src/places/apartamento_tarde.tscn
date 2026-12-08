@@ -238,6 +238,14 @@ size_px = Vector2(32, 44.8)
 color = Color(0.7882, 0.8039, 0.8235, 1)
 outline = Color(0.9098, 0.902, 0.8902, 1)
 
+[node name="Armazem" type="Area2D" parent="Moveis/Geladeira"]
+script = ExtResource("10_supply_cache")
+position = Vector2(-14.4, 0)
+prompt = "Abrir a geladeira"
+uses = 0
+storage_id = &"casa_geladeira"
+display_name = "Geladeira"
+
 [node name="Pontos" type="Node2D" parent="."]
 
 [node name="Cama" type="Node2D" parent="Pontos"]
@@ -295,14 +303,15 @@ enabled = false
 [node name="Panelas" type="Area2D" parent="Pontos"]
 script = ExtResource("10_supply_cache")
 position = Vector2(409.6, 19.2)
-prompt = "Pegar as panelas"
+prompt = "Abrir o armário"
 item_ids = PackedStringArray("panela")
 counts = PackedInt32Array(2)
 empty_containers = true
-comment = "Duas panelas."
-empty_comment = "Já peguei."
+comment = "Duas panelas no armário."
 uses = 1
 emptied_flag = &"panelas_pegas"
+storage_id = &"casa_armario"
+display_name = "Armário"
 enabled = false
 
 [node name="Balde" type="Area2D" parent="Pontos"]

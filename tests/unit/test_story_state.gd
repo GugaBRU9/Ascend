@@ -156,3 +156,45 @@ func test_places_and_people_are_kept_once_and_saved() -> void:
 	var bad := PackedStringArray()
 	StoryState.from_dict({"places": "x", "people": [{"id": ""}, 3]}, bad)
 	assert_eq(bad.size(), 3, "lista com tipo errado e entradas inválidas viram problemas")
+
+
+func test_storages_keep_what_was_put_in_and_are_saved() -> void:
+	var fridge := _state.storage(&"casa_geladeira")
+	assert_true(fridge == _state.storage(&"casa_geladeira"), "o mesmo id é o mesmo armazém")
+	assert_true(fridge.is_empty(), "começa vazio")
+	var news := [0]
+	_state.changed.connect(func() -> void: news[0] += 1)
+	fridge.add(ItemCatalog.find(&"ovo"), 2)
+	fridge.add(ItemCatalog.find(&"panela"), 1, 2)
+	assert_true(news[0] > 0, "guardar avisa a história, para o salvamento")
+	_state.storage(&"casa_armario")
+	var problems := PackedStringArray()
+	var text := JSON.stringify(_state.to_dict())
+	var loaded := StoryState.from_dict(JSON.parse_string(text) as Dictionary, problems)
+	assert_eq(problems.size(), 0, "volta sem problemas")
+	var box := loaded.storage(&"casa_geladeira")
+	assert_eq(box.count_of(&"ovo"), 2, "com os ovos")
+	assert_eq(box.count_of(&"panela"), 1, "e a panela")
+	var pan_slot := 1 if box.stack_at(1) != null else 0
+	assert_eq(box.stack_at(pan_slot).water_left, 2, "com a água que tinha")
+	assert_false(text.contains("casa_armario"), "armazém vazio não vai para o save")
+	var old := StoryState.from_dict({"flags": []}, problems)
+	assert_eq(problems.size(), 0, "um save de antes dos armazéns carrega sem problema")
+	assert_true(old.storage(&"casa_geladeira").is_empty(), "com tudo vazio")
+
+
+func test_bad_storages_in_a_save_are_ignored() -> void:
+	var bad := PackedStringArray()
+	StoryState.from_dict({"storages": "x"}, bad)
+	assert_eq(bad.size(), 1, "armazéns que não são um dicionário viram problema")
+	bad.clear()
+	var long_id := "a".repeat(StoryState.MAX_STORAGE_ID_LENGTH + 1)
+	var loaded := StoryState.from_dict({"storages": {"": [], long_id: [], "ok": "x"}}, bad)
+	assert_eq(bad.size(), 3, "nome vazio, nome longo demais e conteúdo errado")
+	assert_true(loaded.storage(&"ok").is_empty(), "o conteúdo errado vira armazém vazio")
+	var many := {}
+	for index: int in StoryState.MAX_STORAGES + 3:
+		many["armazem_%d" % index] = []
+	bad.clear()
+	StoryState.from_dict({"storages": many}, bad)
+	assert_eq(bad.size(), 1, "armazéns a mais são ignorados de uma vez")

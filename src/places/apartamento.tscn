@@ -266,9 +266,10 @@ prompt = "Abrir a geladeira"
 item_ids = PackedStringArray("ovo", "manteiga", "leite")
 counts = PackedInt32Array(2, 1, 1)
 comment = "Dois ovos, manteiga e um resto de leite. Dá pra fazer alguma coisa."
-empty_comment = "Só sobrou a luz da geladeira."
 uses = 1
 emptied_flag = &"geladeira_vazia"
+storage_id = &"casa_geladeira"
+display_name = "Geladeira"
 
 [node name="Armario" type="Area2D" parent="Pontos"]
 script = ExtResource("8_supply_cache")
@@ -277,9 +278,10 @@ prompt = "Abrir o armário"
 item_ids = PackedStringArray("pao", "frigideira", "pote_cafe")
 counts = PackedInt32Array(2, 1, 1)
 comment = "Pão, frigideira... e o pote de café."
-empty_comment = "Não tem mais nada no armário."
 uses = 1
 emptied_flag = &"armario_vazio"
+storage_id = &"casa_armario"
+display_name = "Armário"
 
 [node name="Entradas" type="Node2D" parent="."]
 
