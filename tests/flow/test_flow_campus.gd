@@ -13,7 +13,7 @@ const COLLAPSE_SCRIPT: GDScript = preload("res://src/places/instituto_queda.gd")
 const EXAM_SCRIPT: GDScript = preload("res://src/places/sala_de_prova.gd")
 ## O resgate inteiro (escurecer, o resultado, o primeiro infectado), em passos, com folga.
 const RESCUE_FRAMES: int = 720
-## Sentar (o Caio aponta a Lia, ela sai, o professor fala) e os sinais antes do clarão.
+## Sentar (o Caio diz quem é a Lia, o professor manda virar) e os sinais antes do clarão.
 const SIT_FRAMES: int = 960
 const OMENS_FRAMES: int = 900
 ## A Lia manda cobrir o nariz, diz a regra, e a moça vira.
@@ -49,33 +49,60 @@ func test_caio_joins_after_the_coffee_and_guides_to_the_stairs() -> void:
 	assert_true(level.guide_call().calls() >= 1, "longe do caminho, o guia chama")
 
 
-func test_sitting_sends_lia_away_and_the_exam_turns() -> void:
+func test_the_exam_is_one_step_at_a_time() -> void:
 	Story.state.set_flag(&"grupo_caio")
 	var level := open_level(EXAM_ROOM)
 	await frames(1)
 	var caio := level.party.member(&"caio")
 	assert_true(caio != null and caio.is_guiding(), "o Caio vai para a carteira dele")
 	var desk := level.piece("MinhaCarteira") as Interactable
+	var abel := level.piece("Abel") as Npc
+	var lia := level.piece("Lia") as Npc
+	assert_eq(level.step(), EXAM_SCRIPT.Step.GREET, "primeiro, pegar a prova")
+	assert_false(desk.enabled, "a carteira ainda não chama")
+	assert_eq(abel.prompt, "Pegar a prova", "o professor diz o que se faz com ele")
+	abel.talked.emit(level.player)
+	assert_true(level.dialogue_box.is_open(), "o professor fala na caixa, uma fala por vez")
+	await finish_dialogue(level, -1)
+	await frames(2)
+	assert_true(Story.state.has_met(&"abel"), "o professor fica conhecido")
+	assert_true(Story.state.has_met(&"lia"), "e a Lia também")
+	assert_true(level.cutscene.has_control(), "o controle volta enquanto a Lia sai")
+	assert_eq(level.step(), EXAM_SCRIPT.Step.SIT, "agora, sentar")
+	assert_true((level.piece("Porta") as Exit).locked, "a porta da sala fecha")
+	await frames(240)
+	assert_false(lia.visible, "a Lia vai para o laboratório")
 	desk.interact(level.player)
 	assert_false(level.cutscene.has_control(), "sentar tira o controle por um instante")
-	var lia := level.piece("Lia") as Npc
-	await frames(60)
-	assert_true(_has_bubble(caio), "o Caio apresenta a Lia")
-	await frames(SIT_FRAMES)
-	assert_false(lia.visible, "a Lia sai para buscar a segunda via")
+	var most := await _most_bubbles_until(level, EXAM_SCRIPT.Step.TURN, SIT_FRAMES)
+	assert_eq(most, 1, "uma fala por vez ao sentar")
 	assert_true(level.cutscene.has_control(), "o controle volta")
-	assert_eq(level.step(), EXAM_SCRIPT.Step.TURN, "a prova está virada para baixo")
-	assert_true((level.piece("Porta") as Exit).locked, "e a porta da sala fecha")
 	desk.interact(level.player)
 	assert_false(level.cutscene.has_control(), "virar começa os sinais, sem controle")
 	assert_true(desk.prompt != "Responder", "ainda não dá para responder")
-	await frames(OMENS_FRAMES)
-	assert_true(Story.state.has_flag(&"viu_os_sinais"), "os celulares, a luz e o tremor")
+	most = await _most_bubbles_until(level, EXAM_SCRIPT.Step.ANSWER, OMENS_FRAMES)
+	assert_eq(most, 1, "uma fala por vez nos sinais")
+	assert_true(Story.state.has_flag(&"viu_os_sinais"), "o alerta, a luz e o tremor")
 	var light := level.piece("Luz") as CanvasModulate
 	assert_true(light.color.b < 0.8, "a luz da sala muda de cor")
 	assert_true(level.cutscene.has_control(), "depois dos sinais, o controle volta")
-	assert_eq(level.step(), EXAM_SCRIPT.Step.ANSWER, "falta responder")
 	assert_eq(desk.prompt, "Responder", "com o aviso certo")
+	assert_eq(Story.objective.text, "Responda a questão 1.", "e o objetivo diz isso")
+
+
+func test_a_saved_exam_resumes_at_the_same_step() -> void:
+	Story.state.set_flag(&"grupo_caio")
+	Story.state.set_flag(&"pegou_a_prova")
+	var level := open_level(EXAM_ROOM)
+	await frames(1)
+	assert_eq(level.step(), EXAM_SCRIPT.Step.SIT, "quem já pegou a prova senta")
+	assert_false((level.piece("Lia") as Npc).visible, "e a Lia já saiu")
+	level.queue_free()
+	await frames(2)
+	Story.state.set_flag(&"sentou_na_prova")
+	level = open_level(EXAM_ROOM)
+	await frames(1)
+	assert_eq(level.step(), EXAM_SCRIPT.Step.TURN, "quem já sentou vira a prova")
 
 
 func test_the_fall_asks_who_to_help_with_an_explicit_choice() -> void:
@@ -345,6 +372,22 @@ func _walk_right_through_the_door(level: GameLevel) -> void:
 			press(InputScheme.MOVE_RIGHT)
 	release_all()
 	await frames(5)
+
+
+# Espera a cena chegar ao passo `target` e devolve o maior número de balões vistos juntos
+# na tela até lá.
+func _most_bubbles_until(level: GameLevel, target: int, limit: int) -> int:
+	var most := 0
+	for _frame: int in limit:
+		var shown := 0
+		for node: Node in level.find_children("*", "SpeechBubble", true, false):
+			if (node as CanvasItem).visible:
+				shown += 1
+		most = maxi(most, shown)
+		if level.step() == target:
+			break
+		await frames(1)
+	return most
 
 
 func _has_bubble(node: Node) -> bool:

@@ -177,7 +177,8 @@ position = Vector2(224, 64)
 npc_id = &"abel"
 display_name = "Abel"
 color = Color(0.6275, 0.549, 0.4235, 1)
-dialogue = "abel_bom_dia"
+dialogue = "abel_prova"
+prompt = "Pegar a prova"
 
 [node name="Lia" type="Node2D" parent="Gente"]
 script = ExtResource("4_npc")
