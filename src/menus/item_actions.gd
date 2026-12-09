@@ -110,8 +110,8 @@ func _drop(stack: ItemStack, owner: int, slot: int) -> String:
 	return "%s no chão" % item.display_name
 
 
-# Comer devolve um pouco de vida ao protagonista (meal_heal), gasta uma unidade e marca a
-# história. Quem come é o protagonista, de qualquer mochila do grupo.
+# Comer devolve um pouco de vida ao protagonista, aos poucos (meal_heal), gasta uma
+# unidade e marca a história. Quem come é o protagonista, de qualquer mochila do grupo.
 func _eat(stack: ItemStack, owner: int, slot: int) -> String:
 	if not stack.item.edible:
 		return ""
@@ -122,9 +122,9 @@ func _eat(stack: ItemStack, owner: int, slot: int) -> String:
 		story.set_flag(ATE_FLAG)
 	var healed := 0.0
 	if not group.is_empty() and group[0].health != null:
-		healed = group[0].health.heal(food.meal_heal)
+		healed = group[0].health.heal_slowly(food.meal_heal)
 	if healed >= 1.0:
-		return "Comi: %s (+%d de vida)" % [food.display_name.to_lower(), roundi(healed)]
+		return "Comi: %s (+%d de vida, aos poucos)" % [food.display_name.to_lower(), roundi(healed)]
 	return "Comi: %s" % food.display_name.to_lower()
 
 

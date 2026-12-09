@@ -74,3 +74,26 @@ func test_bonus_max_health_raises_both() -> void:
 	assert_almost(_health.current, 90.0, "e a atual só é cortada se passar da máxima")
 	_health.bonus_max_health = -50.0
 	assert_almost(_health.bonus_max_health, 0.0, "bônus negativo vira zero")
+
+
+func test_food_heals_slowly_and_stops_at_the_maximum() -> void:
+	var health := HealthModel.new(100.0)
+	health.damage(30.0)
+	assert_eq(health.heal_slowly(25.0), 25.0, "cabe toda a dose")
+	assert_eq(health.heal_slowly(25.0), 5.0, "a segunda só até a máxima, contando a primeira")
+	assert_eq(health.current, 70.0, "nada entra na hora")
+	health.tick(HealthModel.DIGEST_SECONDS / 2.0)
+	assert_almost(health.current, 85.0, "metade do tempo, metade da cura", 0.01)
+	health.tick(HealthModel.DIGEST_SECONDS * 2.0)
+	assert_eq(health.current, 100.0, "no fim, a vida cheia")
+	assert_eq(health.digesting(), 0.0, "e nada mais para entrar")
+
+
+func test_food_does_not_heal_the_dead() -> void:
+	var health := HealthModel.new(50.0)
+	health.heal_slowly(10.0)
+	health.damage(50.0)
+	health.damage(10.0)
+	assert_eq(health.tick(1.0), 0.0, "quem morreu não cura")
+	assert_eq(health.digesting(), 0.0, "e perde o resto")
+	assert_eq(health.heal_slowly(10.0), 0.0, "nem começa a curar")

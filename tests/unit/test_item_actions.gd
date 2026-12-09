@@ -114,9 +114,15 @@ func test_eating_heals_a_little_and_a_dish_heals_more() -> void:
 	assert_true(_ids().has("comer"), "um prato pode ser comido")
 	assert_false(_ids().has("usar_0"), "mas não é usado em alguém")
 	assert_eq(
-		_actions.run(ItemActions.EAT, 1, 0), "Comi: ovo frito (+20 de vida)", "o protagonista come"
+		_actions.run(ItemActions.EAT, 1, 0),
+		"Comi: ovo frito (+20 de vida, aos poucos)",
+		"o protagonista come"
 	)
 	assert_eq(_caio.backpack.count_of(&"ovo_frito"), 1, "uma unidade foi gasta")
+	assert_eq(_you.health.current, 80.0, "a comida não cura na hora")
+	_you.health.tick(HealthModel.DIGEST_SECONDS / 2.0)
+	assert_almost(_you.health.current, 90.0, "cura aos poucos", 0.01)
+	_you.health.tick(HealthModel.DIGEST_SECONDS)
 	assert_eq(_you.health.current, 100.0, "um prato feito devolve até 25 de vida")
 	assert_true(state.has_flag(ItemActions.ATE_FLAG), "a história lembra")
 	_you.backpack.add(ItemCatalog.find(&"ovo"))
@@ -128,6 +134,7 @@ func test_eating_heals_a_little_and_a_dish_heals_more() -> void:
 	_actions.fill(_list, 0, 0)
 	assert_true(_ids().has("comer"), "pão puro dá para comer")
 	_actions.run(ItemActions.EAT, 0, 0)
+	_you.health.tick(HealthModel.DIGEST_SECONDS)
 	assert_eq(_you.health.current, 80.0, "mas devolve menos que um prato (10)")
 	var dish := ItemCatalog.find(&"pao_com_manteiga")
 	var bread := ItemCatalog.find(&"pao")

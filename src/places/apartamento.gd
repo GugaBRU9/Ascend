@@ -154,7 +154,7 @@ func _on_bread(by: Player) -> void:
 		return
 	var bread := ItemCatalog.find(BREAD_ID)
 	if bread != null:
-		player.survivor.health.heal(bread.meal_heal)
+		player.survivor.health.heal_slowly(bread.meal_heal)
 	remove_piece(piece("Pao"))
 	SpeechBubble.say_on(by, BREAD_LINE)
 	Story.state.set_flag(ATE_FLAG)

@@ -127,7 +127,11 @@ func test_the_phone_then_the_bread_unlock_the_door() -> void:
 	assert_true(Story.state.has_flag(ItemActions.ATE_FLAG), "comer o pão marca que comeu")
 	var bread := ItemCatalog.find(&"pao")
 	assert_almost(
-		level.player.survivor.health.current, hurt + bread.meal_heal, "o pão cura o dele", 0.01
+		level.player.survivor.health.digesting(), bread.meal_heal, "o pão começa a curar", 0.01
+	)
+	await frames(roundi(HealthModel.DIGEST_SECONDS * 60.0) + 10)
+	assert_almost(
+		level.player.survivor.health.current, hurt + bread.meal_heal, "o pão cura aos poucos", 0.01
 	)
 	assert_true(level.piece("Pao") == null, "o pão sai da mesa")
 	assert_true(door.is_open(), "comeu: a porta libera")

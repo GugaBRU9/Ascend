@@ -195,6 +195,7 @@ func _physics_process(delta: float) -> void:
 		_freeze_frames -= 1
 		return
 	_grace_left = maxf(_grace_left - delta, 0.0)
+	health.tick(delta)
 	_tick_gear(delta)
 	abilities.tick(delta)
 	var stick := Vector2.ZERO
