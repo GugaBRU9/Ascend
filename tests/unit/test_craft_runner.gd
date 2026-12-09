@@ -100,6 +100,17 @@ func test_items_not_in_the_group_are_refused() -> void:
 	assert_eq(outcome.line, "Não tenho mais leite.", "e o protagonista diz o que falta")
 
 
+func test_a_tool_left_on_the_station_counts() -> void:
+	_you.backpack.add(_item(&"ovo"))
+	var selection: Array[ItemData] = [_item(&"ovo")]
+	var group: Array[Survivor] = [_you, _caio]
+	var without := CraftRunner.craft(_book, &"fogao", true, selection, group, _state)
+	assert_eq(without.kind, CraftOutcome.Kind.NEEDS_TOOL, "sem frigideira no grupo, falta ela")
+	var at_home := CraftRunner.craft(_book, &"fogao", true, selection, group, _state, true)
+	assert_true(at_home.is_made(), "a frigideira em cima do fogão de casa vale")
+	assert_eq(_you.backpack.count_of(&"ovo_frito"), 1, "e o ovo frito sai")
+
+
 func _craft(station: StringName, tutorial: bool, ids: Array) -> CraftOutcome:
 	var selection: Array[ItemData] = []
 	for id: Variant in ids:

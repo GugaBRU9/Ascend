@@ -1,4 +1,4 @@
-[gd_scene load_steps=15 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://src/places/apartamento_tarde.gd" id="1_apartamento_"]
 [ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
@@ -14,6 +14,7 @@
 [ext_resource type="Script" path="res://src/world/barricade.gd" id="12_barricade"]
 [ext_resource type="Script" path="res://src/world/entry_point.gd" id="13_entry_point"]
 [ext_resource type="Script" path="res://src/world/world_label.gd" id="14_world_label"]
+[ext_resource type="Script" path="res://src/survival/rest_point.gd" id="15_rest_point"]
 
 [node name="ApartamentoTarde" type="Node2D"]
 script = ExtResource("1_apartamento_")
@@ -242,7 +243,10 @@ outline = Color(0.9098, 0.902, 0.8902, 1)
 script = ExtResource("10_supply_cache")
 position = Vector2(-14.4, 0)
 prompt = "Abrir a geladeira"
-uses = 0
+item_ids = PackedStringArray("pao", "manteiga", "ovo", "leite")
+counts = PackedInt32Array(2, 1, 3, 1)
+comment = "Ainda está fria. Pão de forma, manteiga, ovos e leite."
+emptied_flag = &"geladeira_abastecida"
 storage_id = &"casa_geladeira"
 display_name = "Geladeira"
 
@@ -269,11 +273,12 @@ script = ExtResource("6_point_of_int")
 position = Vector2(20.8, 240)
 comment = "Presente da Ana. Ela adorava arte... Como será que ela tá?"
 
-[node name="Fogao" type="Node2D" parent="Pontos"]
-script = ExtResource("6_point_of_int")
+[node name="Fogao" type="Area2D" parent="Pontos"]
+script = ExtResource("7_craft_statio")
 position = Vector2(492.8, 128)
-prompt = "Usar o fogão"
-comment = "Sem luz, sem gás, sem chance."
+prompt = "Acender o fogão"
+station_id = &"fogao"
+has_tool = true
 
 [node name="Balcao" type="Area2D" parent="Pontos"]
 script = ExtResource("7_craft_statio")
@@ -340,23 +345,19 @@ uses = 1
 emptied_flag = &"panela_de_pressao_pega"
 enabled = false
 
-[node name="Sobras" type="Area2D" parent="Pontos"]
-script = ExtResource("10_supply_cache")
+[node name="Casa" type="Area2D" parent="Pontos"]
+script = ExtResource("15_rest_point")
 position = Vector2(374.4, 256)
-prompt = "Ver as sobras"
-item_ids = PackedStringArray("pao", "manteiga")
-counts = PackedInt32Array(4, 4)
-comment = "O pão que sobrou da manhã e o resto da manteiga."
-empty_comment = "Acabou."
-uses = 1
-emptied_flag = &"sobras_pegas"
+point_id = &"casa"
+display_name = "Casa"
+pantry_ids = Array[StringName]([&"casa_agua", &"casa_geladeira", &"casa_armario"])
 enabled = false
 
 [node name="Gaveta" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
 position = Vector2(374.4, 176)
 prompt = "Abrir a gaveta"
-comment = "Velas de aniversário, com os números 2 e 1. É o que tem."
+comment = "Velas de aniversário, com os números 2 e 1, e uma caixa de fósforos. É o que tem."
 
 [node name="PiaDoBanheiro" type="Area2D" parent="Pontos"]
 script = ExtResource("9_interactable")
@@ -374,13 +375,13 @@ enabled = false
 script = ExtResource("6_point_of_int")
 position = Vector2(134.4, 334.4)
 prompt = "Olhar o relógio"
-comment = "Parado em 10h02. Dez e quatro, na verdade. Ele sempre atrasou dois minutos."
+comment = "Parado em 10h00. Dez e dois, na verdade. Ele sempre atrasou dois minutos."
 
 [node name="TV" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
 position = Vector2(88, 185.6)
 prompt = "Ver a TV"
-comment = "Sem sinal. Só o chiado."
+comment = "Tela preta. Sem luz, sem nada."
 
 [node name="PortaDeSaida" type="Area2D" parent="Pontos"]
 script = ExtResource("11_exit")

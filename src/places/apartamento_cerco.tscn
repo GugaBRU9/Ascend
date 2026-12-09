@@ -249,7 +249,7 @@ display_name = "Geladeira"
 [node name="Cama" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
 position = Vector2(35.2, 48)
-comment = "Hoje de manhã eu estava dormindo aqui."
+comment = "Ontem de manhã eu acordei aqui. Parece outra vida."
 
 [node name="Mesa" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
@@ -271,7 +271,7 @@ comment = "Presente da Ana. Ela adorava arte... Como será que ela tá?"
 script = ExtResource("6_point_of_int")
 position = Vector2(492.8, 128)
 prompt = "Usar o fogão"
-comment = "Sem luz, sem gás, sem chance."
+comment = "O botijão acabou no jantar de ontem."
 
 [node name="Balcao" type="Area2D" parent="Pontos"]
 script = ExtResource("7_craft_statio")
@@ -295,13 +295,13 @@ comment = "Lá embaixo, o portão do prédio. Por enquanto, de pé."
 script = ExtResource("6_point_of_int")
 position = Vector2(134.4, 334.4)
 prompt = "Olhar o relógio"
-comment = "Parado em 10h02."
+comment = "Parado em 10h00."
 
 [node name="TV" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")
 position = Vector2(88, 185.6)
 prompt = "Ver a TV"
-comment = "Sem sinal. Só o chiado."
+comment = "Tela preta. Sem luz, sem nada."
 
 [node name="PiaDaCozinha" type="Node2D" parent="Pontos"]
 script = ExtResource("6_point_of_int")

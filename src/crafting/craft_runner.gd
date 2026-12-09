@@ -13,14 +13,16 @@ const ARROW: String = " → "
 
 
 ## Tenta juntar `selection` na estação `station_id` do livro `book`. `group` são as fichas
-## do grupo, o protagonista primeiro. O(r·k! + g·n), com g pessoas e n espaços.
+## do grupo, o protagonista primeiro. `tool_at_station` diz que a ferramenta já está na
+## estação (a frigideira no fogão de casa). O(r·k! + g·n), com g pessoas e n espaços.
 static func craft(
 	book: CraftBook,
 	station_id: StringName,
 	tutorial: bool,
 	selection: Array[ItemData],
 	group: Array[Survivor],
-	state: StoryState
+	state: StoryState,
+	tool_at_station: bool = false
 ) -> CraftOutcome:
 	for item: ItemData in selection:
 		if _group_count(item.id, group) <= 0:
@@ -28,7 +30,11 @@ static func craft(
 			missing.line = MISSING_LINE % item.display_name.to_lower()
 			return missing
 	var info := book.station(station_id)
-	var tool_available := info != null and info.needs_tool() and _group_count(info.tool, group) > 0
+	var tool_available := (
+		info != null
+		and info.needs_tool()
+		and (tool_at_station or _group_count(info.tool, group) > 0)
+	)
 	var outcome := book.evaluate(station_id, selection, tool_available)
 	if outcome.rule != null and not String(outcome.rule.flag).is_empty() and state != null:
 		state.set_flag(outcome.rule.flag)

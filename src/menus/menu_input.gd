@@ -94,15 +94,24 @@ static func any_just_pressed(actions: Array[StringName]) -> bool:
 	return false
 
 
+## `template` com dois `%s`: o botão de escolher (cima e baixo) e o de confirmar, no
+## dispositivo em uso. As dicas da primeira vez nas telas usam isto.
+static func first_time_tip(template: String, gamepad: bool) -> String:
+	return template % [_move_label(gamepad), "A" if gamepad else "Enter"]
+
+
 ## Rodapé com os botões do menu, no dispositivo em uso (UI08). `extra` entra no meio, para
 ## os botões que só valem numa tela.
 static func hint(gamepad: bool, extra: String = "") -> String:
-	var up_label := InputPrompts.label(InputScheme.MOVE_UP, gamepad)
-	var down_label := InputPrompts.label(InputScheme.MOVE_DOWN, gamepad)
-	var move := up_label if up_label == down_label else "%s / %s" % [up_label, down_label]
-	var parts := PackedStringArray(["[%s] escolher" % move])
+	var parts := PackedStringArray(["[%s] escolher" % _move_label(gamepad)])
 	if not extra.is_empty():
 		parts.append(extra)
 	parts.append("[%s] confirmar" % ("A" if gamepad else "Enter"))
 	parts.append("[%s] voltar" % ("B" if gamepad else "Esc"))
 	return "   ".join(parts)
+
+
+static func _move_label(gamepad: bool) -> String:
+	var up_label := InputPrompts.label(InputScheme.MOVE_UP, gamepad)
+	var down_label := InputPrompts.label(InputScheme.MOVE_DOWN, gamepad)
+	return up_label if up_label == down_label else "%s / %s" % [up_label, down_label]

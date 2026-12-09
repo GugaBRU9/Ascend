@@ -217,6 +217,10 @@ func _after_rescue(fresh: bool) -> void:
 	_rescue = Rescue.ABEL if Story.state.has_flag(RESCUED_ABEL_FLAG) else Rescue.LIA
 	var lia := join_party(LIA)
 	var caio := party.member(CAIO)
+	# A maçaneta quente do laboratório queimou as mãos dela: uma ferida de verdade, que a
+	# pomada da farmácia trata.
+	if lia != null and LiaBurn.apply(lia.survivor, Story.state):
+		Notices.post(Injury.notice(lia.survivor.display_name, Injury.Kind.BURN))
 	if fresh:
 		_place(player, REGROUP_SPOTS[0])
 		_place(caio, REGROUP_SPOTS[1])

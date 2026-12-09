@@ -9,6 +9,9 @@ extends Interactable
 @export var station_id: StringName = &""
 ## Área de tutorial: uma combinação errada não gasta nada (CR10).
 @export var tutorial: bool = true
+## A ferramenta da estação já está nela (a frigideira em cima do fogão de casa): ninguém
+## precisa carregá-la na mochila.
+@export var has_tool: bool = false
 
 
 func book() -> CraftBook:

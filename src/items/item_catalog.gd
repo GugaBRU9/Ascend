@@ -44,6 +44,8 @@ const PATHS: Array[String] = [
 	"res://data/items/mascara_pff2.tres",
 	"res://data/items/insulina.tres",
 	"res://data/items/bateria_carro.tres",
+	"res://data/items/agua_da_pia.tres",
+	"res://data/items/agua_da_bacia.tres",
 ]
 
 static var _items: Dictionary = {}

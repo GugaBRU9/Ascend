@@ -187,18 +187,19 @@ func test_the_fridge_is_a_storage_to_take_and_put_back() -> void:
 	fridge.interact(level.player)
 	assert_true(menu.is_open(), "abrir a geladeira mostra a tela do armazém")
 	assert_eq(menu.title_text(), "Geladeira", "com o nome dela")
-	assert_true(fridge.storage().is_empty(), "de tarde, ela está vazia")
+	assert_eq(fridge.storage().count_of(&"ovo"), 3, "de tarde, ela tem a comida de casa")
+	assert_eq(fridge.storage().count_of(&"leite"), 1, "com leite")
 	var milk_slot := _slot_of(backpack, &"leite")
 	assert_eq(menu.store(milk_slot), 1, "guardar o leite")
 	assert_eq(backpack.count_of(&"leite"), 0, "ele sai da mochila")
-	assert_eq(fridge.storage().count_of(&"leite"), 1, "e entra na geladeira")
+	assert_eq(fridge.storage().count_of(&"leite"), 2, "e entra na geladeira")
 	assert_true(menu.feedback_text().begins_with("Guardou:"), "a tela diz o que guardou")
 	assert_eq(menu.store(_slot_of(backpack, &"ovo")), 2, "guardar os ovos")
-	assert_eq(menu.take_all(), 3, "pegar tudo: o leite e os dois ovos")
-	assert_eq(backpack.count_of(&"ovo"), 2, "dois ovos na mochila")
+	assert_eq(menu.take_all(), 10, "pegar tudo: pão, manteiga, ovos e leite")
+	assert_eq(backpack.count_of(&"ovo"), 5, "cinco ovos na mochila")
 	assert_true(fridge.storage().is_empty(), "a geladeira fica vazia")
 	assert_true(menu.feedback_text().begins_with("Pegou:"), "a tela diz o que pegou")
-	assert_eq(menu.store(_slot_of(backpack, &"leite")), 1, "o leite volta")
+	assert_eq(menu.store(_slot_of(backpack, &"leite")), 2, "o leite volta")
 	menu.close_menu()
 	# Voltar ao apartamento (outra cena, a mesma história): o que foi guardado continua lá.
 	level.queue_free()
@@ -206,8 +207,10 @@ func test_the_fridge_is_a_storage_to_take_and_put_back() -> void:
 	var again := open_level(AFTERNOON_HOME)
 	await frames(1)
 	var same_fridge := again.get_node("Moveis/Geladeira/Armazem") as SupplyCache
-	assert_eq(same_fridge.storage().count_of(&"leite"), 1, "o leite continua guardado")
+	same_fridge.interact(again.player)
+	assert_eq(same_fridge.storage().count_of(&"leite"), 2, "o leite continua guardado")
 	assert_eq(same_fridge.storage().count_of(&"ovo"), 0, "sem estoque novo")
+	again.menus.storage.close_menu()
 
 
 func test_the_storage_screen_moves_stacks_with_the_controls() -> void:

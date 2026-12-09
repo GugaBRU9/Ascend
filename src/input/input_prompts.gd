@@ -71,6 +71,14 @@ static func move_hint(text: String, gamepad: bool) -> String:
 	return "[%s] %s" % [keys, text] if not keys.is_empty() else text
 
 
+## Aviso de abrir o mapa: "[M] mapa" no teclado; no controle, que não tem botão só para
+## o mapa, o botão de Personagem e a aba Mapa.
+static func map_hint(text: String, gamepad: bool) -> String:
+	if label(InputScheme.MAP, gamepad).is_empty():
+		return hint(InputScheme.CHARACTER, "Personagem > Mapa: %s" % text, gamepad)
+	return hint(InputScheme.MAP, "mapa: %s" % text, gamepad)
+
+
 static func _event_label(event: InputEvent) -> String:
 	if event is InputEventKey:
 		var keycode := (event as InputEventKey).physical_keycode

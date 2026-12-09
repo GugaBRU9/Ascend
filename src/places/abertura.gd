@@ -56,6 +56,7 @@ func _start() -> void:
 
 ## O(1): conta o tempo e lê o botão de pular.
 func _process(delta: float) -> void:
+	super(delta)
 	if _done:
 		return
 	_elapsed += delta

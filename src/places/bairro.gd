@@ -12,6 +12,9 @@ extends GameLevel
 ## Os infectados voltam a cada visita (o lugar não guarda quem morreu), menos nos pontos já
 ## limpos pela história: o posto de saúde depois da insulina, o posto de gasolina depois da
 ## bateria, o mercado depois do chefe.
+##
+## No entulho espalhado pelo bairro, a mancha sente fragmentos: três para extrair, a
+## recompensa de quem explora. Um fragmento extraído não volta (a marca da história fica).
 
 const ARRIVED_MILESTONE: StringName = &"marco_bairro"
 const MAIN_START: StringName = &"missao_mercado"
@@ -93,6 +96,28 @@ const ENCOUNTERS: Array[Dictionary] = [
 		"spots": [Vector2(67.0, 45.2), Vector2(77.0, 45.2), Vector2(73.0, 42.4)],
 	},
 ]
+## Os fragmentos no entulho: a marca gravada quando ele sai do chão, o ponto (ao lado do
+## monte de entulho da cena), o tipo e o gatilho.
+const RUBBLE_FRAGMENTS: Array[Dictionary] = [
+	{
+		"flag": &"fragmento_do_entulho_1",
+		"spot": Vector2(30.0, 14.4),
+		"type": EvolutionType.Kind.VIGOR,
+		"trigger": Fragment.Trigger.PASSIVE,
+	},
+	{
+		"flag": &"fragmento_do_entulho_2",
+		"spot": Vector2(33.0, 42.7),
+		"type": EvolutionType.Kind.SPEED,
+		"trigger": Fragment.Trigger.PASSIVE,
+	},
+	{
+		"flag": &"fragmento_do_entulho_3",
+		"spot": Vector2(60.0, 35.2),
+		"type": EvolutionType.Kind.STRENGTH,
+		"trigger": Fragment.Trigger.ON_HIT,
+	},
+]
 const DOG_SPOT := Vector2(50.0, 31.0)
 const HORDE_CENTER := Vector2(46.0, 45.0)
 const HORDE_SIZE: int = 6
@@ -103,6 +128,7 @@ var _pattern: BossPattern
 var _callers: InfectedGroup = InfectedGroup.new()
 var _turned: Infected
 var _objective_queued: bool = false
+var _rubble: Array[ItemPickup] = []
 
 
 func _setup() -> void:
@@ -118,6 +144,7 @@ func _start() -> void:
 	_cast_people()
 	_migrate_key_items()
 	_populate()
+	_place_rubble_fragments()
 	if Story.state.has_flag(BOSS_MILESTONE):
 		_open_the_back()
 	else:
@@ -127,6 +154,15 @@ func _start() -> void:
 	if not Story.state.has_flag(ARRIVED_MILESTONE):
 		_arrive()
 	_refresh_objective()
+
+
+## Os fragmentos do entulho ainda no chão.
+func rubble_fragments() -> Array[ItemPickup]:
+	var left: Array[ItemPickup] = []
+	for pickup: ItemPickup in _rubble:
+		if is_instance_valid(pickup) and not pickup.is_queued_for_deletion():
+			left.append(pickup)
+	return left
 
 
 ## O chefe em jogo, ou nulo se já foi derrotado.
@@ -220,6 +256,29 @@ func _populate() -> void:
 		var data := common_infected.duplicate() as InfectedData
 		data.display_name = "Rogério"
 		_turned = enemies.spawn(data, TURNED_SPOT)
+
+
+# Cada fragmento do entulho que ainda não saiu vai para o chão, ao lado do monte.
+func _place_rubble_fragments() -> void:
+	for entry: Dictionary in RUBBLE_FRAGMENTS:
+		var flag := entry["flag"] as StringName
+		if Story.state.has_flag(flag):
+			continue
+		var fragment := Fragment.new(
+			entry["type"] as EvolutionType.Kind, entry["trigger"] as Fragment.Trigger
+		)
+		var pickup := items.place(fragment.item(), 1, entry["spot"] as Vector2)
+		if pickup == null:
+			continue
+		# Ligado depois do `ItemField`: quando este sinal chega, a extração já aconteceu.
+		pickup.collect_requested.connect(_on_rubble_extracted.bind(flag))
+		_rubble.append(pickup)
+
+
+# Extraído por inteiro (o nó sai), o fragmento não volta mais.
+func _on_rubble_extracted(pickup: ItemPickup, _by: Player, flag: StringName) -> void:
+	if pickup.is_queued_for_deletion():
+		Story.state.set_flag(flag)
 
 
 func _spawn_boss() -> void:

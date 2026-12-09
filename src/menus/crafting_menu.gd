@@ -8,6 +8,9 @@ extends MenuLayer
 ## protagonista explicando por que não deu (CR09). Um nível só (UI05). A lista rola quando
 ## não cabe.
 
+## Uma combinação deu certo na estação `station` e fez `result`.
+signal crafted(station: CraftStation, result: ItemData)
+
 const COMBINE := &"combinar"
 const ITEM_PREFIX: String = "item_"
 ## Quantos itens diferentes vão na mesma mistura.
@@ -26,6 +29,15 @@ const FULL_MIX: String = "No máximo %d coisas de cada vez."
 const DISCOVERY_NOTICE: String = "Descoberta: %s"
 ## Dito na própria tela, que cobre o canto dos avisos enquanto está aberta.
 const NEW_IN_CATALOG: String = "Novo no catálogo."
+## Marca da história de quem já viu a dica da primeira vez nesta tela.
+const TIP_FLAG: StringName = &"dica_crafting"
+## A dica da primeira vez, com os botões: escolher, pôr na mistura e combinar.
+const TIP: String = (
+	"Primeira vez aqui: [%s] escolha um ingrediente e [%s] ponha na mistura; depois,"
+	+ " Combinar, no alto."
+)
+## Numa área de tutorial, errar não gasta nada (CR10).
+const TUTORIAL_TIP: String = " Aqui, errar não gasta nada."
 
 @export var player: Player
 @export var party: Party
@@ -38,6 +50,7 @@ var _title: Label
 var _feedback: Label
 var _mix: Label
 var _hint: Label
+var _tip: Label
 var _view: MenuListView
 var _scroll: ScrollContainer
 
@@ -48,6 +61,11 @@ func _init() -> void:
 	var column := MenuStyle.centered_panel(self)
 	_title = MenuStyle.title("")
 	column.add_child(_title)
+	_tip = MenuStyle.label("", MenuStyle.TEXT_SIZE, Palette.MENU_ACCENT)
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip.custom_minimum_size.x = LIST_WIDTH
+	_tip.visible = false
+	column.add_child(_tip)
 	column.add_child(
 		MenuStyle.label(
 			"Escolha o que juntar e combine. O que der certo vai para o catálogo.",
@@ -101,6 +119,11 @@ func feedback_text() -> String:
 	return _feedback.text
 
 
+## A dica da primeira vez, ou vazio se ela não aparece nesta abertura.
+func tip_text() -> String:
+	return _tip.text if _tip.visible else ""
+
+
 func list() -> MenuList:
 	return _list
 
@@ -128,7 +151,13 @@ func combine() -> CraftOutcome:
 		if item != null:
 			selection.append(item)
 	var outcome := CraftRunner.craft(
-		_book, _station.station_id, _station.tutorial, selection, _group(), Story.state
+		_book,
+		_station.station_id,
+		_station.tutorial,
+		selection,
+		_group(),
+		Story.state,
+		_station.has_tool
 	)
 	_feedback.text = _describe(outcome)
 	if outcome.is_made():
@@ -136,6 +165,7 @@ func combine() -> CraftOutcome:
 		if outcome.discovered:
 			Notices.post(DISCOVERY_NOTICE % outcome.result.display_name)
 		_selected.clear()
+		crafted.emit(_station, outcome.result)
 	elif outcome.wasted:
 		_selected.clear()
 	_rebuild()
@@ -147,8 +177,20 @@ func _on_opened() -> void:
 	_title.text = info.display_name
 	_selected.clear()
 	_feedback.text = ""
+	_show_tip()
 	_rebuild()
 	_list.select_first()
+
+
+# Na primeira vez em qualquer estação, a dica com os botões fica no alto da tela.
+func _show_tip() -> void:
+	_tip.visible = not Story.state.has_flag(TIP_FLAG)
+	if not _tip.visible:
+		return
+	_tip.text = MenuInput.first_time_tip(TIP, InputDevice.is_gamepad())
+	if _station.tutorial:
+		_tip.text += TUTORIAL_TIP
+	Story.state.set_flag(TIP_FLAG)
 
 
 func _read_input() -> void:

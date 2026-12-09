@@ -103,7 +103,7 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	assert_eq(barricade.weight(), 0, "nada na frente da porta")
 	assert_eq(
 		(level.piece("Relogio") as PointOfInterest).comment.left(15),
-		"Parado em 10h02",
+		"Parado em 10h00",
 		"o relógio da sala parou"
 	)
 	# A mesa, empurrada de verdade: de cima dela, para baixo.

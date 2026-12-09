@@ -33,6 +33,7 @@ var _companions: HudCompanions
 var _threats: HudThreats
 var _objective: HudObjective
 var _notices: HudNotices
+var _hint: HudHint
 var _weapon_panel: PanelContainer
 var _weapon_label: Label
 var _injuries: Label
@@ -74,6 +75,11 @@ func _ready() -> void:
 ## Deixa o objetivo fixo na tela (prólogo) ou com o tempo normal de 4 s.
 func pin_objective(pinned: bool) -> void:
 	_objective.pinned = pinned
+
+
+## A dica fixa (com o botão), embaixo e no meio: quem a põe e a tira é o lugar.
+func hint() -> HudHint:
+	return _hint
 
 
 ## Mostra o objetivo e a seta até ele por 3 s (UI02). Chamado enquanto o botão de
@@ -239,6 +245,14 @@ func _build() -> void:
 	_boss.offset_right = HudBossBar.BAR_SIZE.x / 2.0
 	_boss.offset_top = HudBossBar.TOP
 	add_child(_boss)
+	# A dica fixa, embaixo e no meio, longe da vida e dos atalhos.
+	_hint = HudHint.new()
+	_hint.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	_hint.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_hint.offset_bottom = -HudHint.BOTTOM
+	_hint.offset_top = -HudHint.BOTTOM
+	add_child(_hint)
 	_notices = HudNotices.new()
 	_notices.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	_notices.grow_horizontal = Control.GROW_DIRECTION_BEGIN

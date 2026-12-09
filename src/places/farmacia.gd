@@ -8,6 +8,9 @@ extends GameLevel
 ## horda vem; o garoto é alcançado e o mais velho arranca sem ele. O Caio grita "Fundos!",
 ## o grupo atravessa o estoque e, no beco, um infectado agarra o braço do Caio. O jogador
 ## acaba com ele, mas o Caio fica com três arranhões no antebraço.
+##
+## As máscaras PFF2 não ficam na mochila: quem as pega põe no rosto, uma para cada um do
+## grupo, por causa do pó que ainda está no ar.
 
 const DIALOGUE: StringName = &"saqueadores"
 const COLLECT: StringName = &"pegar_suprimentos"
@@ -45,6 +48,9 @@ const SHOT_HORDE_DELAY: float = 0.5
 const HORDE_SPREAD: float = 1.6
 const CAIO_IN_THE_ALLEY := Vector2(11.0, 19.8)
 const GRAB_OFFSET := Vector2(0.9, 0.2)
+const MASK: StringName = &"mascara_pff2"
+const MASKS_FLAG: StringName = &"usando_pff2"
+const MASK_LINE: String = "Põe. O pó ainda tá no ar."
 const PACK_TIP: String = "Cada mochila tem espaço limitado. Passe itens para o Caio e a Lia."
 
 var _picks: int = 0
@@ -62,6 +68,7 @@ func _setup() -> void:
 	for noise_name: String in ["Motor", "Tiro"]:
 		(piece(noise_name) as NoiseSource).interactable.enabled = false
 	(piece("Beco") as TriggerZone).entered.connect(_on_alley)
+	(piece("Mascaras") as SupplyCache).interacted.connect(_on_masks)
 	enemies.enemy_died.connect(_on_infected_died)
 	_collect_timer = Timer.new()
 	_collect_timer.one_shot = true
@@ -122,6 +129,30 @@ func _on_pick(_by: Player) -> void:
 	if menus.storage.is_open():
 		await menus.storage.closed
 	_engine()
+
+
+# Depois da prateleira de máscaras: cada um do grupo põe uma no rosto, uma vez só.
+func _on_masks(_by: Player) -> void:
+	if menus.storage.is_open():
+		await menus.storage.closed
+	wear_masks()
+
+
+## Põe as máscaras PFF2 da mochila do protagonista no rosto do grupo, uma por pessoa, uma
+## vez só. Devolve quantas foram usadas. O(g).
+func wear_masks() -> int:
+	var state := Story.state
+	var backpack := player.survivor.backpack
+	if state.has_flag(MASKS_FLAG) or backpack.count_of(MASK) == 0:
+		return 0
+	var worn := mini(backpack.count_of(MASK), party.survivors().size())
+	backpack.remove_item(MASK, worn)
+	state.set_flag(MASKS_FLAG)
+	Notices.post("O grupo põe as máscaras PFF2.")
+	var lia := party.member(LIA)
+	if lia != null:
+		SpeechBubble.say_on(lia, MASK_LINE, 2.6)
+	return worn
 
 
 # Um motor, perto: a caminhonete prata para na porta.

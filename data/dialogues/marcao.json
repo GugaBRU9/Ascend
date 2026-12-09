@@ -15,7 +15,7 @@
         },
         {
           "speaker": "Marcão",
-          "text": "Saiu ontem de manhã pra buscar a mulher e não voltou.",
+          "text": "Saiu anteontem de manhã pra buscar a mulher e não voltou.",
           "requires": {
             "not_flags": [
               "missao_bateria"

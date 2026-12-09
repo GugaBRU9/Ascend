@@ -25,6 +25,26 @@ func test_arrival_starts_the_food_quest() -> void:
 	assert_eq(level.cutscene.title_text(), "", "o título sai sozinho")
 
 
+func test_the_rubble_hides_fragments_to_extract() -> void:
+	_party_flags()
+	var level := open_level(NEIGHBORHOOD)
+	await frames(2)
+	var found: Array[ItemPickup] = level.rubble_fragments()
+	assert_eq(found.size(), 3, "três fragmentos no entulho do bairro")
+	for pickup: ItemPickup in found:
+		assert_true(pickup.prompt().begins_with("Extrair"), "cada um se extrai")
+	var first := found[0]
+	var fragment_id := first.item.id
+	first.collect_requested.emit(first, level.player)
+	assert_eq(level.player.survivor.backpack.count_of(fragment_id), 1, "vai para a mochila")
+	assert_eq(level.rubble_fragments().size(), 2, "e sai do chão")
+	level.queue_free()
+	await frames(1)
+	var again := open_level(NEIGHBORHOOD)
+	await frames(2)
+	assert_eq(again.rubble_fragments().size(), 2, "extraído, ele não volta")
+
+
 func test_the_passenger_and_the_car_man_come_back() -> void:
 	_party_flags()
 	Story.state.set_flag(&"passageiro_do_onibus_vivo")

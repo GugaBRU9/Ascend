@@ -8,6 +8,9 @@ extends MenuLayer
 
 signal workbench_requested
 signal respec_requested
+## O grupo descansou no ponto `point` (antes de salvar, para quem conduz a cena marcar a
+## história e o save já sair com isso).
+signal rested(point: RestPoint, result: RestRule.Result)
 
 enum Level { LIST, TRAVEL }
 
@@ -25,6 +28,8 @@ const ROW_WIDTH: float = 460.0
 
 var director: SaveDirector
 var party: Party
+## Falso até a mancha despertar (Awakening): a bancada e a redistribuição ficam apagadas.
+var rpg_unlocked: bool = true
 
 var _point: RestPoint
 var _level: Level = Level.LIST
@@ -151,13 +156,20 @@ func _refresh_hint() -> void:
 	_hint.text = MenuInput.hint(InputDevice.is_gamepad())
 
 
-# SB08: o descanso salva mesmo sem água e comida; só a vida não volta.
+# SB08: o descanso salva mesmo sem água e comida; só a vida não volta. Uma refeição do
+# grupo (o jantar em casa) gasta mesmo com todos de vida cheia.
 func _rest() -> String:
 	var group := _group()
-	if not RestRule.anyone_hurt(group):
+	if not _spends(group):
+		rested.emit(_point, RestRule.Result.new())
 		return "%s. %s" % [NOTHING_SPENT, director.save_at(_point)]
-	var result := RestRule.rest(group)
+	var result := RestRule.rest(group, _point.pantry(Story.state))
+	rested.emit(_point, result)
 	return "%s. %s" % [RestRule.summary(result), director.save_at(_point)]
+
+
+func _spends(group: Array[Survivor]) -> bool:
+	return (_point != null and _point.shared_meal) or RestRule.anyone_hurt(group)
 
 
 func _go_to(id: StringName) -> void:
@@ -200,7 +212,9 @@ func _refresh_rows() -> void:
 	var has_slot := Session.has_slot()
 	_list.set_enabled(SAVE, has_slot)
 	_list.set_value(SAVE, "espaço %d" % (Session.slot + 1) if has_slot else "sem espaço de save")
-	_list.set_value(REST, REST_COST if RestRule.anyone_hurt(_group()) else REST_NOT_NEEDED)
+	_list.set_value(REST, REST_COST if _spends(_group()) else REST_NOT_NEEDED)
+	_list.set_enabled(WORKBENCH, rpg_unlocked)
+	_list.set_enabled(RESPEC, rpg_unlocked)
 	var places := director.destinations(_point).size() if director != null else 0
 	_list.set_enabled(TRAVEL, places > 0)
 	_list.set_value(TRAVEL, "%d %s" % [places, "lugar" if places == 1 else "lugares"])

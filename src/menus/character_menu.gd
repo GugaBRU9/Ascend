@@ -10,6 +10,9 @@ extends MenuLayer
 ## visitados. O Diário mostra o objetivo, as missões, as pessoas conhecidas e o catálogo de
 ## descobertas.
 
+## Uma aba apareceu na tela (ao abrir o menu ou ao trocar de aba).
+signal tab_shown(tab: int)
+
 enum Tab { BACKPACK, EVOLUTION, MAP, JOURNAL }
 
 const TAB_IDS: Array[StringName] = [&"mochila", &"evolucao", &"mapa", &"diario"]
@@ -204,6 +207,7 @@ func _show_tab(tab: int) -> void:
 		# O desenho do Mapa fica embaixo do texto.
 		_content.move_child(_map, -1)
 	_refresh_hint()
+	tab_shown.emit(last_tab)
 
 
 func _tab_text(tab: Tab) -> PackedStringArray:

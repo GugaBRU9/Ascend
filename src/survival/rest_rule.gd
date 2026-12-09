@@ -5,6 +5,9 @@ extends RefCounted
 ## Regra pura. Não há barra de fome nem de sede: cada descanso gasta 1 porção de água e 1
 ## de comida por pessoa do grupo. Sem o bastante para todos, nada é gasto e a vida não
 ## volta. Os ferimentos continuam: só o item certo os trata (SB05).
+##
+## Um descanso em casa também conta o que está guardado lá (`stores`: a geladeira, o
+## armário, a água da pia e da bacia), e gasta isso antes do que vai nas mochilas.
 
 
 ## O que um descanso fez.
@@ -58,18 +61,36 @@ static func anyone_hurt(group: Array[Survivor]) -> bool:
 	return false
 
 
+## Porções de água e de comida guardadas em `stores` (armazéns da casa): [água, comida].
+## O(s·n).
+static func stored(stores: Array[Backpack]) -> Vector2i:
+	var total := Vector2i.ZERO
+	for box: Backpack in stores:
+		if box != null:
+			total += Vector2i(box.water(), box.food())
+	return total
+
+
 ## Faz o grupo descansar. Com água e comida para todos, gasta uma porção de cada por
-## pessoa e devolve a vida de quem está de pé; quem caiu precisa ser levantado antes.
-static func rest(group: Array[Survivor]) -> Result:
+## pessoa e devolve a vida de quem está de pé; quem caiu precisa ser levantado antes. O
+## que está em `stores` conta e sai primeiro.
+static func rest(group: Array[Survivor], stores: Array[Backpack] = []) -> Result:
 	var result := Result.new()
 	var needed := group.size()
-	result.water_missing = maxi(needed - water(group), 0)
-	result.food_missing = maxi(needed - food(group), 0)
+	var home := stored(stores)
+	result.water_missing = maxi(needed - water(group) - home.x, 0)
+	result.food_missing = maxi(needed - food(group) - home.y, 0)
 	if result.water_missing > 0 or result.food_missing > 0:
 		return result
 	result.supplied = true
-	result.water_used = _take(group, needed, true)
-	result.food_used = _take(group, needed, false)
+	var boxes: Array[Backpack] = []
+	for box: Backpack in stores:
+		if box != null:
+			boxes.append(box)
+	for survivor: Survivor in group:
+		boxes.append(survivor.backpack)
+	result.water_used = _take(boxes, needed, true)
+	result.food_used = _take(boxes, needed, false)
 	for survivor: Survivor in group:
 		if survivor.is_down():
 			continue
@@ -95,13 +116,13 @@ static func missing_text(result: Result) -> String:
 	return " e ".join(missing)
 
 
-static func _take(group: Array[Survivor], portions: int, is_water: bool) -> int:
+static func _take(boxes: Array[Backpack], portions: int, is_water: bool) -> int:
 	var left := portions
-	for survivor: Survivor in group:
+	for box: Backpack in boxes:
 		if left <= 0:
 			break
 		if is_water:
-			left -= survivor.backpack.take_water(left)
+			left -= box.take_water(left)
 		else:
-			left -= survivor.backpack.take_food(left)
-	return portions - left
+			left -= box.take_food(left)
+	return portions - maxi(left, 0)

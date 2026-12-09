@@ -184,6 +184,72 @@ func test_the_horn_pulls_the_pack_away() -> void:
 	assert_eq(Story.objective.id, &"chegar_em_casa_sem_barulho", "o objetivo é ir sem barulho")
 
 
+func test_the_big_pack_holds_the_crouch_hint_until_crouching() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_ruas_de_tras")
+	var level := open_level(BACK_STREETS)
+	await frames(2)
+	assert_eq(level.big_pack().alive(), 8, "um bando grande parado na rua")
+	(level.piece("Bando") as TriggerZone).entered.emit(level.player)
+	var hint := level.hud.hint()
+	assert_true(hint.text().contains("agachar"), "a dica de agachar aparece")
+	assert_true(hint.text().contains("andar"), "com a de andar devagar")
+	assert_true(hint.text().contains("["), "e os botões")
+	assert_eq(Story.objective.id, &"passar_pelo_bando", "o objetivo é passar sem ser ouvido")
+	var caio := level.party.member(&"caio")
+	assert_eq(caio.guide_point(), level.PACK_STOP, "o Caio espera antes do bando")
+	await frames(60 * 5)
+	assert_eq(level.hud.hint().text(), hint.text(), "a dica fica na tela até agachar")
+	assert_eq(caio.guide_point(), level.PACK_STOP, "e o Caio continua esperando")
+	await tap(InputScheme.CROUCH)
+	await frames(2)
+	assert_true(level.player.is_crouching(), "agachou")
+	assert_false(hint.text().contains("agachar"), "agachado, a dica sai")
+	assert_true(hint.text().contains("mapa"), "e volta a do mapa, que ainda não foi aberto")
+	assert_eq(caio.guide_point(), level.SHELTER, "e o Caio vai pela margem até o canto seguro")
+	await tap(InputScheme.CROUCH)
+
+
+func test_the_horn_leaves_the_big_pack_in_place() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_ruas_de_tras")
+	var level := open_level(BACK_STREETS)
+	await frames(60 * 10)
+	var near: Array[Infected] = []
+	level.enemies.infected_near(Vector2(41.0, 12.4), 9.0, near)
+	assert_true(near.size() >= 6, "a buzina não tira o bando grande da rua")
+
+
+func test_the_shelter_sends_caio_to_the_home_corner() -> void:
+	_party_flags()
+	Story.state.set_flag(&"marco_ruas_de_tras")
+	var level := open_level(BACK_STREETS)
+	await frames(2)
+	(level.piece("Abrigo") as TriggerZone).entered.emit(level.player)
+	assert_eq(Story.objective.id, &"chegar_em_casa_sem_barulho", "depois do bando, a casa")
+	var caio := level.party.member(&"caio")
+	assert_eq(caio.guide_point(), level.SHELTER, "o Caio para no canto seguro")
+	await frames(60 * 6)
+	assert_eq(caio.guide_point(), level.HOME_CORNER, "e depois segue para a esquina de casa")
+
+
+func test_the_map_is_taught_with_the_way_home() -> void:
+	_party_flags()
+	var level := open_level(BACK_STREETS)
+	await frames(60 * 4)
+	assert_eq(Story.objective.id, &"chegar_em_casa_sem_barulho", "o objetivo é a casa")
+	var hint := level.hud.hint()
+	assert_true(hint.text().contains("mapa"), "a dica do mapa aparece com o objetivo da casa")
+	assert_true(hint.text().contains("["), "com o botão")
+	assert_true(level.place_map().has_objective, "e a casa está marcada no mapa")
+	var menu := level.menus.character
+	assert_true(menu.open_tab(CharacterMenu.Tab.MAP), "o mapa abre")
+	await frames(2)
+	menu.close_menu()
+	await frames(2)
+	assert_eq(hint.text(), "", "aberto o mapa, a dica sai")
+
+
 func test_clearing_the_overturned_car_frees_the_man() -> void:
 	_party_flags()
 	Story.state.set_flag(&"marco_ruas_de_tras")

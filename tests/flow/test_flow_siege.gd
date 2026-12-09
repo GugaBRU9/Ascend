@@ -16,6 +16,10 @@ const GRAB_FRAMES: int = 60 * 9
 ## O anoitecer e o braço, com folga.
 const NIGHT_FRAMES: int = 60 * 20
 const ARM_FRAMES: int = 60 * 15
+## As três falas da extração, com folga.
+const EXTRACT_FRAMES: int = 60 * 10
+## A saída do terraço: as falas da madrugada, o escuro e o letreiro, com folga.
+const EXIT_FRAMES: int = 60 * 16
 
 
 func test_against_the_flow_to_the_open_gate() -> void:
@@ -158,8 +162,50 @@ func test_the_stain_opens_the_evolution_screen() -> void:
 	assert_eq(menu.current_tab(), CharacterMenu.Tab.EVOLUTION, "na aba Evolução")
 	assert_true(level.player.evolution.unspent() > 0, "com pontos para distribuir")
 	menu.close_menu()
-	await frames(60 * 7)
+	await frames(2)
+	assert_eq(Story.objective.id, &"extrair_o_fragmento", "a mancha puxa para o corpo")
+	var pickup: ItemPickup = level.fragment_pickup()
+	assert_true(pickup != null, "o primeiro fragmento está no chão, junto do corpo")
+	assert_true(pickup.prompt().begins_with("Extrair Força I"), "com o botão de extrair")
+	await frames(60 * 3)
+	assert_true(asked.is_empty(), "sem extrair, o prólogo não acaba")
+	level.items.collect(pickup, level.player)
+	var fragment_id: StringName = level.first_fragment().item_id()
+	assert_eq(level.player.survivor.backpack.count_of(fragment_id), 1, "o fragmento vai à mochila")
+	await frames(EXTRACT_FRAMES)
+	assert_true(Story.state.has_flag(&"marco_primeiro_fragmento"), "a primeira extração é um marco")
+	await frames(EXIT_FRAMES)
 	assert_eq(asked, [&"bairro", &"inicio"] as Array[StringName], "depois, o bairro aberto")
+
+
+func test_loading_after_the_fragment_leaves_the_roof() -> void:
+	_party_flags()
+	for flag: StringName in [
+		&"marco_terraco",
+		&"marco_anoitecer",
+		&"marco_fim_do_prologo",
+		&"marco_primeiro_fragmento",
+	]:
+		Story.state.set_flag(flag)
+	var level := open_level(ROOF)
+	var asked: Array[StringName] = []
+	level.place_change_requested.connect(
+		func(place: StringName, entry: StringName) -> void: asked.append_array([place, entry])
+	)
+	await frames(EXIT_FRAMES)
+	assert_true(level.is_awake(), "um save antigo do fim do prólogo desperta a mancha")
+	assert_eq(asked, [&"bairro", &"inicio"] as Array[StringName], "e sai do terraço")
+
+
+func test_loading_after_the_arm_goes_back_to_the_body() -> void:
+	_party_flags()
+	for flag: StringName in [&"marco_terraco", &"marco_anoitecer", &"marco_fim_do_prologo"]:
+		Story.state.set_flag(flag)
+	var level := open_level(ROOF)
+	await frames(2)
+	assert_true(level.is_awake(), "a mancha já despertou")
+	assert_true(level.fragment_pickup() != null, "o fragmento espera junto do corpo")
+	assert_false((level.piece("Braco") as Interactable).enabled, "o braço não abre de novo")
 
 
 func _party_flags() -> void:

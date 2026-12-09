@@ -50,7 +50,10 @@ func test_three_shelves_bring_the_looters_and_a_backpack_goes() -> void:
 	shelves.close_menu()
 	await frames(2)
 	assert_true(level.engine_started(), "na terceira, um motor")
-	assert_eq(level.player.survivor.backpack.count_of(&"mascara_pff2"), 3, "as máscaras PFF2")
+	assert_eq(
+		level.player.survivor.backpack.count_of(&"mascara_pff2"), 0, "as máscaras vão para o rosto"
+	)
+	assert_true(Story.state.has_flag(&"usando_pff2"), "uma para cada um do grupo")
 	await frames(ENGINE_FRAMES)
 	assert_true(level.dialogue_box.is_open(), "os saqueadores pedem as mochilas")
 	await finish_dialogue(level, 0)

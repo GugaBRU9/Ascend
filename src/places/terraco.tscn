@@ -158,6 +158,12 @@ position = Vector2(544, 480)
 prompt = "Olhar a serra"
 comment = "A Serra do Curral, uma silhueta escura. A única coisa na cidade que não pegou fogo. A única coisa em Belo Horizonte que não tem pressa, a Ana dizia. Como será que ela tá?"
 
+[node name="Corpo" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(176, 204.8)
+prompt = "Olhar o corpo"
+comment = "Um deles, caído junto do parapeito. Não se mexe mais. Alguém chegou aqui antes."
+
 [node name="Braco" type="Area2D" parent="Pontos"]
 script = ExtResource("5_interactable")
 position = Vector2(352, 256)

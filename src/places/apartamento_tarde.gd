@@ -4,22 +4,30 @@ extends GameLevel
 ##
 ## Cena 7, parte 4 (a barricada, SB10): empurrar contra a porta o sofá, a mesa e a
 ## geladeira; os móveis se arrastam devagar (MV09), e o Caio e a Lia ajudam. O relógio da
-## sala está parado em 10h02.
+## sala parou em 10h00, na hora da queda (ele atrasa dois minutos).
 ##
 ## Cena 8 (a primeira noite): encher tudo que segura água até a torneira secar (a água é um
-## recurso que acaba); o jantar de pão com manteiga no balcão (o fogão não funciona); a
+## recurso que acaba; a pia e a bacia cheias contam, guardadas em casa); a cozinha, passo a
+## passo, que ensina o armazém e o crafting: a geladeira tem comida de verdade (pegar e
+## guardar), e o fogão a gás, com a frigideira em cima, faz um prato que rende mais; o
+## jantar é o primeiro descanso do jogo (salva e gasta 1 água e 1 comida de cada um); a
 ## conversa no chão, de costas para a barricada; a mancha no braço, na pia do banheiro; e a
 ## madrugada, com as batidas na porta, até sentar encostado na barricada.
 ##
 ## Cena 9, abertura: um alarme na rua tira os infectados da porta, o grupo desfaz a
 ## barricada e sai para a farmácia.
 
-enum Stage { BARRICADE, WATER, DINNER, TALK, NIGHT, MORNING }
+enum Stage { BARRICADE, WATER, KITCHEN, DINNER, TALK, NIGHT, MORNING }
 ## O que falta na água, em ordem: o objetivo diz um passo de cada vez (como o café da manhã).
 enum WaterStep { GET_CONTAINERS, FILL_CONTAINERS, FILL_SINK, FILL_BASIN, MORE_CONTAINERS }
+## O passo da cozinha: pegar na geladeira, cozinhar no fogão, guardar o que sobrou.
+enum KitchenStep { TAKE, COOK, STORE, DONE }
 
 const BARRICADE: StringName = &"montar_a_barricada"
 const DINNER: StringName = &"jantar"
+const KITCHEN_TAKE: StringName = &"cozinha_pegar"
+const KITCHEN_COOK: StringName = &"cozinha_cozinhar"
+const KITCHEN_STORE: StringName = &"cozinha_guardar"
 const SIT_DOWN: StringName = &"sentar_com_o_grupo"
 const WASH: StringName = &"lavar_os_bracos"
 const SPEND_NIGHT: StringName = &"passar_a_noite"
@@ -27,14 +35,30 @@ const PHARMACY: StringName = &"buscar_remedios"
 const ARRIVED_MILESTONE: StringName = &"marco_em_casa"
 const DONE_MILESTONE: StringName = &"marco_barricada"
 const WATER_MILESTONE: StringName = &"marco_agua"
+const KITCHEN_MILESTONE: StringName = &"marco_cozinha"
 const DINNER_MILESTONE: StringName = &"marco_jantar"
+const COOKED_FLAG: StringName = &"cozinhou_no_fogao"
+const STORED_FLAG: StringName = &"guardou_na_geladeira"
 const TALK_FLAG: StringName = &"conversa_da_noite"
 const STAIN_FLAG: StringName = &"mancha_no_braco"
 const DAWN_MILESTONE: StringName = &"marco_amanhecer"
 const SINK_FLAG: StringName = &"encheu_a_pia"
 const BASIN_FLAG: StringName = &"encheu_a_bacia"
-const MEAL: StringName = &"pao_com_manteiga"
-const MEALS_NEEDED: int = 3
+## O fogão de casa, no livro da cozinha.
+const STOVE: StringName = &"fogao"
+const FRIDGE: StringName = &"casa_geladeira"
+## A água da pia e da bacia, guardada em casa: entra no jantar como água de verdade.
+const HOME_WATER: StringName = &"casa_agua"
+## O que a pia e a bacia cheias viram no armazém da água de casa, por marca da história.
+const HOME_WATER_ITEMS: Dictionary = {
+	&"encheu_a_pia": &"agua_da_pia",
+	&"encheu_a_bacia": &"agua_da_bacia",
+}
+## Ingredientes que vão ao fogão: com um deles na mochila, o passo é cozinhar.
+const STOVE_INGREDIENTS: Array[StringName] = [&"ovo", &"pao", &"leite"]
+## O ponto de descanso de casa: o jantar.
+const HOME_POINT: String = "Casa"
+const REST_TIP: String = "Descansar salva o jogo e gasta 1 água e 1 comida de cada um."
 const NEXT_PLACE: StringName = &"predio_manha"
 const NEXT_ENTRY: StringName = &"porta_apartamento"
 const CAIO: StringName = &"caio"
@@ -46,6 +70,8 @@ const KNOCK_INTERVAL: float = 3.5
 const DAY_LIGHT := Color(1.0, 1.0, 1.0)
 const DUSK_LIGHT := Color(0.86, 0.74, 0.62)
 const NIGHT_LIGHT := Color(0.44, 0.47, 0.64)
+## A noite com a lanterna do homem do carro: as velas ficam para depois.
+const LANTERN_LIGHT := Color(0.58, 0.6, 0.72)
 const DAWN_LIGHT := Color(0.93, 0.86, 0.78)
 ## Onde cada móvel fica com a barricada pronta (para quem carrega o save depois dela) e
 ## onde fica depois de desfeita, de manhã.
@@ -92,8 +118,28 @@ const WATER_STEPS: Dictionary = {
 const BARRICADE_PIECES: Dictionary = {
 	"Sofa": "o sofá", "MesaDaCozinha": "a mesa", "Geladeira": "a geladeira"
 }
-## Onde mais o grupo pode ter guardado pão com manteiga (os armazéns de casa).
-const HOME_STORAGES: Array[StringName] = [&"casa_geladeira", &"casa_armario"]
+## Cada passo da cozinha: o `id` do objetivo, o texto e a peça para onde a seta aponta.
+const KITCHEN_STEPS: Dictionary = {
+	KitchenStep.TAKE:
+	{
+		"id": KITCHEN_TAKE,
+		"text": "Abra a geladeira e pegue ovos e manteiga.",
+		"target": "Armazem",
+	},
+	KitchenStep.COOK:
+	{
+		"id": KITCHEN_COOK,
+		"text": "No fogão, ponha ovo e manteiga na frigideira e combine.",
+		"target": "Fogao",
+	},
+	KitchenStep.STORE:
+	{
+		"id": KITCHEN_STORE,
+		"text": "Guarde na geladeira o que não vai usar agora (o prato também cabe).",
+		"target": "Armazem",
+	},
+}
+const DRAWER_LANTERN: String = "Velas de aniversário e fósforos. Com a lanterna, ficam pra depois."
 const STEPS_TEXT: String = "(As batidas param no meio. Passos arrastados descem a escada.)"
 const STAIN_LINES: Array[String] = [
 	"(A água escorre cinza.)",
@@ -106,12 +152,8 @@ const STAIN_LINES: Array[String] = [
 
 var _stage: Stage = Stage.BARRICADE
 var _busy: bool = false
-var _dinner_check: Timer
 var _knocks: Timer
 var _guide_queued: bool = false
-# Pão com manteiga montado no jantar: conta cada um que aparece, mesmo se for comido depois.
-var _meals_made: int = 0
-var _meals_seen: int = 0
 
 
 func _setup() -> void:
@@ -125,8 +167,10 @@ func _setup() -> void:
 		var furniture := piece(piece_name) as PushableFurniture
 		if furniture != null:
 			furniture.moved.connect(_queue_guide)
-	_dinner_check = _timer(0.5, _check_dinner)
 	_knocks = _timer(KNOCK_INTERVAL, _knock)
+	menus.crafting.crafted.connect(_on_crafted)
+	menus.storage.stored.connect(_on_stored)
+	menus.rest.rested.connect(_on_rested)
 
 
 func _start() -> void:
@@ -134,6 +178,8 @@ func _start() -> void:
 	for survivor: Survivor in party.survivors():
 		survivor.backpack.changed.connect(_queue_guide)
 	_stage = stage_from_story()
+	_keep_old_saves()
+	_set_the_scene()
 	if _stage == Stage.BARRICADE:
 		_start_barricade()
 		return
@@ -150,8 +196,10 @@ static func stage_from_story() -> Stage:
 		return Stage.NIGHT
 	if state.has_flag(DINNER_MILESTONE):
 		return Stage.TALK
-	if state.has_flag(WATER_MILESTONE):
+	if state.has_flag(KITCHEN_MILESTONE):
 		return Stage.DINNER
+	if state.has_flag(WATER_MILESTONE):
+		return Stage.KITCHEN
 	return Stage.WATER if state.has_flag(DONE_MILESTONE) else Stage.BARRICADE
 
 
@@ -173,9 +221,18 @@ static func water_step(has_container: bool, has_empty: bool, sink: bool, basin: 
 	return WaterStep.MORE_CONTAINERS
 
 
-## Quantos pães com manteiga o grupo já montou no jantar.
-func meals_made() -> int:
-	return _meals_made
+## O passo da cozinha: sem cozinhar, pegar na geladeira (sem ingrediente na mochila) ou ir
+## ao fogão; cozinhado, guardar o que sobrou. Os passos não travam: guardar antes de
+## cozinhar também vale. O(1).
+static func kitchen_step(cooked: bool, stored: bool, has_ingredient: bool) -> KitchenStep:
+	if not cooked:
+		return KitchenStep.COOK if has_ingredient else KitchenStep.TAKE
+	return KitchenStep.DONE if stored else KitchenStep.STORE
+
+
+## O ponto de descanso de casa, onde é o jantar.
+func home_point() -> RestPoint:
+	return piece(HOME_POINT) as RestPoint
 
 
 func barricade() -> Barricade:
@@ -215,6 +272,12 @@ func _enter(next: Stage) -> void:
 	_stage = next
 	# O armário de casa abre a partir da água, também para quem carrega um save depois dela.
 	_enable("Panelas")
+	# Só o jantar gasta comida de todos; depois, descansar em casa só salva (e cura quem
+	# está ferido, como em qualquer ponto de descanso).
+	var point := home_point()
+	if point != null:
+		point.enabled = next >= Stage.DINNER
+		point.shared_meal = next == Stage.DINNER
 	match next:
 		Stage.WATER:
 			_light(DAY_LIGHT)
@@ -222,13 +285,12 @@ func _enter(next: Stage) -> void:
 				_enable(piece_name)
 			_enable("PanelaDePressao")
 			_guide_water()
+		Stage.KITCHEN:
+			_light(DUSK_LIGHT)
+			_guide_kitchen()
 		Stage.DINNER:
 			_light(DUSK_LIGHT)
-			_enable("Sobras")
-			_meals_seen = _meals_in_reach()
-			_meals_made = _meals_seen
-			_guide_dinner()
-			_dinner_check.start()
+			_enter_dinner()
 		Stage.TALK:
 			_light(DUSK_LIGHT)
 			_enable("Sentar")
@@ -254,9 +316,8 @@ func _guide() -> void:
 			_guide_barricade()
 		Stage.WATER:
 			_guide_water()
-		Stage.DINNER:
-			_count_meals()
-			_guide_dinner()
+		Stage.KITCHEN:
+			_guide_kitchen()
 
 
 # Os móveis que faltam encostar na porta, com a seta no primeiro deles.
@@ -299,40 +360,69 @@ func _guide_water() -> void:
 	_aim(data["id"] as StringName, data["text"] as String, data["target"] as String)
 
 
-# O pão e a manteiga primeiro, se faltam; depois, quantos pães já foram montados.
-func _guide_dinner() -> void:
-	var has_bread := false
-	var has_butter := false
+func _guide_kitchen() -> void:
+	var state := Story.state
+	var has_ingredient := false
 	for survivor: Survivor in party.survivors():
-		has_bread = has_bread or survivor.backpack.count_of(&"pao") > 0
-		has_butter = has_butter or survivor.backpack.count_of(&"manteiga") > 0
-	if not (has_bread and has_butter):
-		var leftovers := piece("Sobras") as SupplyCache
-		if leftovers != null and not leftovers.is_empty():
-			_aim(DINNER, "Pegue o pão e a manteiga que sobraram, no balcão.", "Sobras")
-		else:
-			_aim(DINNER, "Pegue pão e manteiga na geladeira ou no armário.", "Panelas")
+		for item_id: StringName in STOVE_INGREDIENTS:
+			has_ingredient = has_ingredient or survivor.backpack.count_of(item_id) > 0
+	var step := kitchen_step(
+		state.has_flag(COOKED_FLAG), state.has_flag(STORED_FLAG), has_ingredient
+	)
+	if step == KitchenStep.DONE:
+		_finish_kitchen.call_deferred()
 		return
-	var text := "Monte pão com manteiga no balcão: %d de %d." % [_meals_made, MEALS_NEEDED]
-	_aim(DINNER, text, "Balcao")
+	var data := KITCHEN_STEPS[step] as Dictionary
+	_aim(data["id"] as StringName, data["text"] as String, data["target"] as String)
 
 
-# Conta os pães novos: o que o grupo tem e o que guardou em casa, contra a última conta.
-# Um pão comido não desconta o que já foi montado. O(mochilas).
-func _count_meals() -> void:
-	var now := _meals_in_reach()
-	if now > _meals_seen:
-		_meals_made += now - _meals_seen
-	_meals_seen = now
+func _finish_kitchen() -> void:
+	if _stage != Stage.KITCHEN:
+		return
+	Story.reach_milestone(KITCHEN_MILESTONE)
+	var lia := party.member(LIA)
+	if lia != null:
+		SpeechBubble.say_on(lia, "Cheiro de comida. Parece um dia normal.", 3.0)
+	_enter(Stage.DINNER)
 
 
-func _meals_in_reach() -> int:
-	var total := 0
-	for survivor: Survivor in party.survivors():
-		total += survivor.backpack.count_of(MEAL)
-	for storage_id: StringName in HOME_STORAGES:
-		total += Story.state.storage(storage_id).count_of(MEAL)
-	return total
+# O fogão de casa fez alguma coisa: o passo de cozinhar está feito.
+func _on_crafted(station: CraftStation, _result: ItemData) -> void:
+	if station == null or station.station_id != STOVE:
+		return
+	Story.state.set_flag(COOKED_FLAG)
+	_queue_guide()
+
+
+# Algo foi guardado na geladeira: o passo de guardar está feito.
+func _on_stored(cache: SupplyCache, _item: ItemData) -> void:
+	if cache == null or cache.storage_id != FRIDGE:
+		return
+	Story.state.set_flag(STORED_FLAG)
+	_queue_guide()
+
+
+# O jantar é o primeiro descanso: a seta no ponto de descanso, e a dica do que ele faz.
+func _enter_dinner() -> void:
+	_aim(DINNER, "Jantem: descanse em casa, no ponto de descanso da sala.", HOME_POINT)
+	Notices.post(REST_TIP)
+
+
+# O grupo descansou em casa. No jantar, com água e comida para os três, a noite segue; sem,
+# a Lia diz o que falta (o save sai do mesmo jeito, SB08).
+func _on_rested(point: RestPoint, result: RestRule.Result) -> void:
+	if _stage != Stage.DINNER or point != home_point():
+		return
+	var lia := party.member(LIA)
+	if not result.supplied:
+		if lia != null:
+			SpeechBubble.say_on(lia, "Não dá pra três. Falta %s." % RestRule.missing_text(result))
+		return
+	# Antes do save do descanso: ele já sai com o jantar feito.
+	Story.state.set_flag(DINNER_MILESTONE)
+	if lia != null:
+		SpeechBubble.say_on(lia, "Come devagar. Amanhã a gente vê o resto.", 3.0)
+	_enter(Stage.TALK)
 
 
 func _enable(piece_name: String) -> void:
@@ -372,8 +462,26 @@ func _fill_fixed(
 		SpeechBubble.say_on(by, "Não sai mais nada.")
 		return
 	Story.state.set_flag(flag)
+	_store_home_water()
 	(piece(piece_name) as Interactable).enabled = false
 	SpeechBubble.say_on(by, line)
+
+
+# A pia e a bacia cheias viram água guardada em casa, uma vez cada; o jantar a gasta antes
+# da água das mochilas. O(1).
+func _store_home_water() -> void:
+	var state := Story.state
+	var box := state.storage(HOME_WATER)
+	for flag: StringName in HOME_WATER_ITEMS:
+		var stored_flag := StringName("%s_guardada" % flag)
+		if not state.has_flag(flag) or state.has_flag(stored_flag):
+			continue
+		var item := ItemCatalog.find(HOME_WATER_ITEMS[flag] as StringName)
+		if item == null:
+			GameLog.error("lugar", "Item da água de casa ausente do catálogo.")
+			continue
+		state.set_flag(stored_flag)
+		box.add(item)
 
 
 # A torneira seca no meio: o que foi enchido até ali é toda a água do grupo.
@@ -385,19 +493,9 @@ func _on_dry() -> void:
 	var lia := party.member(LIA)
 	if lia != null:
 		SpeechBubble.say_on(lia, "Secou. O que tá aí é o que a gente tem.", 3.0)
-	Notices.post("A torneira secou. A água dos recipientes é toda a água do grupo.")
+	Notices.post("A torneira secou. O que foi enchido é toda a água do grupo.")
 	Story.reach_milestone(WATER_MILESTONE)
-	_enter(Stage.DINNER)
-
-
-func _check_dinner() -> void:
-	_count_meals()
-	if _meals_made < MEALS_NEEDED:
-		return
-	_dinner_check.stop()
-	Story.reach_milestone(DINNER_MILESTONE)
-	Notices.post("Pão com manteiga para três.")
-	_enter(Stage.TALK)
+	_enter(Stage.KITCHEN)
 
 
 # O grupo senta no chão, de costas para a barricada.
@@ -408,7 +506,7 @@ func _on_sit(_by: Player) -> void:
 		Stage.TALK:
 			_busy = true
 			cutscene.set_control(false)
-			_light(NIGHT_LIGHT, 2.0)
+			_light(_night_light(), 2.0)
 			await talk("a_conversa")
 			Story.state.set_flag(TALK_FLAG)
 			cutscene.set_control(true)
@@ -422,7 +520,7 @@ func _on_sit(_by: Player) -> void:
 
 
 func _enter_night() -> void:
-	_light(NIGHT_LIGHT)
+	_light(_night_light())
 	(piece("Sentar") as Interactable).enabled = true
 	(piece("Sentar") as Interactable).prompt = "Sentar encostado na barricada"
 	if not Story.state.has_flag(STAIN_FLAG):
@@ -453,6 +551,35 @@ func _on_wash(by: Player) -> void:
 	await cutscene.wait(2.0)
 	cutscene.clear_title()
 	_start_knocking()
+
+
+# A noite é mais clara com a lanterna do homem do carro.
+func _night_light() -> Color:
+	return LANTERN_LIGHT if _has_lantern() else NIGHT_LIGHT
+
+
+func _has_lantern() -> bool:
+	for survivor: Survivor in party.survivors():
+		if survivor.backpack.count_of(&"lanterna") > 0:
+			return true
+	return false
+
+
+# Saves de antes destas regras: a Lia recebe a queimadura da maçaneta, e a pia e a bacia
+# cheias viram água guardada (só antes do jantar, que é onde ela é gasta).
+func _keep_old_saves() -> void:
+	var lia := party.member(LIA)
+	if lia != null and _stage <= Stage.DINNER:
+		LiaBurn.apply(lia.survivor, Story.state)
+	if _stage <= Stage.DINNER:
+		_store_home_water()
+
+
+# O que muda no cenário conforme a história: a gaveta, com a lanterna no grupo.
+func _set_the_scene() -> void:
+	var drawer := piece("Gaveta") as PointOfInterest
+	if drawer != null and _has_lantern():
+		drawer.comment = DRAWER_LANTERN
 
 
 func _start_knocking() -> void:

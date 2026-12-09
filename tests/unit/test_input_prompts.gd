@@ -27,3 +27,12 @@ func test_hint_puts_the_button_before_the_text() -> void:
 	assert_eq(InputPrompts.hint(InputScheme.INTERACT, "Falar", false), "[E] Falar", "no teclado")
 	assert_eq(InputPrompts.hint(InputScheme.INTERACT, "Falar", true), "[Y] Falar", "no controle")
 	assert_eq(InputPrompts.hint(InputScheme.WALK, "Andar", true), "Andar", "sem botão, só o texto")
+
+
+func test_the_map_hint_names_the_way_on_each_device() -> void:
+	assert_eq(
+		InputPrompts.map_hint("a casa", false), "[M] mapa: a casa", "no teclado, a tecla do mapa"
+	)
+	var pad := InputPrompts.map_hint("a casa", true)
+	assert_true(pad.begins_with("["), "no controle, o botão de Personagem")
+	assert_true(pad.contains("Personagem > Mapa: a casa"), "e o caminho até a aba Mapa")

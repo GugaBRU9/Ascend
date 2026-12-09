@@ -32,9 +32,17 @@ func setup(pickup_item: ItemData, pickup_count: int, water: int = -1) -> void:
 	count = maxi(pickup_count, 1)
 	water_left = water
 	# O fragmento é o pó endurecido que a mancha sente: ele é extraído, não pego.
-	var verb := "Extrair" if item.category == ItemData.Category.FRAGMENT else "Pegar"
-	_interactable.prompt = "%s %s" % [verb, item.display_name.to_lower()]
+	# O nome do fragmento ("Força I (passivo)") fica como está: o número romano não diminui.
+	if item.category == ItemData.Category.FRAGMENT:
+		_interactable.prompt = "Extrair %s" % item.display_name
+	else:
+		_interactable.prompt = "Pegar %s" % item.display_name.to_lower()
 	queue_redraw()
+
+
+## O texto do botão: "Pegar …" ou, num fragmento, "Extrair …".
+func prompt() -> String:
+	return _interactable.prompt
 
 
 ## Atualiza quantas unidades sobraram no chão depois de uma coleta parcial.

@@ -7,6 +7,9 @@ extends MenuLayer
 ## numa linha da mochila, guarda. O que não couber fica onde estava, com o aviso. A lista
 ## rola quando não cabe.
 
+## Algo da mochila foi guardado no armazém de `cache` (a cena acompanha o tutorial).
+signal stored(cache: SupplyCache, item: ItemData)
+
 const TAKE_ALL := &"pegar_tudo"
 const INSIDE_HEADER := &"secao_dentro"
 const BACKPACK_HEADER := &"secao_mochila"
@@ -17,6 +20,13 @@ const LIST_WIDTH: float = 520.0
 const LIST_HEIGHT: float = 300.0
 const FULL_BACKPACK: String = "Sua mochila está cheia."
 const FULL_STORAGE: String = "Não cabe mais nada aqui."
+## Marca da história de quem já viu a dica da primeira vez num armazém.
+const TIP_FLAG: StringName = &"dica_armazem"
+## A dica da primeira vez, com os botões: escolher e confirmar.
+const TIP: String = (
+	"Primeira vez num armazém: [%s] escolha uma linha e [%s] pega o que está dentro ou"
+	+ " guarda o que está na mochila."
+)
 
 @export var player: Player
 
@@ -25,6 +35,7 @@ var _list: MenuList = MenuList.new()
 var _title: Label
 var _feedback: Label
 var _hint: Label
+var _tip: Label
 var _view: MenuListView
 var _scroll: ScrollContainer
 # O nome e a quantidade da última pilha passada, para o retorno.
@@ -37,6 +48,11 @@ func _init() -> void:
 	var column := MenuStyle.centered_panel(self)
 	_title = MenuStyle.title("")
 	column.add_child(_title)
+	_tip = MenuStyle.label("", MenuStyle.TEXT_SIZE, Palette.MENU_ACCENT)
+	_tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_tip.custom_minimum_size.x = LIST_WIDTH
+	_tip.visible = false
+	column.add_child(_tip)
 	column.add_child(
 		MenuStyle.label(
 			"Confirme numa linha de dentro para pegar; numa da mochila, para guardar.",
@@ -79,6 +95,11 @@ func title_text() -> String:
 	return _title.text
 
 
+## A dica da primeira vez, ou vazio se ela não aparece nesta abertura.
+func tip_text() -> String:
+	return _tip.text if _tip.visible else ""
+
+
 ## Pega a pilha do espaço `slot` do armazém para a mochila. Devolve quantas unidades vieram.
 func take(slot: int) -> int:
 	var moved := _move(_cache.storage(), slot, _backpack(), FULL_BACKPACK)
@@ -90,9 +111,12 @@ func take(slot: int) -> int:
 
 ## Guarda a pilha do espaço `slot` da mochila no armazém. Devolve quantas unidades foram.
 func store(slot: int) -> int:
+	var stack := _backpack().stack_at(slot)
+	var item: ItemData = stack.item if stack != null else null
 	var moved := _move(_backpack(), slot, _cache.storage(), FULL_STORAGE)
 	if moved > 0:
 		_feedback.text = "Guardou: %s." % _last_moved
+		stored.emit(_cache, item)
 	_rebuild()
 	return moved
 
@@ -137,6 +161,11 @@ func _move(from: Backpack, slot: int, to: Backpack, full_text: String) -> int:
 func _on_opened() -> void:
 	_title.text = _cache.title()
 	_feedback.text = ""
+	# Na primeira vez num armazém, a dica com os botões fica no alto da tela.
+	_tip.visible = not Story.state.has_flag(TIP_FLAG)
+	if _tip.visible:
+		_tip.text = MenuInput.first_time_tip(TIP, InputDevice.is_gamepad())
+		Story.state.set_flag(TIP_FLAG)
 	_rebuild()
 	_list.select_first()
 

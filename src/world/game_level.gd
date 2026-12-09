@@ -88,6 +88,8 @@ var _rest_points: Array[RestPoint] = []
 var _map_layout: PlaceMap
 # Quando ele disse por último que está de mão vazia, em segundos do relógio.
 var _refused_at: float = -INF
+# Até quando a dica fixa fica na tela (`teach`): ela sai quando isto devolve verdadeiro.
+var _hint_done: Callable = Callable()
 
 
 func _ready() -> void:
@@ -108,7 +110,7 @@ func _ready() -> void:
 		director.begin()
 		# Depois do save aplicado: a história carregada já traz as visitas de antes.
 		Story.state.visit(place_id, place_name)
-	menus.character.evolution_unlocked = is_awake()
+	_apply_awakening(is_awake())
 	player.armed = Crowbar.is_held(place_id, Story.state)
 	player.combat_enabled = can_fight()
 	_start()
@@ -124,7 +126,33 @@ func is_awake() -> bool:
 ## A mancha desperta (terraço): marca a história e libera a aba Evolução.
 func awaken() -> void:
 	Story.state.set_flag(Awakening.FLAG)
-	menus.character.evolution_unlocked = true
+	_apply_awakening(true)
+
+
+## Mostra a dica fixa `text`, com o botão, até `done` devolver verdadeiro (conferido a cada
+## quadro): um verbo básico fica na tela até o jogador usá-lo. Uma dica nova troca a de
+## antes. O(1) por quadro.
+func teach(text: String, done: Callable) -> void:
+	if done.is_valid() and done.call():
+		return
+	_hint_done = done
+	hud.hint().hold(text)
+
+
+## Diz se uma dica fixa está na tela.
+func is_teaching() -> bool:
+	return _hint_done.is_valid()
+
+
+## Tira a dica fixa da tela antes da hora.
+func stop_teaching() -> void:
+	_hint_done = Callable()
+	hud.hint().clear()
+
+
+func _process(_delta: float) -> void:
+	if _hint_done.is_valid() and _hint_done.call():
+		stop_teaching()
 
 
 ## Diz se o protagonista pode atacar aqui: fora dos lugares de paz e com o pé de cabra.
@@ -581,6 +609,15 @@ func _on_attack_refused() -> void:
 	var line := _empty_hands_line()
 	if not line.is_empty():
 		SpeechBubble.say_on(player, line)
+
+
+# Antes da mancha despertar, ele é uma pessoa comum: sem aba Evolução, sem bancada nem
+# redistribuição no descanso, e sem arranhões sorteados nas lutas (a única ferida de
+# infectado que conta no prólogo é a do Caio, no beco, e o medo de virar é a história dela).
+func _apply_awakening(awake: bool) -> void:
+	menus.character.evolution_unlocked = awake
+	menus.rest.rpg_unlocked = awake
+	enemies.injury_scale = 1.0 if awake else 0.0
 
 
 # A abertura a frio: sem HUD, sem menus e sem botões, do começo ao fim.

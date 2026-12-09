@@ -54,7 +54,7 @@
         },
         {
           "speaker": "Caio",
-          "text": "Valeu por ontem. Pelo ônibus.",
+          "text": "Valeu por anteontem. Pelo ônibus.",
           "requires": {
             "flags": [
               "ajudou_onibus"

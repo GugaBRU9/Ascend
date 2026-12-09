@@ -50,6 +50,10 @@
           }
         },
         {
+          "speaker": "Lia",
+          "text": "Foi o pó do laboratório. Quem respirou muito virou. Quem morreu levantou."
+        },
+        {
           "speaker": "Caio",
           "text": "Tá. E agora a gente faz o quê?"
         }
@@ -122,15 +126,19 @@
       "lines": [
         {
           "speaker": "Lia",
-          "text": "Quem respirou muito pó virou em minutos. O Renan. A moça da cantina."
+          "text": "O Renan virou em minutos. A moça da cantina também."
         },
         {
           "speaker": "Caio",
-          "text": "Quem morreu levantou. Eles correm, são fortes, não sentem dor."
+          "text": "Eles correm, são fortes, não sentem dor."
         },
         {
           "speaker": "Lia",
           "text": "E vão atrás de barulho. Qualquer barulho."
+        },
+        {
+          "speaker": "Lia",
+          "text": "E não deixa arranhar. Não sei o que um arranhão faz, e não quero descobrir."
         }
       ],
       "next": "perguntas"
@@ -139,7 +147,7 @@
       "lines": [
         {
           "speaker": "Caio",
-          "text": "O pão que sobrou, meio pote de manteiga, um saco de arroz, um de macarrão. E a água."
+          "text": "O que sobrou na geladeira e no armário. E a água da pia, da bacia e das panelas."
         },
         {
           "speaker": "Lia",

@@ -21,6 +21,22 @@ func test_supplies_add_up_across_backpacks() -> void:
 	assert_eq(RestRule.food(_group), 3, "3 barras: 3 porções")
 
 
+func test_home_stores_count_and_are_spent_first() -> void:
+	var sink := Backpack.new()
+	sink.add(ItemCatalog.find(&"agua_da_pia"))
+	var fridge := Backpack.new()
+	fridge.add(ItemCatalog.find(&"pao"), 1)
+	_you.backpack.add(ItemCatalog.find(&"barra_cereal"), 2)
+	var stores: Array[Backpack] = [sink, fridge]
+	assert_eq(RestRule.stored(stores), Vector2i(3, 1), "a pia cheia: 3 de água; o pão: 1")
+	var result := RestRule.rest(_group, stores)
+	assert_true(result.supplied, "com o que está guardado em casa, o descanso vale")
+	assert_eq(sink.water(), 1, "a água sai primeiro da pia")
+	assert_eq(fridge.food(), 0, "a comida, primeiro da geladeira")
+	assert_eq(_you.backpack.food(), 1, "e o resto, das mochilas")
+	assert_true(RestRule.rest(_group, []).water_missing > 0, "sem a pia, falta água")
+
+
 func test_rest_spends_one_of_each_per_person_and_heals() -> void:
 	_you.backpack.add(ItemCatalog.find(&"garrafa_agua"), 3)
 	_you.backpack.add(ItemCatalog.find(&"barra_cereal"), 3)
