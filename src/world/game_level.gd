@@ -133,7 +133,10 @@ func awaken() -> void:
 ## quadro): um verbo básico fica na tela até o jogador usá-lo. Uma dica nova troca a de
 ## antes. O(1) por quadro.
 func teach(text: String, done: Callable) -> void:
-	if done.is_valid() and done.call():
+	if not done.is_valid():
+		GameLog.error("lugar", "Dica sem condição de fim: '%s'." % text)
+		return
+	if done.call():
 		return
 	_hint_done = done
 	hud.hint().hold(text)
