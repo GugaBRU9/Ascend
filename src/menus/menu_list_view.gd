@@ -3,11 +3,15 @@ extends BoxContainer
 ## Mostra uma `MenuList` na tela: uma `MenuRow` por opção, em coluna ou em linha (as abas).
 ##
 ## Passar o cursor do mouse marca a opção; o clique a confirma, como o botão de Confirmar.
+## O botão de lado de uma opção (a lixeira de um save) se marca e se clica do mesmo jeito,
+## e avisa por `side_activated`.
 ## O mouse só vale depois que a lista passou um quadro montada: antes disso as linhas
 ## ainda estão empilhadas num canto, à espera do arranjo, e um movimento ou clique ali
 ## cairia na última.
 
 signal activated(id: StringName)
+## O botão de lado da opção `id` foi clicado.
+signal side_activated(id: StringName)
 
 var list: MenuList
 
@@ -62,19 +66,34 @@ func _refresh() -> void:
 		row.clicked.connect(_on_row_clicked.bind(index))
 		add_child(row)
 		_rows.append(row)
+	var reserve_side := false
+	for index: int in list.size():
+		reserve_side = reserve_side or list.item_at(index).side_icon != &""
 	for index: int in _rows.size():
-		_rows[index].show_item(list.item_at(index), index == list.selected)
+		var selected := index == list.selected
+		_rows[index].show_item(list.item_at(index), selected, list.on_side, reserve_side)
 
 
-func _on_row_hovered(index: int) -> void:
+## A linha de posição `index`, para os testes e as capturas.
+func row_at(index: int) -> MenuRow:
+	return _rows[index] if index >= 0 and index < _rows.size() else null
+
+
+func _on_row_hovered(side: bool, index: int) -> void:
 	if _gate.is_open():
 		list.select(index)
+		list.focus_side(side)
 
 
-func _on_row_clicked(index: int) -> void:
+func _on_row_clicked(side: bool, index: int) -> void:
 	if not _gate.is_open():
 		return
 	list.select(index)
+	list.focus_side(side)
 	var item := list.item_at(index)
-	if item != null and item.enabled:
+	if item == null or not item.enabled:
+		return
+	if side and item.side_icon != &"":
+		side_activated.emit(item.id)
+	else:
 		activated.emit(item.id)

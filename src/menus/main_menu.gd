@@ -1,12 +1,12 @@
 class_name MainMenu
 extends Control
 ## Menu principal (UI03), a primeira tela do jogo: Continuar, Novo jogo, Carregar,
-## Apagar save, Importar ou exportar save, Opções e Sair.
+## Importar ou exportar save, Opções e Sair.
 ##
-## Continuar carrega o jogo salvo por último e só vale com algum save. Novo jogo, Carregar,
-## Apagar save e Importar ou exportar abrem os espaços de salvamento (`SaveSlotsScreen`);
-## Carregar e Apagar save só valem com algum save. Antes de trocar de cena, a partida fica
-## pronta na `Session`.
+## Continuar carrega o jogo salvo por último e só vale com algum save. Novo jogo, Carregar
+## e Importar ou exportar abrem os espaços de salvamento (`SaveSlotsScreen`), onde cada
+## save tem a sua lixeira; Carregar só vale com algum save. Antes de trocar de cena, a
+## partida fica pronta na `Session`.
 
 ## Uma partida nova foi preparada na `Session` (espaço e modo escolhidos).
 signal new_game_requested
@@ -17,7 +17,6 @@ signal quit_requested
 const CONTINUE := &"continuar"
 const NEW_GAME := &"novo_jogo"
 const LOAD := &"carregar"
-const ERASE := &"apagar_save"
 const TRANSFER := &"importar_exportar"
 const OPTIONS := &"opcoes"
 const QUIT := &"sair"
@@ -50,7 +49,6 @@ func _init() -> void:
 	_list.add(CONTINUE, "Continuar", MenuIcons.CONTINUE)
 	_list.add(NEW_GAME, "Novo jogo", MenuIcons.NEW_GAME)
 	_list.add(LOAD, "Carregar", MenuIcons.LOAD)
-	_list.add(ERASE, "Apagar save", MenuIcons.ERASE)
 	_list.add(TRANSFER, "Importar ou exportar save", MenuIcons.TRANSFER)
 	_list.add(OPTIONS, "Opções", MenuIcons.OPTIONS)
 	_list.add(QUIT, "Sair", MenuIcons.QUIT)
@@ -105,6 +103,11 @@ func slots() -> SaveSlotsScreen:
 	return _slots
 
 
+## O texto do rodapé com os botões.
+func hint_text() -> String:
+	return _hint.text
+
+
 ## Os nomes das opções ligadas, na ordem em que aparecem.
 func enabled_labels() -> PackedStringArray:
 	var labels := PackedStringArray()
@@ -149,8 +152,6 @@ func _activate(id: StringName) -> void:
 			_open_slots(SaveSlotsScreen.Mode.NEW_GAME)
 		LOAD:
 			_open_slots(SaveSlotsScreen.Mode.LOAD)
-		ERASE:
-			_open_slots(SaveSlotsScreen.Mode.ERASE_SAVE)
 		TRANSFER:
 			_open_slots(SaveSlotsScreen.Mode.TRANSFER)
 		OPTIONS:
@@ -182,7 +183,6 @@ func _refresh_enabled() -> void:
 		any = any or store.has(slot)
 	_list.set_enabled(CONTINUE, any and store.latest() >= 0)
 	_list.set_enabled(LOAD, any)
-	_list.set_enabled(ERASE, any)
 
 
 func _start_new(slot: int, permadeath: bool) -> void:
@@ -219,7 +219,10 @@ func _start_game() -> void:
 
 func _refresh_hint() -> void:
 	var gamepad := InputDevice.is_gamepad()
-	_hint.text = _options.hint(gamepad) if _options.visible else MenuInput.hint(gamepad)
+	if _options.visible:
+		_hint.text = _options.hint(gamepad)
+	else:
+		_hint.text = MenuInput.hint(gamepad, _slots.hint_extra(gamepad))
 
 
 func _on_device_changed(_device: int) -> void:

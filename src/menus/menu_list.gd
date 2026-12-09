@@ -4,6 +4,9 @@ extends RefCounted
 ##
 ## Não desenha nada; a `MenuListView` mostra. Uma opção desligada aparece apagada e é
 ## pulada ao andar pela lista.
+##
+## Uma opção pode ter um botão de lado, à frente dela (a lixeira dos espaços de save). A
+## marca vai para ele com `focus_side` e sai sozinha ao parar numa opção sem botão de lado.
 
 signal changed
 
@@ -16,9 +19,13 @@ class Item:
 	var icon: StringName
 	var enabled: bool = true
 	var value: String = ""
+	## Ícone do botão à frente da opção; vazio quando não tem.
+	var side_icon: StringName = &""
 
 
 var selected: int = -1
+## A marca está no botão de lado da opção marcada, e não nela.
+var on_side: bool = false
 
 var _items: Array[Item] = []
 
@@ -40,6 +47,7 @@ func add(id: StringName, label: String, icon: StringName = &"", enabled: bool = 
 func clear() -> void:
 	_items.clear()
 	selected = -1
+	on_side = false
 	changed.emit()
 
 
@@ -77,6 +85,7 @@ func select(index: int) -> bool:
 	if item == null or not item.enabled or index == selected:
 		return false
 	selected = index
+	on_side = on_side and item.side_icon != &""
 	changed.emit()
 	return true
 
@@ -84,6 +93,7 @@ func select(index: int) -> bool:
 ## Marca a primeira opção ligada.
 func select_first() -> void:
 	selected = -1
+	on_side = false
 	for index: int in _items.size():
 		if _items[index].enabled:
 			selected = index
@@ -104,6 +114,28 @@ func set_enabled(id: StringName, enabled: bool) -> void:
 		select_first()
 		return
 	changed.emit()
+
+
+## Põe um botão à frente da opção `id`, com o ícone `icon`.
+func set_side_icon(id: StringName, icon: StringName) -> void:
+	var item := item_at(_index_of(id))
+	if item == null or item.side_icon == icon:
+		return
+	item.side_icon = icon
+	if icon == &"" and item_at(selected) == item:
+		on_side = false
+	changed.emit()
+
+
+## Leva a marca para o botão de lado da opção marcada (`side` verdadeiro) ou de volta para
+## ela. Devolve se a marca mudou; não muda quando a opção não tem botão de lado.
+func focus_side(side: bool) -> bool:
+	var item := item_at(selected)
+	if item == null or side == on_side or (side and item.side_icon == &""):
+		return false
+	on_side = side
+	changed.emit()
+	return true
 
 
 ## Troca o valor mostrado ao lado da opção.

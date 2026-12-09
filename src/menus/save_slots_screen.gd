@@ -1,10 +1,13 @@
 class_name SaveSlotsScreen
 extends VBoxContainer
-## Os espaços de salvamento no menu principal (UI03 e RF11): Novo jogo, Carregar, Apagar
-## save e Importar ou exportar save (RF11.3). Dois níveis (UI05): a lista e as ações da
-## linha escolhida. Substituir pede um segundo aperto; apagar pergunta com todas as letras
-## ("Apagar para sempre" ou "Cancelar"), e dá para apagar de Novo jogo, Carregar e Apagar
-## save.
+## Os espaços de salvamento no menu principal (UI03 e RF11): Novo jogo, Carregar e
+## Importar ou exportar save (RF11.3). Dois níveis (UI05): a lista e as ações da linha
+## escolhida. Substituir pede um segundo aperto.
+##
+## Em Novo jogo e Carregar, cada espaço com save tem uma lixeira à frente: o mouse clica
+## nela, e o teclado ou o controle chega nela com a seta para a esquerda. Apagar, pela
+## lixeira ou pela ação Apagar do espaço, pergunta com todas as letras ("Apagar para
+## sempre" ou "Cancelar", que vem marcado).
 ##
 ## Esta tela só mexe nos arquivos (apagar, exportar, importar). Começar e carregar uma
 ## partida são pedidos a quem abriu a tela.
@@ -14,7 +17,7 @@ signal section_changed
 signal start_requested(slot: int, permadeath: bool)
 signal load_requested(slot: int)
 
-enum Mode { NEW_GAME, LOAD, TRANSFER, ERASE_SAVE }
+enum Mode { NEW_GAME, LOAD, TRANSFER }
 enum Level { LIST, ACTIONS }
 
 const SLOT_PREFIX: String = "espaco_"
@@ -32,11 +35,6 @@ const TITLES: Dictionary = {
 	Mode.NEW_GAME: "Novo jogo",
 	Mode.LOAD: "Carregar",
 	Mode.TRANSFER: "Importar ou exportar save",
-	Mode.ERASE_SAVE: "Apagar save",
-}
-const LIST_DETAILS: Dictionary = {
-	Mode.LOAD: "Escolha um espaço para carregar ou apagar.",
-	Mode.ERASE_SAVE: "Escolha o espaço que vai ser apagado.",
 }
 const CONFIRM_AGAIN: String = "confirme de novo"
 const CONFIRM_OVERWRITE: String = "já exportado: confirme para substituir"
@@ -58,6 +56,8 @@ var _imports: PackedStringArray = PackedStringArray()
 var _armed_action: StringName = &""
 # As ações mostram a pergunta de apagar o espaço da linha escolhida.
 var _asking_erase: bool = false
+# A pergunta veio da lixeira: Cancelar e Voltar levam de volta a ela, na lista.
+var _erase_from_list: bool = false
 
 
 func _init() -> void:
@@ -73,6 +73,7 @@ func _init() -> void:
 	_list_view = MenuListView.new(true, ROW_WIDTH)
 	_list_view.bind(_list)
 	_list_view.activated.connect(confirm)
+	_list_view.side_activated.connect(_ask_erase_from_list)
 	add_child(_list_view)
 	_actions_view = MenuListView.new(true, ROW_WIDTH)
 	_actions_view.bind(_actions)
@@ -100,7 +101,7 @@ func read_input() -> bool:
 	var active := _list if _level == Level.LIST else _actions
 	if MenuInput.back():
 		if _level == Level.ACTIONS:
-			_show_list()
+			_back_to_list()
 			return true
 		visible = false
 		section_changed.emit()
@@ -111,8 +112,15 @@ func read_input() -> bool:
 	elif MenuInput.down():
 		active.move(1)
 		_disarm()
+	elif _level == Level.LIST and MenuInput.left():
+		_list.focus_side(true)
+	elif _level == Level.LIST and MenuInput.right():
+		_list.focus_side(false)
 	elif MenuInput.accept():
-		confirm(active.selected_id())
+		if _level == Level.LIST and _list.on_side:
+			_ask_erase_from_list(_list.selected_id())
+		else:
+			confirm(active.selected_id())
 	return true
 
 
@@ -129,12 +137,29 @@ func action_list() -> MenuList:
 	return _actions
 
 
+## A vista da lista, para os testes clicarem nas linhas.
+func list_view() -> MenuListView:
+	return _list_view
+
+
 func feedback_text() -> String:
 	return _feedback.text
 
 
 func detail_text() -> String:
 	return _detail.text
+
+
+## O botão extra do rodapé: na lista com lixeiras, a seta que chega nelas.
+func hint_extra(gamepad: bool) -> String:
+	if not visible or _level != Level.LIST:
+		return ""
+	for index: int in _list.size():
+		if _list.item_at(index).side_icon != &"":
+			var button := InputPrompts.label(InputScheme.MOVE_LEFT, gamepad)
+			# No controle, o nome do analógico sozinho não diz para que lado.
+			return "[%s] apagar" % (button + " esquerda" if gamepad else button)
+	return ""
 
 
 ## Mostra um retorno na tela, como uma recusa de quem abriu.
@@ -180,8 +205,8 @@ func _run(id: StringName) -> void:
 			)
 			_show_list()
 		ERASE_NO:
-			if mode == Mode.ERASE_SAVE:
-				_show_list()
+			if _erase_from_list:
+				_back_to_list()
 			else:
 				_asking_erase = false
 				_detail.text = ""
@@ -254,6 +279,17 @@ func _import(slot: int) -> void:
 	_show_list()
 
 
+# A lixeira da linha `id` foi escolhida: a pergunta vem direto, sem as ações do espaço.
+func _ask_erase_from_list(id: StringName) -> void:
+	if _level != Level.LIST or _list.selected_id() != id:
+		return
+	var item := _list.item_at(_list.selected)
+	if item == null or not item.enabled or item.side_icon == &"":
+		return
+	_row = id
+	_open_actions(true)
+
+
 # Troca as ações pela pergunta: o espaço, o que tem nele, e que não tem volta.
 func _ask_erase() -> void:
 	_asking_erase = true
@@ -262,10 +298,20 @@ func _ask_erase() -> void:
 	_actions.select_id(ERASE_NO)
 
 
+# Volta para a lista; se a pergunta veio da lixeira, a marca volta para ela.
+func _back_to_list() -> void:
+	var to_trash := _erase_from_list
+	_show_list()
+	if to_trash:
+		_list.select_id(_row)
+		_list.focus_side(true)
+
+
 func _show_list() -> void:
 	_level = Level.LIST
 	_armed_action = &""
 	_asking_erase = false
+	_erase_from_list = false
 	_actions.clear()
 	_actions_view.visible = false
 	_list_view.visible = true
@@ -273,11 +319,13 @@ func _show_list() -> void:
 	section_changed.emit()
 
 
-func _open_actions() -> void:
+# Abre as ações da linha `_row`; com `erase_question`, já na pergunta de apagar.
+func _open_actions(erase_question: bool = false) -> void:
 	_level = Level.ACTIONS
 	_feedback.text = ""
 	_armed_action = &""
-	_asking_erase = mode == Mode.ERASE_SAVE
+	_asking_erase = erase_question
+	_erase_from_list = erase_question
 	_list_view.visible = false
 	_actions_view.visible = true
 	_build_actions()
@@ -292,7 +340,7 @@ func _build_list() -> void:
 	var keep := _list.selected_id()
 	_list.clear()
 	var store := Session.store
-	_detail.text = LIST_DETAILS.get(mode, "") as String
+	_detail.text = ""
 	for slot: int in SaveStore.SLOT_COUNT:
 		var summary := store.summary(slot)
 		if mode == Mode.TRANSFER:
@@ -303,6 +351,8 @@ func _build_list() -> void:
 			var id := StringName(SLOT_PREFIX + str(slot))
 			_list.add(id, "Espaço %d" % (slot + 1), &"", mode == Mode.NEW_GAME or store.has(slot))
 			_list.set_value(id, summary)
+			if store.has(slot):
+				_list.set_side_icon(id, MenuIcons.ERASE)
 	if mode == Mode.TRANSFER:
 		_add_imports(store)
 	if not _list.select_id(keep):

@@ -73,6 +73,28 @@ func test_every_icon_name_is_known() -> void:
 		assert_true(names.has(CharacterMenu.TAB_ICONS[index]), "e o de cada aba também")
 
 
+func test_the_side_button_follows_the_selection() -> void:
+	var list := MenuList.new()
+	list.add(&"a", "Com lixeira")
+	list.add(&"b", "Sem lixeira")
+	list.add(&"c", "Com lixeira")
+	list.set_side_icon(&"a", MenuIcons.ERASE)
+	list.set_side_icon(&"c", MenuIcons.ERASE)
+	assert_true(list.focus_side(true), "a marca vai para o botão de lado")
+	assert_false(list.focus_side(true), "e não muda se já está lá")
+	list.move(1)
+	assert_false(list.on_side, "numa opção sem botão de lado, a marca sai dele")
+	assert_false(list.focus_side(true), "e não tem como ir para ele")
+	list.move(1)
+	assert_true(list.focus_side(true), "na próxima com botão, volta a poder")
+	list.set_side_icon(&"c", &"")
+	assert_false(list.on_side, "tirar o botão da opção marcada tira a marca dele")
+	assert_false(list.focus_side(false), "e voltar para a opção não muda nada")
+	list.focus_side(true)
+	list.clear()
+	assert_false(list.on_side, "limpar a lista também")
+
+
 # Ligado a um método, e não a uma lambda: a lambda prenderia este teste no objeto que ele
 # guarda (um ciclo de referências que só some quando o jogo fecha).
 func _on_changed() -> void:

@@ -310,9 +310,6 @@ func test_main_menu_continues_loads_and_trades_saves() -> void:
 	await _open_from_root(menu, MainMenu.LOAD)
 	var slots := menu.slots()
 	assert_false(_is_enabled(slots.list(), &"espaco_1"), "espaço vazio não carrega")
-	assert_eq(
-		slots.detail_text(), "Escolha um espaço para carregar ou apagar.", "a lista diz o que faz"
-	)
 	await _tap_ui(MenuInput.ACCEPT)
 	slots.action_list().select_id(SaveSlotsScreen.ERASE)
 	await _tap_ui(MenuInput.ACCEPT)
@@ -434,22 +431,22 @@ func test_the_mouse_only_counts_after_the_list_is_laid_out() -> void:
 	world.add_child(view)
 	# Antes do arranjo, as linhas estão empilhadas e a última fica por cima.
 	var last := view.get_child(2) as MenuRow
-	last.hovered.emit()
-	last.clicked.emit()
+	last.hovered.emit(false)
+	last.clicked.emit(false)
 	assert_eq(list.selected_id(), &"um", "recém-criada, a lista não deixa o mouse mexer na marca")
 	assert_true(activated.is_empty(), "nem confirmar uma opção")
 	await frames(2)
 	assert_true(view.is_mouse_ready(), "um quadro depois o mouse passa a valer")
-	last.hovered.emit()
+	last.hovered.emit(false)
 	assert_eq(list.selected_id(), &"tres", "mexer o cursor marca a linha")
-	last.clicked.emit()
+	last.clicked.emit(false)
 	assert_eq(activated, PackedStringArray(["tres"]), "e o clique confirma")
 	view.visible = false
 	view.visible = true
-	(view.get_child(0) as MenuRow).hovered.emit()
+	(view.get_child(0) as MenuRow).hovered.emit(false)
 	assert_eq(list.selected_id(), &"tres", "ao reaparecer, a lista espera o arranjo de novo")
 	await frames(2)
-	(view.get_child(0) as MenuRow).hovered.emit()
+	(view.get_child(0) as MenuRow).hovered.emit(false)
 	assert_eq(list.selected_id(), &"um", "e depois volta a aceitar o mouse")
 
 
