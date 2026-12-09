@@ -1,8 +1,10 @@
 class_name SaveSlotsScreen
 extends VBoxContainer
-## Os espaços de salvamento no menu principal (UI03 e RF11): Novo jogo, Carregar e
-## Importar ou exportar save (RF11.3). Dois níveis (UI05): a lista e as ações da linha
-## escolhida. Apagar e substituir pedem confirmação.
+## Os espaços de salvamento no menu principal (UI03 e RF11): Novo jogo, Carregar, Apagar
+## save e Importar ou exportar save (RF11.3). Dois níveis (UI05): a lista e as ações da
+## linha escolhida. Substituir pede um segundo aperto; apagar pergunta com todas as letras
+## ("Apagar para sempre" ou "Cancelar"), e dá para apagar de Novo jogo, Carregar e Apagar
+## save.
 ##
 ## Esta tela só mexe nos arquivos (apagar, exportar, importar). Começar e carregar uma
 ## partida são pedidos a quem abriu a tela.
@@ -12,7 +14,7 @@ signal section_changed
 signal start_requested(slot: int, permadeath: bool)
 signal load_requested(slot: int)
 
-enum Mode { NEW_GAME, LOAD, TRANSFER }
+enum Mode { NEW_GAME, LOAD, TRANSFER, ERASE_SAVE }
 enum Level { LIST, ACTIONS }
 
 const SLOT_PREFIX: String = "espaco_"
@@ -23,11 +25,18 @@ const START := &"comecar"
 const START_PERMADEATH := &"comecar_permadeath"
 const LOAD := &"carregar"
 const ERASE := &"apagar"
+const ERASE_YES := &"apagar_sim"
+const ERASE_NO := &"apagar_nao"
 const TARGET_PREFIX: String = "para_"
 const TITLES: Dictionary = {
 	Mode.NEW_GAME: "Novo jogo",
 	Mode.LOAD: "Carregar",
 	Mode.TRANSFER: "Importar ou exportar save",
+	Mode.ERASE_SAVE: "Apagar save",
+}
+const LIST_DETAILS: Dictionary = {
+	Mode.LOAD: "Escolha um espaço para carregar ou apagar.",
+	Mode.ERASE_SAVE: "Escolha o espaço que vai ser apagado.",
 }
 const CONFIRM_AGAIN: String = "confirme de novo"
 const CONFIRM_OVERWRITE: String = "já exportado: confirme para substituir"
@@ -45,8 +54,10 @@ var _list_view: MenuListView
 var _actions_view: MenuListView
 var _row: StringName = &""
 var _imports: PackedStringArray = PackedStringArray()
-# A ação que já foi confirmada uma vez e espera a segunda (apagar ou substituir).
+# A ação que já foi confirmada uma vez e espera a segunda (substituir).
 var _armed_action: StringName = &""
+# As ações mostram a pergunta de apagar o espaço da linha escolhida.
+var _asking_erase: bool = false
 
 
 func _init() -> void:
@@ -161,13 +172,21 @@ func _run(id: StringName) -> void:
 		LOAD:
 			load_requested.emit(slot)
 		ERASE:
-			if not _confirmed_twice(id):
-				return
+			_ask_erase()
+		ERASE_YES:
 			var erased := Session.store.erase(slot)
 			_feedback.text = (
 				"Espaço %d apagado." % (slot + 1) if erased else "Não foi possível apagar."
 			)
 			_show_list()
+		ERASE_NO:
+			if mode == Mode.ERASE_SAVE:
+				_show_list()
+			else:
+				_asking_erase = false
+				_detail.text = ""
+				_build_actions()
+				_actions.select_id(ERASE)
 		_:
 			var target := _number_after(id, TARGET_PREFIX)
 			if target < 0 or (Session.store.has(target) and not _confirmed_twice(id)):
@@ -235,9 +254,18 @@ func _import(slot: int) -> void:
 	_show_list()
 
 
+# Troca as ações pela pergunta: o espaço, o que tem nele, e que não tem volta.
+func _ask_erase() -> void:
+	_asking_erase = true
+	_armed_action = &""
+	_build_actions()
+	_actions.select_id(ERASE_NO)
+
+
 func _show_list() -> void:
 	_level = Level.LIST
 	_armed_action = &""
+	_asking_erase = false
 	_actions.clear()
 	_actions_view.visible = false
 	_list_view.visible = true
@@ -249,10 +277,14 @@ func _open_actions() -> void:
 	_level = Level.ACTIONS
 	_feedback.text = ""
 	_armed_action = &""
+	_asking_erase = mode == Mode.ERASE_SAVE
 	_list_view.visible = false
 	_actions_view.visible = true
 	_build_actions()
-	_actions.select_first()
+	if _asking_erase:
+		_actions.select_id(ERASE_NO)
+	else:
+		_actions.select_first()
 	section_changed.emit()
 
 
@@ -260,7 +292,7 @@ func _build_list() -> void:
 	var keep := _list.selected_id()
 	_list.clear()
 	var store := Session.store
-	_detail.text = ""
+	_detail.text = LIST_DETAILS.get(mode, "") as String
 	for slot: int in SaveStore.SLOT_COUNT:
 		var summary := store.summary(slot)
 		if mode == Mode.TRANSFER:
@@ -290,22 +322,33 @@ func _build_actions() -> void:
 	var keep := _actions.selected_id()
 	_actions.clear()
 	var store := Session.store
-	if mode == Mode.NEW_GAME:
-		var slot := _number_after(_row, SLOT_PREFIX)
+	var slot := _number_after(_row, SLOT_PREFIX)
+	# A pasta da troca de saves fica à vista; nos outros modos, o detalhe é da pergunta.
+	if mode != Mode.TRANSFER:
+		_detail.text = ""
+	if _asking_erase:
+		_detail.text = (
+			"Apagar o espaço %d (%s)? Isso não tem volta." % [slot + 1, store.summary(slot)]
+		)
+		_actions.add(ERASE_YES, "Apagar para sempre")
+		_actions.add(ERASE_NO, "Cancelar")
+	elif mode == Mode.NEW_GAME:
 		var replaces := "substitui o save deste espaço" if store.has(slot) else ""
 		_actions.add(START, "Começar")
 		_actions.set_value(START, replaces)
 		_actions.add(START_PERMADEATH, "Começar em permadeath")
 		_actions.set_value(START_PERMADEATH, "morrer apaga o save")
+		if store.has(slot):
+			_actions.add(ERASE, "Apagar")
 	elif mode == Mode.LOAD:
 		_actions.add(LOAD, "Carregar")
 		_actions.add(ERASE, "Apagar")
 	else:
-		for slot: int in SaveStore.SLOT_COUNT:
-			var id := StringName(TARGET_PREFIX + str(slot))
-			_actions.add(id, "Para o espaço %d" % (slot + 1))
-			var occupied := "substitui: %s" % store.summary(slot)
-			_actions.set_value(id, occupied if store.has(slot) else "vazio")
+		for target: int in SaveStore.SLOT_COUNT:
+			var id := StringName(TARGET_PREFIX + str(target))
+			_actions.add(id, "Para o espaço %d" % (target + 1))
+			var occupied := "substitui: %s" % store.summary(target)
+			_actions.set_value(id, occupied if store.has(target) else "vazio")
 	if not _actions.select_id(keep):
 		_actions.select_first()
 

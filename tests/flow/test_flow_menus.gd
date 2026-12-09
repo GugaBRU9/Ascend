@@ -310,17 +310,22 @@ func test_main_menu_continues_loads_and_trades_saves() -> void:
 	await _open_from_root(menu, MainMenu.LOAD)
 	var slots := menu.slots()
 	assert_false(_is_enabled(slots.list(), &"espaco_1"), "espaço vazio não carrega")
+	assert_eq(
+		slots.detail_text(), "Escolha um espaço para carregar ou apagar.", "a lista diz o que faz"
+	)
 	await _tap_ui(MenuInput.ACCEPT)
 	slots.action_list().select_id(SaveSlotsScreen.ERASE)
 	await _tap_ui(MenuInput.ACCEPT)
-	assert_true(Session.store.has(0), "apagar pede confirmação")
-	assert_eq(
-		slots.action_list().value_of(SaveSlotsScreen.ERASE),
-		SaveSlotsScreen.CONFIRM_AGAIN,
-		"e diz isso ao lado"
-	)
+	assert_true(Session.store.has(0), "apagar pergunta antes")
+	assert_true(slots.detail_text().begins_with("Apagar o espaço 1"), "com o espaço na pergunta")
+	assert_eq(slots.action_list().selected_id(), SaveSlotsScreen.ERASE_NO, "Cancelar vem marcado")
 	await _tap_ui(MenuInput.ACCEPT)
-	assert_false(Session.store.has(0), "a segunda vez apaga")
+	assert_true(Session.store.has(0), "cancelar não apaga")
+	assert_eq(slots.action_list().selected_id(), SaveSlotsScreen.ERASE, "e volta para Apagar")
+	await _tap_ui(MenuInput.ACCEPT)
+	slots.action_list().select_id(SaveSlotsScreen.ERASE_YES)
+	await _tap_ui(MenuInput.ACCEPT)
+	assert_false(Session.store.has(0), "Apagar para sempre apaga")
 	assert_eq(slots.feedback_text(), "Espaço 1 apagado.", "com retorno")
 	await _tap_ui(MenuInput.BACK)
 	await _open_from_root(menu, MainMenu.TRANSFER)

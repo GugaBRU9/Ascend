@@ -1,11 +1,12 @@
 class_name MainMenu
 extends Control
 ## Menu principal (UI03), a primeira tela do jogo: Continuar, Novo jogo, Carregar,
-## Importar ou exportar save, Opções e Sair.
+## Apagar save, Importar ou exportar save, Opções e Sair.
 ##
-## Continuar carrega o jogo salvo por último e só vale com algum save. Novo jogo, Carregar
-## e Importar ou exportar abrem os espaços de salvamento (`SaveSlotsScreen`); Carregar só
-## vale com algum save. Antes de trocar de cena, a partida fica pronta na `Session`.
+## Continuar carrega o jogo salvo por último e só vale com algum save. Novo jogo, Carregar,
+## Apagar save e Importar ou exportar abrem os espaços de salvamento (`SaveSlotsScreen`);
+## Carregar e Apagar save só valem com algum save. Antes de trocar de cena, a partida fica
+## pronta na `Session`.
 
 ## Uma partida nova foi preparada na `Session` (espaço e modo escolhidos).
 signal new_game_requested
@@ -16,6 +17,7 @@ signal quit_requested
 const CONTINUE := &"continuar"
 const NEW_GAME := &"novo_jogo"
 const LOAD := &"carregar"
+const ERASE := &"apagar_save"
 const TRANSFER := &"importar_exportar"
 const OPTIONS := &"opcoes"
 const QUIT := &"sair"
@@ -48,6 +50,7 @@ func _init() -> void:
 	_list.add(CONTINUE, "Continuar", MenuIcons.CONTINUE)
 	_list.add(NEW_GAME, "Novo jogo", MenuIcons.NEW_GAME)
 	_list.add(LOAD, "Carregar", MenuIcons.LOAD)
+	_list.add(ERASE, "Apagar save", MenuIcons.ERASE)
 	_list.add(TRANSFER, "Importar ou exportar save", MenuIcons.TRANSFER)
 	_list.add(OPTIONS, "Opções", MenuIcons.OPTIONS)
 	_list.add(QUIT, "Sair", MenuIcons.QUIT)
@@ -146,6 +149,8 @@ func _activate(id: StringName) -> void:
 			_open_slots(SaveSlotsScreen.Mode.NEW_GAME)
 		LOAD:
 			_open_slots(SaveSlotsScreen.Mode.LOAD)
+		ERASE:
+			_open_slots(SaveSlotsScreen.Mode.ERASE_SAVE)
 		TRANSFER:
 			_open_slots(SaveSlotsScreen.Mode.TRANSFER)
 		OPTIONS:
@@ -177,6 +182,7 @@ func _refresh_enabled() -> void:
 		any = any or store.has(slot)
 	_list.set_enabled(CONTINUE, any and store.latest() >= 0)
 	_list.set_enabled(LOAD, any)
+	_list.set_enabled(ERASE, any)
 
 
 func _start_new(slot: int, permadeath: bool) -> void:

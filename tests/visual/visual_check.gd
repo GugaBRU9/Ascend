@@ -161,7 +161,8 @@ func _prepare_saves() -> void:
 			DirAccess.remove_absolute(folder_path.path_join(file_name))
 
 
-# O menu principal depois de jogar (RF11): Carregar mostra o espaço salvo.
+# O menu principal depois de jogar (RF11): Carregar mostra o espaço salvo, e Apagar
+# pergunta antes.
 func _capture_load_menu() -> void:
 	var menu := MAIN_MENU_SCENE.instantiate() as MainMenu
 	menu.acts_on_requests = false
@@ -174,6 +175,14 @@ func _capture_load_menu() -> void:
 	await _tap(MenuInput.ACCEPT)
 	await _frames(6)
 	await _capture("menu_carregar")
+	# Apagar pergunta com todas as letras; a captura não confirma.
+	await _tap(MenuInput.ACCEPT)
+	await _frames(2)
+	await _tap(InputScheme.MOVE_DOWN)
+	await _frames(2)
+	await _tap(MenuInput.ACCEPT)
+	await _frames(6)
+	await _capture("menu_apagar_pergunta")
 	menu.queue_free()
 	await _frames(2)
 

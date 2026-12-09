@@ -9,6 +9,7 @@ const CONTINUE := &"continuar"
 const NEW_GAME := &"novo"
 const LOAD := &"carregar"
 const TRANSFER := &"transferir"
+const ERASE := &"apagar"
 const OPTIONS := &"opcoes"
 const HOME := &"inicio"
 const QUIT := &"sair"
@@ -53,6 +54,13 @@ static func draw(canvas: CanvasItem, icon: StringName, rect: Rect2, color: Color
 					[0.9, 0.58, 0.4, 0.58, 0.4, 0.42, 0.08, 0.66, 0.4, 0.9, 0.4, 0.72, 0.9, 0.72]
 				),
 				color
+			)
+		ERASE:
+			# Uma lixeira: a tampa, a alça e o corpo.
+			canvas.draw_line(o + s * Vector2(0.12, 0.22), o + s * Vector2(0.88, 0.22), color, LINE)
+			canvas.draw_rect(Rect2(o + s * Vector2(0.38, 0.08), s * Vector2(0.24, 0.14)), color)
+			canvas.draw_colored_polygon(
+				_points(o, s, [0.2, 0.3, 0.8, 0.3, 0.72, 0.92, 0.28, 0.92]), color
 			)
 		OPTIONS:
 			canvas.draw_arc(c, s.x * 0.3, 0.0, TAU, 24, color, LINE * 1.5)
@@ -148,6 +156,7 @@ static func names() -> Array[StringName]:
 		NEW_GAME,
 		LOAD,
 		TRANSFER,
+		ERASE,
 		OPTIONS,
 		HOME,
 		QUIT,
