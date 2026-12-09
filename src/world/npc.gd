@@ -29,7 +29,11 @@ const FONT_SIZE: int = 13
 @export_multiline var comment: String = ""
 ## Ligado, quem diz `comment` é a própria pessoa, e não o protagonista.
 @export var speaks_comment: bool = false
-@export var prompt: String = "Falar"
+@export var prompt: String = "Falar":
+	set(value):
+		prompt = value
+		if _interactable != null:
+			_interactable.prompt = value
 ## Desligado, ninguém fala com ela (quem dorme, quem está longe).
 @export var talkable: bool = true
 

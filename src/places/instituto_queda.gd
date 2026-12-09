@@ -325,6 +325,8 @@ func _on_fire_door(_by: Player) -> void:
 	cutscene.set_control(true)
 
 
+# O professor fica sentado ao lado da escada de incêndio. A saída tem prioridade 1 na cena,
+# para ele não tomar o botão de quem chega na porta.
 func _after_decision() -> void:
 	var abel := piece("Abel") as Npc
 	abel.stop_following()
@@ -332,6 +334,7 @@ func _after_decision() -> void:
 	abel.dialogue = ""
 	abel.comment = "Faz a conta."
 	abel.speaks_comment = true
+	abel.prompt = "Falar"
 	abel.set_talkable(true)
 	(piece("EscadaDeIncendio") as Exit).locked = false
 	(piece("OlharParaTras") as Interactable).enabled = true

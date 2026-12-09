@@ -178,6 +178,29 @@ func test_the_professor_stays_at_the_fire_door() -> void:
 	assert_true(Story.state.has_flag(&"marco_professor_ficou"), "a decisão é um marco")
 
 
+# Andando de verdade até a porta: o professor senta ao lado da escada, mas o botão vai
+# para a saída, nas duas escolhas (antes, ele tomava o botão e ninguém saía).
+func test_walking_to_the_fire_escape_leaves_with_either_rescue() -> void:
+	for choice: int in [ABEL_CHOICE, LIA_CHOICE]:
+		Story.reset()
+		var level := await _collapse()
+		await _choose(level, choice)
+		var asked: Array[StringName] = []
+		level.place_change_requested.connect(
+			func(place: StringName, _entry: StringName) -> void: asked.append(place)
+		)
+		await _walk_right_through_the_door(level)
+		var exit := level.piece("EscadaDeIncendio") as Exit
+		assert_true(exit.is_open(), "a escada de incêndio libera (%d)" % choice)
+		assert_eq(level.player.focus, exit, "encostado na porta, o botão é da saída (%d)" % choice)
+		assert_eq((level.piece("Abel") as Npc).prompt, "Falar", "o professor não tem mais viga")
+		await tap(InputScheme.INTERACT)
+		await frames(5)
+		assert_eq(asked, [&"estacionamento"] as Array[StringName], "e o grupo desce (%d)" % choice)
+		level.queue_free()
+		await frames(2)
+
+
 func test_falling_debris_hits_unless_dodged() -> void:
 	var player := spawn_player(Vector2(5.0, 5.0))
 	var debris := FallingDebris.new()
@@ -307,6 +330,21 @@ func _choose(level: GameLevel, choice: int) -> void:
 	await _reach_choices(level)
 	await finish_dialogue(level, choice)
 	await frames(RESCUE_FRAMES)
+
+
+# Segura "direita" pelo corredor até a parede da porta, passando pela conversa do
+# professor no caminho.
+func _walk_right_through_the_door(level: GameLevel) -> void:
+	press(InputScheme.MOVE_RIGHT)
+	for _step: int in 50:
+		await frames(15)
+		if level.dialogue_box.is_open():
+			release_all()
+			await finish_dialogue(level, -1)
+			await frames(30)
+			press(InputScheme.MOVE_RIGHT)
+	release_all()
+	await frames(5)
 
 
 func _has_bubble(node: Node) -> bool:
