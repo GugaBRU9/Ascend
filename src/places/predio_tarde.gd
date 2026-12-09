@@ -24,7 +24,6 @@ var _rescued: bool = false
 
 func _setup() -> void:
 	(piece("PertoDaZelia") as TriggerZone).entered.connect(_on_near_zelia)
-	player.attack_refused.connect(_on_attack_refused)
 
 
 func _start() -> void:
@@ -57,9 +56,11 @@ func _on_near_zelia(_by: Player) -> void:
 	_lia_steps_in()
 
 
-# O ataque não sai.
+# O ataque não sai diante da Dona Zélia. O GameLevel já liga o ataque recusado a este
+# método; fora da cena dela, vale a fala de mão vazia de sempre.
 func _on_attack_refused() -> void:
 	if not _started or _rescued:
+		super()
 		return
 	SpeechBubble.say_on(player, "Eu não consigo.")
 	await cutscene.wait(0.9)
@@ -90,7 +91,7 @@ func _lia_steps_in() -> void:
 	if lia != null:
 		lia.stop_guiding()
 	Story.state.set_flag(LOCKED_FLAG)
-	player.combat_enabled = true
+	player.combat_enabled = can_fight()
 	await cutscene.wait(1.2)
 	cutscene.set_control(true)
 	Story.reach_milestone(ZELIA_MILESTONE)

@@ -4,10 +4,10 @@
 [ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
 [ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
 [ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="4_point_of_int"]
-[ext_resource type="Script" path="res://src/crafting/craft_station.gd" id="5_craft_statio"]
+[ext_resource type="Script" path="res://src/world/trigger_zone.gd" id="5_trigger_zone"]
 [ext_resource type="Script" path="res://src/interaction/interactable.gd" id="6_interactable"]
 [ext_resource type="Script" path="res://src/world/exit.gd" id="7_exit"]
-[ext_resource type="Script" path="res://src/items/supply_cache.gd" id="8_supply_cache"]
+[ext_resource type="Script" path="res://src/world/placeholder_rect.gd" id="8_placeholder_"]
 [ext_resource type="Script" path="res://src/world/entry_point.gd" id="9_entry_point"]
 [ext_resource type="Script" path="res://src/world/world_label.gd" id="10_world_label"]
 
@@ -221,17 +221,46 @@ script = ExtResource("4_point_of_int")
 position = Vector2(20.8, 240)
 comment = "Presente da Ana. Ela adorava arte... Como será que ela tá?"
 
-[node name="Fogao" type="Area2D" parent="Pontos"]
-script = ExtResource("5_craft_statio")
+[node name="Fogao" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
 position = Vector2(492.8, 128)
 prompt = "Usar o fogão"
-station_id = &"fogao"
+comment = "Sem tempo pra cozinhar. Tem pão na mesa."
 
-[node name="Balcao" type="Area2D" parent="Pontos"]
-script = ExtResource("5_craft_statio")
+[node name="Balcao" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
 position = Vector2(352, 217.6)
 prompt = "Usar o balcão"
-station_id = &"balcao"
+comment = "Sem tempo pra cozinhar. Tem pão na mesa."
+
+[node name="Celular" type="Area2D" parent="Pontos"]
+script = ExtResource("6_interactable")
+position = Vector2(73.6, 12.8)
+prompt = "Ler o celular"
+
+[node name="Visual" type="Node2D" parent="Pontos/Celular"]
+script = ExtResource("8_placeholder_")
+size_px = Vector2(9.6, 16)
+color = Color(0.1765, 0.1922, 0.2275, 1)
+outline = Color(0.9098, 0.902, 0.8902, 1)
+outline_width = 1.0
+
+[node name="Pao" type="Area2D" parent="Pontos"]
+script = ExtResource("6_interactable")
+position = Vector2(448, 256)
+prompt = "Comer o pão"
+
+[node name="Visual" type="Node2D" parent="Pontos/Pao"]
+script = ExtResource("8_placeholder_")
+size_px = Vector2(16, 9.6)
+color = Color(0.8, 0.6157, 0.3647, 1)
+outline = Color(0.4196, 0.298, 0.1725, 1)
+outline_width = 1.0
+
+[node name="PassouPelaSala" type="Area2D" parent="Pontos"]
+script = ExtResource("5_trigger_zone")
+position = Vector2(166.4, 188.8)
+size_m = Vector2(2.4, 1.4)
 
 [node name="Chuveiro" type="Area2D" parent="Pontos"]
 script = ExtResource("6_interactable")
@@ -256,32 +285,20 @@ prompt = "Sair"
 target_place = &"predio"
 target_entry = &"porta_apartamento"
 required_flag = &"cafe_tomado"
-locked_comment = "Não vou sair de barriga vazia."
+locked_comment = "Não vou sair de barriga vazia. Tem pão na mesa."
 leave_comment = "Carteira, mochila... pronto."
 
-[node name="Geladeira" type="Area2D" parent="Pontos"]
-script = ExtResource("8_supply_cache")
+[node name="Geladeira" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
 position = Vector2(480, 211.2)
 prompt = "Abrir a geladeira"
-item_ids = PackedStringArray("ovo", "manteiga", "leite")
-counts = PackedInt32Array(2, 1, 1)
-comment = "Dois ovos, manteiga e um resto de leite. Dá pra fazer alguma coisa."
-uses = 1
-emptied_flag = &"geladeira_vazia"
-storage_id = &"casa_geladeira"
-display_name = "Geladeira"
+comment = "Sem tempo pra cozinhar. Tem pão na mesa."
 
-[node name="Armario" type="Area2D" parent="Pontos"]
-script = ExtResource("8_supply_cache")
+[node name="Armario" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
 position = Vector2(409.6, 19.2)
 prompt = "Abrir o armário"
-item_ids = PackedStringArray("pao", "frigideira", "pote_cafe")
-counts = PackedInt32Array(2, 1, 1)
-comment = "Pão, frigideira... e o pote de café."
-uses = 1
-emptied_flag = &"armario_vazio"
-storage_id = &"casa_armario"
-display_name = "Armário"
+comment = "O pote de café... vazio. De novo."
 
 [node name="Entradas" type="Node2D" parent="."]
 

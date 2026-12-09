@@ -43,9 +43,10 @@ func peek_pending() -> SaveGame:
 	return _pending
 
 
-## A cena que deve abrir agora: a do lugar do save pendente ou, sem ele, a do começo.
+## A cena que deve abrir agora: a do lugar do save pendente ou, sem ele (o "Novo jogo"), a
+## abertura a frio. Carregar um save nunca passa pela abertura.
 func scene_to_open() -> String:
-	var place := _pending.level_id if _pending != null else Places.START
+	var place := _pending.level_id if _pending != null else Places.COLD_OPEN
 	var path := Places.path_of(place)
 	return path if not path.is_empty() else Places.path_of(Places.START)
 

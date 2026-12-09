@@ -31,6 +31,10 @@ const BUTTON_NAMES: Dictionary = {
 	JOY_BUTTON_DPAD_LEFT: "Direcional esquerda",
 }
 const STICK_NAME: String = "Analógico"
+## As direções na ordem em que as teclas aparecem no aviso de andar (WASD).
+const MOVE_ACTIONS: Array[StringName] = [
+	InputScheme.MOVE_UP, InputScheme.MOVE_LEFT, InputScheme.MOVE_DOWN, InputScheme.MOVE_RIGHT
+]
 
 static var _scheme: Dictionary = {}
 
@@ -54,6 +58,17 @@ static func hint(action: StringName, text: String, gamepad: bool) -> String:
 	if button.is_empty():
 		return text
 	return "[%s] %s" % [button, text]
+
+
+## Aviso de andar, como "[WASD] mover": as quatro teclas de direção juntas no teclado, ou o
+## analógico no controle.
+static func move_hint(text: String, gamepad: bool) -> String:
+	if gamepad:
+		return hint(InputScheme.MOVE_UP, text, true)
+	var keys := ""
+	for action: StringName in MOVE_ACTIONS:
+		keys += label(action, false)
+	return "[%s] %s" % [keys, text] if not keys.is_empty() else text
 
 
 static func _event_label(event: InputEvent) -> String:

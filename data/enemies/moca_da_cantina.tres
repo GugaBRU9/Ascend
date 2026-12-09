@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="InfectedData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/enemies/infected_data.gd" id="1_infected"]
+
+[resource]
+script = ExtResource("1_infected")
+display_name = "Moça da cantina"
+max_health = 40.0
+wander_speed = 0.4
+chase_speed = 1.4
+investigate_speed = 1.0
+wander_radius = 0.5
+attack_windup = 0.9
+attack_damage = 10.0
+attack_recovery = 1.0
+experience = 0

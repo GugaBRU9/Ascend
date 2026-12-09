@@ -8,6 +8,8 @@ extends Control
 
 const CHANGE_TIME: float = 4.0
 const PEEK_TIME: float = 3.0
+## Fixo (no prólogo), um objetivo novo com lugar mostra a seta sozinho por este tempo.
+const PINNED_ARROW_TIME: float = 4.0
 const FONT_SIZE: int = 17
 const MARGIN := Vector2(24.0, 20.0)
 ## Distância da seta ao protagonista, em pixels da tela.
@@ -18,8 +20,9 @@ const ARRIVED_M: float = 2.0
 const PREFIX: String = "Objetivo: "
 
 var player: Player
-## Fixo: o texto fica na tela enquanto houver objetivo, sem sumir em 4 s. Usado no
-## prólogo, onde o jogador ainda está aprendendo e não deve perder o que fazer.
+## Fixo: o texto fica na tela enquanto houver objetivo, sem sumir em 4 s, e um objetivo
+## novo com lugar já mostra a seta por um instante. Usado no prólogo, onde o jogador ainda
+## está aprendendo e não deve perder o que fazer.
 var pinned: bool = false
 
 var _label: Label
@@ -52,6 +55,8 @@ func set_objective(objective: Objective) -> void:
 	_label.text = PREFIX + objective.text
 	_text_rule.show_for(CHANGE_TIME)
 	_label.visible = true
+	if pinned and objective.has_target:
+		_arrow_rule.show_for(PINNED_ARROW_TIME)
 
 
 ## Mostra o objetivo e a seta por 3 s. Chamado enquanto o botão de Personagem é segurado.

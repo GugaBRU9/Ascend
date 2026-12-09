@@ -172,7 +172,7 @@ func _process(delta: float) -> void:
 	if combat_shown:
 		_abilities.refresh(InputDevice.is_gamepad())
 	_abilities.visible = combat_shown and _abilities.has_any()
-	_weapon_panel.visible = combat_shown and not _weapon_label.text.is_empty()
+	_weapon_panel.visible = combat_shown and player.armed and not _weapon_label.text.is_empty()
 	_injuries.visible = _health.visible and not _injuries.text.is_empty()
 	_quick.visible = _quick_rule.tick(delta, fighting) and not player.quick_slots.is_empty()
 	if _quick.visible:

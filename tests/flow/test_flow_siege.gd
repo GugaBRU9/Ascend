@@ -165,3 +165,5 @@ func test_the_stain_opens_the_evolution_screen() -> void:
 func _party_flags() -> void:
 	Story.state.set_flag(&"grupo_caio")
 	Story.state.set_flag(&"grupo_lia")
+	# Nesta altura do prólogo, ele já pegou o pé de cabra no estacionamento.
+	Story.state.set_flag(Crowbar.FLAG)

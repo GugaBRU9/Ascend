@@ -267,7 +267,7 @@ func _current_group() -> Array[Survivor]:
 
 
 func _weapon_name() -> String:
-	if is_instance_valid(player) and player.weapon != null:
+	if is_instance_valid(player) and player.armed and player.weapon != null:
 		return player.weapon.display_name
 	return NO_WEAPON
 

@@ -17,7 +17,7 @@ const COLLAPSE_SCENE: PackedScene = preload("res://src/places/instituto_queda.ts
 const PARKING_SCENE: PackedScene = preload("res://src/places/estacionamento.tscn")
 ## Quadros até a abertura da cena 4 terminar e até o resgate acabar, com folga.
 const COLLAPSE_OPENING: int = 440
-const RESCUE_TIME: int = 400
+const RESCUE_TIME: int = 660
 const CRAWL_SPOT := Vector2(21.0, 12.2)
 const PARKING_OPENING: int = 260
 const AVENUE_SCENE: PackedScene = preload("res://src/places/avenida.tscn")
@@ -147,7 +147,7 @@ func _capture_campus() -> void:
 # As cenas 6 e 7: a rua residencial e a avenida (o ônibus, a mulher de avental), as ruas de
 # trás (a buzina, o carro capotado), o Pipoca, a Dona Zélia e a barricada.
 func _capture_streets() -> void:
-	Story.state.set_flag(&"ficou_com_pe_de_cabra")
+	Story.state.set_flag(Crowbar.FLAG)
 	var avenue := AVENUE_SCENE.instantiate() as GameLevel
 	_host.add_child(avenue)
 	await _frames.call(AVENUE_OPENING)

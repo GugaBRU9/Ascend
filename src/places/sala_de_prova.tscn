@@ -16,6 +16,9 @@ place_name = "Sala de prova"
 size_m = Vector2(14, 10)
 peaceful = true
 
+[node name="Luz" type="CanvasModulate" parent="."]
+color = Color(0.94, 0.94, 0.96, 1)
+
 [node name="Chao" type="Node2D" parent="."]
 
 [node name="Piso" type="Node2D" parent="Chao"]

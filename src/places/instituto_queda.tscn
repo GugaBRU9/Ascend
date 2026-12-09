@@ -243,10 +243,11 @@ position = Vector2(224, 76.8)
 npc_id = &"abel"
 display_name = "Abel"
 color = Color(0.6275, 0.549, 0.4235, 1)
+prompt = "Tirar a viga"
 
 [node name="Renan" type="Node2D" parent="Gente"]
 script = ExtResource("6_npc")
-position = Vector2(320, 220.8)
+position = Vector2(96, 240)
 npc_id = &"renan"
 display_name = "Renan"
 color = Color(0.4902, 0.5216, 0.5647, 1)
@@ -255,7 +256,7 @@ visible = false
 
 [node name="Menina" type="Node2D" parent="Gente"]
 script = ExtResource("6_npc")
-position = Vector2(352, 230.4)
+position = Vector2(128, 256)
 npc_id = &"menina"
 display_name = "Menina"
 color = Color(0.4902, 0.5216, 0.5647, 1)
@@ -264,25 +265,15 @@ visible = false
 
 [node name="Pontos" type="Node2D" parent="."]
 
-[node name="PeDeCabra" type="Area2D" parent="Pontos"]
-script = ExtResource("7_interactable")
-position = Vector2(144, 390.4)
-prompt = "Pegar o pé de cabra"
-
-[node name="Visual" type="Node2D" parent="Pontos/PeDeCabra"]
-script = ExtResource("5_placeholder_")
-size_px = Vector2(28.8, 7.04)
-color = Color(0.7843, 0.4392, 0.1804, 1)
-
 [node name="PortaDoLab" type="Area2D" parent="Pontos"]
 script = ExtResource("7_interactable")
 position = Vector2(592, 345.6)
-prompt = "Abrir a porta"
+prompt = "Forçar a porta"
 
 [node name="EscadaPrincipal" type="Area2D" parent="Pontos"]
 script = ExtResource("7_interactable")
 position = Vector2(28.8, 390.4)
-prompt = "Descer sozinho pela escada principal"
+prompt = "Olhar a escada principal"
 
 [node name="EscadaDeIncendio" type="Area2D" parent="Pontos"]
 script = ExtResource("8_exit")
@@ -327,6 +318,8 @@ armed = false
 script = ExtResource("10_falling_debr")
 position = Vector2(524.8, 384)
 radius_m = 1.3
+warn_time = 2.0
+damage = 6.0
 
 [node name="Teto2" type="Node2D" parent="Pontos"]
 script = ExtResource("10_falling_debr")

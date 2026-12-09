@@ -1,66 +1,49 @@
 extends GameLevel
-## Cena 1 do prólogo: o apartamento, na manhã do dia 0. Ensina o crafting.
+## Cena 1 do prólogo: o apartamento, na manhã do dia 0. Ensina a andar, a interagir e a ler
+## o objetivo, uma coisa de cada vez.
 ##
-## O protagonista acorda no quarto, com a tela no escuro e o letreiro da data. O objetivo é
-## tomar café da manhã: pegar os ingredientes na geladeira e no armário, combinar no fogão
-## ou no balcão, comer e tentar fazer o café (o pote está vazio). Com as duas coisas feitas,
-## em qualquer ordem, a porta de saída libera e o objetivo vira ir para a faculdade.
+## A tela abre no escuro, com a data (um dia e meio antes da abertura a frio). No primeiro
+## segundo com controle, a dica de andar. O celular vibra do lado da cama: é o Caio,
+## lembrando da prova das 10h e dizendo que leva o café (o pote de casa está vazio). Na
+## sala, a TV fala sozinha do asteroide. O café da manhã é o pão da mesa, numa interação
+## só; a porta de saída fica trancada até ele comer e diz o que falta.
 ##
-## É o tutorial, então o objetivo guia passo a passo (`Step`): cada passo tem o seu texto
-## e a seta até onde fazer, e a porta trancada diz o que falta.
+## A cozinha (geladeira, armário, fogão e balcão) não ensina nada de manhã: "sem tempo pra
+## cozinhar". Ela ensina o armazém e o crafting à tarde, quando há necessidade de verdade.
 
-## Os passos do café da manhã, na ordem em que o objetivo os pede.
-enum Step { GET_FOOD, COOK, EAT, COFFEE, DONE }
+## Os passos da manhã, na ordem em que o objetivo os pede.
+enum Step { PHONE, EAT, DONE }
 
 const OPENING_TITLE: String = "Dia 0, quarta-feira, 6h40"
 const OPENING_SUBTITLE: String = (
-	"Lá fora, o barulho de sempre: um ônibus freando, um cachorro latindo, alguém varrendo"
-	+ " a calçada."
+	"Um dia e meio antes.\nLá fora, o barulho de sempre: um ônibus freando, um cachorro"
+	+ " latindo, alguém varrendo a calçada."
 )
-const OPENING_SECONDS: float = 3.2
+const OPENING_SECONDS: float = 3.6
 const OPENING_FADE: float = 1.0
+const READ_PHONE: StringName = &"ler_o_celular"
 const BREAKFAST: StringName = &"cafe_da_manha"
-## Cada passo: o id do objetivo (ids diferentes fazem o HUD mostrar a troca), o texto, a
-## peça para onde a seta aponta e o que o protagonista diz na porta trancada.
-const STEPS: Dictionary = {
-	Step.GET_FOOD:
-	[
-		BREAKFAST,
-		"Tome café da manhã: pegue comida na geladeira e no armário.",
-		"Geladeira",
-		"Não vou sair de barriga vazia.",
-	],
-	Step.COOK:
-	[
-		&"cafe_cozinhar",
-		"Cozinhe no fogão (ovo, pão...) e coma o prato pela mochila.",
-		"Fogao",
-		"Não vou sair de barriga vazia.",
-	],
-	Step.EAT:
-	[
-		&"cafe_comer",
-		"Coma o prato: abra a mochila, escolha o prato e use Comer.",
-		"",
-		"Não vou sair de barriga vazia.",
-	],
-	Step.COFFEE:
-	[
-		&"cafe_fazer_cafe",
-		"Falta o café: leve o pote de café ao fogão e combine.",
-		"Fogao",
-		"Sem café eu não funciono. Cadê o pote?",
-	],
-}
-## O que vem da geladeira e do armário para cozinhar.
-const INGREDIENTS: Array[StringName] = [&"ovo", &"leite", &"manteiga", &"pao"]
 const GO_TO_SCHOOL: StringName = &"ir_para_faculdade"
-## O marco de quem comeu (posto ao comer) e o de quem tentou o café (posto pela receita).
+## Cada passo: o id do objetivo, o texto e a peça para onde a seta aponta.
+const STEPS: Dictionary = {
+	Step.PHONE: [READ_PHONE, "Leia o celular, do lado da cama.", "Celular"],
+	Step.EAT: [BREAKFAST, "Coma alguma coisa e vá para a prova.", "Pao"],
+	Step.DONE: [GO_TO_SCHOOL, "Vá para a faculdade: a prova é às 10h.", "PortaDeSaida"],
+}
+const PHONE_DIALOGUE: String = "caio_mensagem"
+## O marco de quem leu a mensagem do Caio e o de quem comeu.
+const PHONE_FLAG: StringName = &"leu_o_celular"
 const ATE_FLAG: StringName = ItemActions.ATE_FLAG
-const COFFEE_FLAG: StringName = &"tentou_cafe"
 ## O marco que libera a porta de saída.
 const DONE_FLAG: StringName = &"cafe_tomado"
 const DONE_MILESTONE: StringName = &"marco_cafe_tomado"
+## O pão da mesa: devolve a vida que o item pão devolve ao ser comido.
+const BREAD_ID: StringName = &"pao"
+const BREAD_LINE: String = "Pão de ontem. Serve."
+## O celular vibra de tanto em tanto, até ser lido.
+const BUZZ_TEXT: String = "Bzzz."
+const BUZZ_SECONDS: float = 1.0
+const BUZZ_INTERVAL: float = 2.6
 const SHOWER_FADE: float = 0.4
 const SHOWER_DARK: float = 0.8
 const TV_TEXT: String = (
@@ -71,39 +54,41 @@ const TV_SECONDS: float = 6.0
 const TV_REPLY_DELAY: float = 3.5
 const TV_REPLY: String = "Ainda bem que isso foi há 66 milhões de anos."
 
+var _reading: bool = false
+
 
 func _setup() -> void:
 	(piece("Chuveiro") as Interactable).interacted.connect(_on_shower)
 	(piece("TV") as Interactable).interacted.connect(_on_tv)
+	(piece("Celular") as Interactable).interacted.connect(_on_phone)
+	(piece("Pao") as Interactable).interacted.connect(_on_bread)
+	(piece("PassouPelaSala") as TriggerZone).entered.connect(_on_tv)
 	# Antes do save do começo, para ele já guardar o objetivo.
 	if not from_save:
-		Story.set_objective(Objective.new(BREAKFAST, STEPS[Step.GET_FOOD][1] as String))
+		Story.set_objective(_objective(Step.PHONE))
 
 
 func _start() -> void:
-	Story.state.changed.connect(_check_breakfast)
-	player.survivor.backpack.changed.connect(_check_breakfast)
-	_check_breakfast()
+	Story.state.changed.connect(_check_morning)
+	if Story.state.has_flag(ATE_FLAG):
+		remove_piece(piece("Pao"))
+	_check_morning()
 	if not from_save:
-		_play_opening()
+		await _play_opening()
+	_buzz()
 
 
-## O passo do café da manhã para quem `ate` (comeu), tentou o `coffee`, tem ingredientes
-## (`has_ingredients`) e tem um prato pronto (`has_dish`). Comer e o café valem em
-## qualquer ordem. O(1).
-static func breakfast_step(ate: bool, coffee: bool, has_ingredients: bool, has_dish: bool) -> Step:
-	if ate and coffee:
-		return Step.DONE
+## O passo da manhã para quem leu o celular (`read`) e comeu (`ate`). Comer basta para
+## sair: o celular é o motivo, e não uma trava. O(1).
+static func morning_step(read: bool, ate: bool) -> Step:
 	if ate:
-		return Step.COFFEE
-	if has_dish:
+		return Step.DONE
+	if read:
 		return Step.EAT
-	if has_ingredients:
-		return Step.COOK
-	return Step.GET_FOOD
+	return Step.PHONE
 
 
-## Diz se o café da manhã da cena já terminou (comeu e tentou o café).
+## Diz se o café da manhã da cena já terminou (a porta liberou).
 func breakfast_done() -> bool:
 	return Story.state.has_flag(DONE_FLAG)
 
@@ -116,60 +101,63 @@ func _play_opening() -> void:
 	cutscene.clear_title()
 	await cutscene.fade_in(OPENING_FADE)
 	cutscene.set_control(true)
-	Notices.post(
-		InputPrompts.hint(
-			InputScheme.CHARACTER,
-			"segure: objetivo e seta · toque: mochila",
-			InputDevice.is_gamepad()
-		)
-	)
+	Notices.post(InputPrompts.move_hint("mover", InputDevice.is_gamepad()))
 
 
-# Comer e tentar o café, em qualquer ordem, terminam a cena. Chamado a cada mudança da
-# história; o marco de fim faz a segunda chamada (a do próprio marco) parar logo.
-func _check_breakfast() -> void:
+# Chamado a cada mudança da história. O marco de fim faz a chamada seguinte parar logo.
+func _check_morning() -> void:
 	var state := Story.state
 	if state.has_flag(DONE_FLAG):
 		return
-	var step := breakfast_step(
-		state.has_flag(ATE_FLAG), state.has_flag(COFFEE_FLAG), _has_ingredients(), _has_dish()
-	)
+	var step := morning_step(state.has_flag(PHONE_FLAG), state.has_flag(ATE_FLAG))
 	if step != Step.DONE:
-		_guide(step)
+		Story.set_objective(_objective(step))
 		return
 	state.set_flag(DONE_FLAG)
-	var door := piece("PortaDeSaida") as Node2D
-	var target := door.global_position / GameConfig.PX_PER_M
-	Story.set_objective(Objective.new(GO_TO_SCHOOL, "Vá para a faculdade.").at(target))
+	Story.set_objective(_objective(Step.DONE))
 	Story.reach_milestone(DONE_MILESTONE)
 
 
-# Põe o objetivo do passo, com a seta, e o comentário da porta trancada.
-func _guide(step: Step) -> void:
+# O objetivo do passo, com a seta até a peça dele.
+func _objective(step: Step) -> Objective:
 	var info: Array = STEPS[step]
 	var objective := Objective.new(info[0] as StringName, info[1] as String)
-	var target := info[2] as String
-	if not target.is_empty():
-		objective.at((piece(target) as Node2D).global_position / GameConfig.PX_PER_M)
-	Story.set_objective(objective)
-	(piece("PortaDeSaida") as Exit).locked_comment = info[3] as String
+	var target := piece(info[2] as String) as Node2D
+	if target != null:
+		objective.at(target.global_position / GameConfig.PX_PER_M)
+	return objective
 
 
-func _has_ingredients() -> bool:
-	var backpack := player.survivor.backpack
-	for item_id: StringName in INGREDIENTS:
-		if backpack.count_of(item_id) > 0:
-			return true
-	return false
+# O celular vibra do lado da cama até alguém ler. Para sozinho quando o lugar sai de cena
+# (a espera é filha da cena).
+func _buzz() -> void:
+	while not Story.state.has_flag(PHONE_FLAG):
+		var phone := piece("Celular") as Node2D
+		if phone != null and not _reading:
+			SpeechBubble.say_on(phone, BUZZ_TEXT, BUZZ_SECONDS)
+		await cutscene.wait(BUZZ_INTERVAL)
 
 
-func _has_dish() -> bool:
-	var backpack := player.survivor.backpack
-	for slot: int in Backpack.SLOTS:
-		var stack := backpack.stack_at(slot)
-		if stack != null and stack.item.edible:
-			return true
-	return false
+# A mensagem do Caio: o motivo do dia (a prova) e o café que ele vai levar.
+func _on_phone(_by: Player) -> void:
+	if _reading:
+		return
+	_reading = true
+	await talk(PHONE_DIALOGUE)
+	_reading = false
+	Story.state.set_flag(PHONE_FLAG)
+
+
+# O café da manhã: o pão da mesa, comido na hora, sem menu.
+func _on_bread(by: Player) -> void:
+	if Story.state.has_flag(ATE_FLAG):
+		return
+	var bread := ItemCatalog.find(BREAD_ID)
+	if bread != null:
+		player.survivor.health.heal(bread.meal_heal)
+	remove_piece(piece("Pao"))
+	SpeechBubble.say_on(by, BREAD_LINE)
+	Story.state.set_flag(ATE_FLAG)
 
 
 # A tela escurece por um instante e volta.
@@ -184,7 +172,8 @@ func _on_shower(by: Player) -> void:
 	SpeechBubble.say_on(by, "Agora sim.")
 
 
-# O documentário fala primeiro; o protagonista responde depois.
+# O documentário fala primeiro; o protagonista responde depois. Passar pela sala liga a
+# TV sozinha uma vez; depois, dá para ver de novo.
 func _on_tv(by: Player) -> void:
 	SpeechBubble.say_on(piece("TV") as Node2D, TV_TEXT, TV_SECONDS)
 	await cutscene.wait(TV_REPLY_DELAY)

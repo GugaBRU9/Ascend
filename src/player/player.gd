@@ -76,9 +76,12 @@ var controls_enabled: bool = true:
 		if not value and _hold != null:
 			_hold.cancel()
 
-## Falso nos lugares de paz do prólogo (em casa, na faculdade): o golpe e as habilidades
-## não saem; andar, esquivar e interagir continuam.
+## Falso nos lugares de paz do prólogo (em casa, na faculdade) e enquanto ele está de mão
+## vazia: o golpe e as habilidades não saem; andar, esquivar e interagir continuam.
 var combat_enabled: bool = true
+## Diz se ele carrega a arma (o pé de cabra). No começo do prólogo, não (`Crowbar`): a arma
+## não aparece no HUD nem na mochila, e o lugar desliga o ataque.
+var armed: bool = true
 
 var state: State = State.NORMAL
 var mode: MovementMode.Mode = MovementMode.Mode.RUN

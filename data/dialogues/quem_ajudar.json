@@ -1,0 +1,24 @@
+{
+  "id": "quem_ajudar",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Caio", "text": "O professor tá preso na viga. A Lia, no laboratório, com fumaça."},
+        {"speaker": "Caio", "text": "Eu pego um, tu pega o outro. Quem?"}
+      ],
+      "choices": [
+        {
+          "id": "abel",
+          "text": "Ajudar o professor Abel",
+          "effects": {"set_flags": ["vai_ajudar_abel"], "clear_flags": ["vai_ajudar_lia"]}
+        },
+        {
+          "id": "lia",
+          "text": "Ajudar a Lia",
+          "effects": {"set_flags": ["vai_ajudar_lia"], "clear_flags": ["vai_ajudar_abel"]}
+        }
+      ]
+    }
+  }
+}

@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://src/places/estacionamento.gd" id="1_estacionamen"]
 [ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
@@ -12,6 +12,7 @@
 [ext_resource type="Script" path="res://src/world/trigger_zone.gd" id="10_trigger_zone"]
 [ext_resource type="Script" path="res://src/world/entry_point.gd" id="11_entry_point"]
 [ext_resource type="Script" path="res://src/world/world_label.gd" id="12_world_label"]
+[ext_resource type="Script" path="res://src/interaction/interactable.gd" id="13_interactable"]
 
 [node name="Estacionamento" type="Node2D"]
 script = ExtResource("1_estacionamen")
@@ -188,7 +189,7 @@ outline = Color(0.9098, 0.902, 0.8902, 1)
 
 [node name="Moca" type="Node2D" parent="Gente"]
 script = ExtResource("6_npc")
-position = Vector2(499.2, 368)
+position = Vector2(1075.2, 406.4)
 npc_id = &"moca_da_cantina"
 display_name = "Moça da cantina"
 color = Color(0.4353, 0.5216, 0.5922, 1)
@@ -217,8 +218,18 @@ comment = "Virou um funil de gente e de infectados. O segurança sumiu no meio d
 
 [node name="PertoDaMoca" type="Area2D" parent="Pontos"]
 script = ExtResource("10_trigger_zone")
-position = Vector2(480, 403.2)
-size_m = Vector2(6, 4)
+position = Vector2(1040, 406.4)
+size_m = Vector2(5, 6)
+
+[node name="PeDeCabra" type="Area2D" parent="Pontos"]
+script = ExtResource("13_interactable")
+position = Vector2(992, 432)
+prompt = "Pegar o pé de cabra"
+
+[node name="Visual" type="Node2D" parent="Pontos/PeDeCabra"]
+script = ExtResource("5_placeholder_")
+size_px = Vector2(28.8, 7.04)
+color = Color(0.7843, 0.4392, 0.1804, 1)
 
 [node name="PassouPelaGrade" type="Area2D" parent="Pontos"]
 script = ExtResource("10_trigger_zone")

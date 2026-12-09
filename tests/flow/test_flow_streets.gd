@@ -8,6 +8,8 @@ const BACK_STREETS: PackedScene = preload("res://src/places/ruas_de_tras.tscn")
 const BUS_CENTER := Vector2(78.0, 11.0)
 ## A cena depois da mulher de avental (a espera de cada fala somada), com folga.
 const AFTER_APRON_FRAMES: int = 560
+## A abertura da avenida e a Lia olhando o ferimento, com folga.
+const WOUND_LOOK_FRAMES: int = 540
 
 
 func test_the_lame_one_is_left_behind_at_the_end_of_the_street() -> void:
@@ -37,6 +39,60 @@ func test_caio_gives_the_crowbar_back_at_the_corner() -> void:
 	(level.piece("Esquina") as TriggerZone).entered.emit(level.player)
 	assert_true(level.player.combat_enabled, "o Caio devolve numa esquina")
 	assert_true(Story.state.has_flag(&"pe_de_cabra_devolvido"), "e a história marca isso")
+
+
+func test_without_an_injury_behind_the_wall_nothing_locks() -> void:
+	_party_flags()
+	Story.state.set_flag(Crowbar.FLAG)
+	var level := open_level(AVENUE)
+	await frames(WOUND_LOOK_FRAMES)
+	assert_true(level.cutscene.has_control(), "sem ferimento, a cena segue")
+	assert_true(Story.state.has_flag(&"tratou_o_ferimento"), "e o curativo fica para trás")
+	assert_eq(Story.objective.id, &"chegar_em_casa", "o objetivo é chegar em casa")
+
+
+func test_behind_the_wall_the_wound_is_treated_from_the_backpack() -> void:
+	_party_flags()
+	Story.state.set_flag(Crowbar.FLAG)
+	var level := open_level(AVENUE)
+	level.player.survivor.injuries.add(Injury.Kind.CUT)
+	await frames(WOUND_LOOK_FRAMES)
+	assert_false(level.cutscene.has_control(), "o ferimento dói: a cena para")
+	assert_eq(Story.objective.id, &"tratar_o_ferimento", "o objetivo é tratar")
+	assert_true(Story.objective.text.contains("[Tab]"), "mostrando o botão da mochila")
+	var backpack := level.player.survivor.backpack
+	assert_eq(backpack.count_of(&"gaze"), 1, "a Lia pôs a gaze na mochila")
+	assert_eq(backpack.count_of(&"atadura"), 1, "e a atadura")
+	await frames(60)
+	assert_false(level.cutscene.has_control(), "enquanto não trata, o caminho espera")
+	var group := level.party.survivors()
+	var used := ItemUse.apply(ItemCatalog.find(&"gaze"), backpack, level.player.survivor, group)
+	assert_eq(used.effect, ItemUse.Effect.TREAT, "usar a gaze em si mesmo trata o corte")
+	await frames(30)
+	assert_false(level.player.survivor.injuries.has(Injury.Kind.CUT), "o corte foi tratado")
+	assert_true(level.cutscene.has_control(), "só então o caminho segue")
+	assert_true(Story.state.has_flag(&"tratou_o_ferimento"), "a história marca isso")
+	assert_eq(Story.objective.id, &"chegar_em_casa", "e o objetivo volta a ser chegar em casa")
+
+
+func test_wound_care_gives_only_what_is_missing() -> void:
+	var player := Survivor.new(&"protagonista", "Você", HealthModel.new(100.0))
+	var lia := Survivor.new(&"lia", "Lia", HealthModel.new(100.0))
+	player.injuries.add(Injury.Kind.STRAINED_BACK)
+	assert_eq(WoundCare.injury_to_treat(player), Injury.Kind.STRAINED_BACK, "as costas")
+	assert_eq(WoundCare.injury_to_treat(lia), -1, "sem ferimento, nada")
+	assert_eq(WoundCare.injury_to_treat(null), -1, "sem ficha, nada")
+	var group: Array[Survivor] = [player, lia]
+	var missing := WoundCare.missing_supplies(Injury.Kind.STRAINED_BACK, group)
+	assert_eq(missing, PackedStringArray(["analgesico"]), "falta o analgésico")
+	lia.backpack.add(ItemCatalog.find(&"anti_inflamatorio"), 1)
+	assert_true(
+		WoundCare.missing_supplies(Injury.Kind.STRAINED_BACK, group).is_empty(),
+		"o anti-inflamatório da Lia também serve"
+	)
+	assert_eq(WoundCare.hand_over(missing, player, lia), 1, "entregar põe o que falta")
+	assert_eq(player.backpack.count_of(&"analgesico"), 1, "na mochila dele")
+	assert_eq(WoundCare.hand_over(PackedStringArray(["nao_existe"]), player, lia), 0, "id ruim")
 
 
 func test_the_car_alarm_frees_the_bus() -> void:
@@ -168,13 +224,13 @@ func test_leaving_the_man_behind() -> void:
 	assert_eq(level.player.survivor.backpack.count_of(&"lanterna"), 0, "sem lanterna")
 
 
-# A avenida depois da abertura, com o Caio e a Lia; `crowbar` diz se o protagonista ficou
-# com o pé de cabra no resgate.
+# A avenida depois da abertura, com o Caio e a Lia; `crowbar` diz se o protagonista pegou o
+# pé de cabra no estacionamento (sem ele, é um save antigo em que o Caio ficou com ele).
 func _avenue(crowbar: bool) -> GameLevel:
 	_party_flags()
 	Story.state.set_flag(&"marco_chegou_a_avenida")
 	if crowbar:
-		Story.state.set_flag(&"ficou_com_pe_de_cabra")
+		Story.state.set_flag(Crowbar.FLAG)
 	return open_level(AVENUE)
 
 

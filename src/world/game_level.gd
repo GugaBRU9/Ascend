@@ -34,6 +34,9 @@ const END_SUBTITLE: String = "O prólogo continua (%s) na próxima entrega."
 const DEBRIS_SHAKE: float = 0.22
 ## Os grupos da cena onde ficam as peças com que se interage, na ordem da busca de `piece`.
 const PIECE_GROUPS: Array[String] = ["Pontos", "Gente"]
+## O que ele diz ao apertar o ataque de mão vazia, e de quanto em quanto tempo, em segundos.
+const EMPTY_HANDS_LINE: String = "De mão vazia, não."
+const EMPTY_HANDS_COOLDOWN: float = 3.0
 const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
 const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 
@@ -46,6 +49,9 @@ const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 @export var size_m: Vector2 = Vector2(40.0, 24.0)
 ## Lugar de paz (em casa, na faculdade, antes do clarão): o protagonista não ataca.
 @export var peaceful: bool = false
+## Cena só de assistir (a abertura a frio do Novo jogo): não salva, não conta como lugar
+## visitado e fica sem HUD, sem menus e sem controle.
+@export var cinematic: bool = false
 
 ## Desligado nos testes, para a troca de lugar só preparar o save e avisar, sem trocar a
 ## cena de quem roda os testes.
@@ -80,6 +86,8 @@ var _barricades: Array[Barricade] = []
 var _rest_points: Array[RestPoint] = []
 # O que não muda no retrato do lugar para a aba Mapa, montado na primeira abertura.
 var _map_layout: PlaceMap
+# Quando ele disse por último que está de mão vazia, em segundos do relógio.
+var _refused_at: float = -INF
 
 
 func _ready() -> void:
@@ -94,10 +102,15 @@ func _ready() -> void:
 	_link_barricades()
 	_build_party()
 	_setup()
-	director.begin()
-	# Depois do save aplicado: a história carregada já traz as visitas de antes.
-	Story.state.visit(place_id, place_name)
+	if cinematic:
+		_hold_still()
+	else:
+		director.begin()
+		# Depois do save aplicado: a história carregada já traz as visitas de antes.
+		Story.state.visit(place_id, place_name)
 	menus.character.evolution_unlocked = is_awake()
+	player.armed = Crowbar.is_held(place_id, Story.state)
+	player.combat_enabled = can_fight()
 	_start()
 	GameLog.info("lugar", "Lugar carregado: %s." % _display_name())
 
@@ -112,6 +125,19 @@ func is_awake() -> bool:
 func awaken() -> void:
 	Story.state.set_flag(Awakening.FLAG)
 	menus.character.evolution_unlocked = true
+
+
+## Diz se o protagonista pode atacar aqui: fora dos lugares de paz e com o pé de cabra.
+func can_fight() -> bool:
+	return not peaceful and player.armed
+
+
+## O protagonista pega o pé de cabra (estacionamento): marca a história e liga o ataque,
+## fora dos lugares de paz.
+func arm() -> void:
+	Story.state.set_flag(Crowbar.FLAG)
+	player.armed = true
+	player.combat_enabled = can_fight()
 
 
 ## Abre o diálogo `dialogue_name` de `data/dialogues`. Devolve o sinal de quando ele
@@ -243,6 +269,11 @@ func _start() -> void:
 	pass
 
 
+## Gancho: o que o protagonista diz ao tentar atacar de mão vazia. Vazio: nada.
+func _empty_hands_line() -> String:
+	return EMPTY_HANDS_LINE
+
+
 ## Gancho: quem do grupo está aqui numa partida nova. Por padrão, pelos marcos da história.
 func _party_ids() -> Array[StringName]:
 	var ids: Array[StringName] = []
@@ -276,7 +307,6 @@ func _build_systems() -> void:
 	player = PLAYER_SCENE.instantiate() as Player
 	player.position = _start_position_m() * GameConfig.PX_PER_M
 	player.enemy_field = enemies
-	player.combat_enabled = not peaceful
 	add_child(player)
 	enemies.add_target(player)
 	party = Party.new()
@@ -333,6 +363,7 @@ func _build_interface() -> void:
 	enemies.enemy_died.connect(_on_enemy_died)
 	player.attack_struck.connect(_on_attack_struck)
 	player.hurt.connect(_on_player_hurt)
+	player.attack_refused.connect(_on_attack_refused)
 	player.noise_made.connect(noise.emit_noise)
 	player.steps_made.connect(noise.emit_steps)
 	director.restart_requested.connect(_on_restart_requested)
@@ -535,6 +566,28 @@ func _on_attack_struck(_hit: HitInfo, hits: int, charged: bool) -> void:
 
 func _on_player_hurt(_damage: float) -> void:
 	camera.shake(player.combat.hurt_shake)
+
+
+# Apertar o ataque sem o pé de cabra, fora de um lugar de paz: ele lembra que está de mão
+# vazia, sem repetir a cada aperto. Quem desliga o ataque por outro motivo (a Dona Zélia,
+# na cena 7) responde por conta própria.
+func _on_attack_refused() -> void:
+	if peaceful or player.armed or not cutscene.has_control():
+		return
+	var now := Time.get_ticks_msec() / 1000.0
+	if now - _refused_at < EMPTY_HANDS_COOLDOWN:
+		return
+	_refused_at = now
+	var line := _empty_hands_line()
+	if not line.is_empty():
+		SpeechBubble.say_on(player, line)
+
+
+# A abertura a frio: sem HUD, sem menus e sem botões, do começo ao fim.
+func _hold_still() -> void:
+	hud.visible = false
+	menus.process_mode = Node.PROCESS_MODE_DISABLED
+	cutscene.set_control(false)
 
 
 # Um infectado derrotado dá experiência e pode deixar um fragmento no chão (RF09, CR01),

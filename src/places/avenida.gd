@@ -1,12 +1,17 @@
 extends GameLevel
-## Cena 6: a Antônio Carlos, no fim da manhã. Ensina a corrida sem stamina (MV04) e o
-## combate com o pé de cabra.
+## Cena 6: a Antônio Carlos, no fim da manhã. Ensina a tratar um ferimento pela mochila
+## (5b), a corrida sem stamina (MV04) e o combate com o pé de cabra.
+##
+## 5b, atrás do muro do campus: o ferimento do resgate dói. A Lia diz "Deixa eu ver isso",
+## põe na mochila o remédio certo se faltar, e o objetivo pede para abrir a mochila e usar
+## o item em si mesmo; só então o caminho segue. Sem ferimento, nada disso acontece.
 ##
 ## Parte 1, a rua residencial: uma janela se quebra e um infectado de perna torta cai lá de
 ## cima; basta correr até o fim da rua. Parte 2, a avenida: o homem de terno que vira diante
-## do grupo, a Lia que tosse, o pé de cabra devolvido pelo Caio, a escolha do ônibus (o
-## alarme de um carro tira os infectados de perto dele) e a mulher de avental, que precisa
-## de dois golpes. Depois da luta, o Caio leva o grupo para as ruas de trás.
+## do grupo, a Lia que tosse, a escolha do ônibus (o alarme de um carro tira os infectados
+## de perto dele) e a mulher de avental, que precisa de dois golpes. Depois da luta, o Caio
+## leva o grupo para as ruas de trás. Num save antigo em que o Caio ficou com o pé de cabra
+## no resgate, ele o devolve numa esquina.
 
 const TITLE: String = "Dia 0, fim da manhã"
 const SUBTITLE: String = "Uns quarenta minutos a pé até em casa."
@@ -18,8 +23,18 @@ const FOLLOW_CAIO: StringName = &"seguir_o_caio"
 const ARRIVED_MILESTONE: StringName = &"marco_chegou_a_avenida"
 const BUS_MILESTONE: StringName = &"marco_onibus"
 const APRON_MILESTONE: StringName = &"marco_mulher_de_avental"
-const KEPT_CROWBAR_FLAG: StringName = &"ficou_com_pe_de_cabra"
 const RETURNED_CROWBAR_FLAG: StringName = &"pe_de_cabra_devolvido"
+## O curativo de atrás do muro já aconteceu (ou não havia ferimento).
+const WOUND_CARED_FLAG: StringName = &"tratou_o_ferimento"
+const TREAT: StringName = &"tratar_o_ferimento"
+## Quanto tempo a Lia espera o protagonista se tratar antes de fazer ela mesma, em segundos
+## de jogo (com a mochila aberta, o jogo pausa e o tempo não corre).
+const WOUND_CARE_TIMEOUT: float = 45.0
+const WOUND_CARE_POLL: float = 0.25
+const PAIN_LINES: Dictionary = {
+	Injury.Kind.STRAINED_BACK: "(As costas fisgam. Ele para, com a mão no muro.)",
+	Injury.Kind.CUT: "(A mão lateja. O sangue escorre pelo punho.)",
+}
 const HELP_BUS_FLAG: StringName = &"ajudar_onibus"
 const HELPED_BUS_FLAG: StringName = &"ajudou_onibus"
 const SKIPPED_BUS_FLAG: StringName = &"seguiu_onibus"
@@ -53,7 +68,6 @@ const BUS_FREE_RADIUS_M: float = 8.0
 const PASSENGER_EXIT := Vector2(126.0, 11.0)
 const APRON_SPOT := Vector2(97.6, 13.4)
 const BACK_STREETS := Vector2(111.0, 19.0)
-const REFUSE_COOLDOWN: float = 3.0
 const OTHER_WAY_LINE: String = (
 	"Pela avenida a gente não chega. Conheço um caminho pelas ruas de trás, beirando o"
 	+ " córrego."
@@ -66,7 +80,6 @@ var _bus_check: Timer
 var _guide_call: GuideCall
 var _bus_asked: bool = false
 var _bus_warned: bool = false
-var _refused_at: float = -INF
 
 
 func _setup() -> void:
@@ -79,8 +92,6 @@ func _setup() -> void:
 	alarm.interactable.enabled = false
 	alarm.activated.connect(_on_alarm)
 	alarm.finished.connect(_on_alarm_over)
-	player.combat_enabled = has_crowbar()
-	player.attack_refused.connect(_on_attack_refused)
 	enemies.enemy_died.connect(_on_infected_died)
 	_bus_check = Timer.new()
 	_bus_check.wait_time = 0.5
@@ -109,12 +120,13 @@ func _start() -> void:
 		Story.set_objective(_home_objective())
 		Story.reach_milestone(ARRIVED_MILESTONE)
 		await _play_opening()
+		await _care_for_wound()
 
 
-## Diz se o protagonista está com o pé de cabra: ficou com ele no resgate, ou o Caio já
-## devolveu.
+## Diz se o protagonista está com o pé de cabra (pegou no estacionamento). Num save antigo,
+## em que o Caio ficou com ele no resgate, ele só volta na esquina.
 func has_crowbar() -> bool:
-	return Story.state.has_flag(KEPT_CROWBAR_FLAG) or Story.state.has_flag(RETURNED_CROWBAR_FLAG)
+	return Crowbar.is_held(place_id, Story.state)
 
 
 ## Os infectados que batem no ônibus.
@@ -129,6 +141,72 @@ func apron() -> Infected:
 
 func guide_call() -> GuideCall:
 	return _guide_call
+
+
+# 5b: o ferimento do resgate dói. A Lia olha, põe o remédio na mochila se faltar e espera o
+# protagonista se tratar pela mochila. Sem ferimento, segue direto. Se o tempo passar, a
+# Lia trata ela mesma: a cena nunca trava.
+func _care_for_wound() -> void:
+	var state := Story.state
+	var kind := WoundCare.injury_to_treat(player.survivor)
+	if kind < 0 or state.has_flag(WOUND_CARED_FLAG):
+		state.set_flag(WOUND_CARED_FLAG)
+		return
+	cutscene.set_control(false)
+	SpeechBubble.say_on(player, PAIN_LINES.get(kind, "(Dói.)") as String, 2.6)
+	await cutscene.wait(2.2)
+	var lia := party.member(LIA)
+	var lia_sheet: Survivor = lia.survivor if lia != null else null
+	if lia != null:
+		SpeechBubble.say_on(lia, "Deixa eu ver isso.", 2.4)
+		await cutscene.wait(2.0)
+	var missing := WoundCare.missing_supplies(kind, party.survivors())
+	if not missing.is_empty() and WoundCare.hand_over(missing, player.survivor, lia_sheet) > 0:
+		if lia != null:
+			SpeechBubble.say_on(lia, "Toma. Peguei no laboratório. Põe tu mesmo.", 2.8)
+		Notices.post("A Lia pôs na mochila o que trata %s." % _injury_name(kind))
+	var gamepad := InputDevice.is_gamepad()
+	Story.set_objective(
+		Objective.new(
+			TREAT,
+			(
+				"Trate o ferimento: abra a mochila [%s]"
+				% InputPrompts.label(InputScheme.CHARACTER, gamepad)
+			)
+		)
+	)
+	Notices.post(InputPrompts.hint(InputScheme.CHARACTER, "mochila: usar o item em você", gamepad))
+	var waited := 0.0
+	while player.survivor.injuries.has(kind) and waited < WOUND_CARE_TIMEOUT:
+		await cutscene.wait(WOUND_CARE_POLL)
+		waited += WOUND_CARE_POLL
+	if player.survivor.injuries.has(kind):
+		_treat_for_him(kind)
+		if lia != null:
+			SpeechBubble.say_on(lia, "Fica quieto. Eu faço.", 2.4)
+	elif lia != null:
+		SpeechBubble.say_on(lia, "Isso. Agora aguenta firme.", 2.4)
+	state.set_flag(WOUND_CARED_FLAG)
+	Story.set_objective(_home_objective())
+	cutscene.set_control(true)
+
+
+# O tempo passou: a Lia trata com o que houver nas mochilas; sem nada, o ferimento fica (a
+# farmácia, mais à frente, tem o resto).
+func _treat_for_him(kind: Injury.Kind) -> void:
+	var group := party.survivors()
+	for alternative: PackedStringArray in Injury.treatments(kind):
+		var item := ItemCatalog.find(StringName(alternative[0]))
+		for sheet: Survivor in group:
+			if item != null and sheet.backpack.count_of(item.id) > 0:
+				var used := ItemUse.apply(item, sheet.backpack, player.survivor, group)
+				if used.effect == ItemUse.Effect.TREAT:
+					Notices.post(ItemUse.summary(used, player.survivor))
+					return
+
+
+func _injury_name(kind: Injury.Kind) -> String:
+	return Injury.display_name(kind).to_lower()
 
 
 func _companion_dialogue(companion_id: StringName) -> String:
@@ -200,7 +278,8 @@ func _play_suit() -> void:
 	remove_piece(suit)
 
 
-# Numa esquina, o Caio devolve o pé de cabra (se ficou com ele no resgate).
+# Numa esquina, o Caio devolve o pé de cabra (num save antigo em que ficou com ele no
+# resgate; hoje o protagonista sempre sai do estacionamento com ele).
 func _on_corner(_by: Player) -> void:
 	_return_crowbar()
 
@@ -209,19 +288,15 @@ func _return_crowbar() -> void:
 	if has_crowbar():
 		return
 	Story.state.set_flag(RETURNED_CROWBAR_FLAG)
-	player.combat_enabled = true
+	arm()
 	var caio := party.member(CAIO)
 	if caio != null:
 		SpeechBubble.say_on(caio, "Isso aqui é teu.")
 	Notices.post("Pé de cabra de volta.")
 
 
-func _on_attack_refused() -> void:
-	var now := Time.get_ticks_msec() / 1000.0
-	if has_crowbar() or now - _refused_at < REFUSE_COOLDOWN:
-		return
-	_refused_at = now
-	SpeechBubble.say_on(player, "De mão vazia, não. O pé de cabra tá com o Caio.")
+func _empty_hands_line() -> String:
+	return "De mão vazia, não. O pé de cabra tá com o Caio."
 
 
 # O ônibus atravessado: a escolha de ajudar ou seguir.

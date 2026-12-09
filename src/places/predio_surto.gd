@@ -90,7 +90,7 @@ func _on_near_zelia(_by: Player) -> void:
 	surge.start(player)
 	await cutscene.wait(1.0)
 	_zelia = turn_infected(npc, _load_infected(ZELIA_PATH))
-	player.combat_enabled = true
+	player.combat_enabled = can_fight()
 	SpeechBubble.say_on(player, "Dessa vez eu não hesito.", 2.4)
 	cutscene.set_control(true)
 	Story.set_objective(Objective.new(FIGHT, "Dessa vez, não hesite."))
@@ -106,7 +106,7 @@ func _on_infected_died(infected: Infected) -> void:
 
 # "Vai! Sobe!" O protagonista segura a escada enquanto o Caio e a Lia sobem.
 func _hold_the_stairs() -> void:
-	player.combat_enabled = true
+	player.combat_enabled = can_fight()
 	SpeechBubble.say_on(player, "Vai! Sobe!", 2.0)
 	_climbers.clear()
 	for member_id: StringName in [CAIO, LIA]:

@@ -4,7 +4,6 @@
   "nodes": {
     "inicio": {
       "lines": [
-        {"speaker": "Você", "text": "Bom dia, Dona Zélia.", "requires": {"not_flags": ["zelia_bom_dia"]}},
         {"speaker": "Zélia", "text": "Bom dia, meu filho! Tudo bem?", "requires": {"not_flags": ["zelia_bom_dia"]}},
         {"speaker": "Zélia", "text": "Vai, menino, que o ônibus não espera. E come alguma coisa!", "requires": {"flags": ["zelia_bom_dia"]}}
       ],
@@ -27,11 +26,7 @@
     },
     "conversa": {
       "lines": [
-        {"speaker": "Zélia", "text": "Tudo indo. Essas plantas é que me dão trabalho."},
-        {"speaker": "Zélia", "text": "(Ela olha por cima dos óculos.) Tá com cara de prova."},
-        {"speaker": "Você", "text": "Eletrodinâmica."},
-        {"speaker": "Zélia", "text": "No meu tempo era só tabuada, e eu já achava difícil."},
-        {"speaker": "Zélia", "text": "(Ela ri.) Vai com Deus, meu filho. E come alguma coisa."},
+        {"speaker": "Zélia", "text": "Tudo indo. (Ela olha por cima dos óculos.) Tá com cara de prova. Vai com Deus, e come alguma coisa."},
         {"speaker": "Você", "text": "Já comi."},
         {"speaker": "Zélia", "text": "Come mais."}
       ]
