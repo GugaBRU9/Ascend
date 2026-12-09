@@ -31,10 +31,17 @@ const SCENES: Dictionary = {
 	&"bairro": "res://src/places/bairro.tscn",
 	&"sala_de_testes": "res://src/world/test_arena.tscn",
 }
+## Os lugares de depois do prólogo e a sala de testes: neles a mancha já despertou.
+const AFTER_PROLOGUE: Array[StringName] = [&"bairro", &"sala_de_testes"]
 
 
 static func has(place: StringName) -> bool:
 	return SCENES.has(place)
+
+
+## Verdadeiro para um lugar do prólogo (cenas 1 a 11).
+static func is_prologue(place: StringName) -> bool:
+	return SCENES.has(place) and not AFTER_PROLOGUE.has(place)
 
 
 ## O caminho da cena do lugar, ou vazio se ele não existe.

@@ -27,6 +27,13 @@ func at(position_m: Vector2) -> Objective:
 	return self
 
 
+## Diz se `other` mostra a mesma coisa: mesmo id, mesmo texto e mesmo lugar.
+func same_as(other: Objective) -> bool:
+	if other == null or other.id != id or other.text != text:
+		return false
+	return other.has_target == has_target and other.target_m.is_equal_approx(target_m)
+
+
 ## Copia o objetivo para um dicionário de tipos simples; vazio para nenhum objetivo.
 static func to_dict(objective: Objective) -> Dictionary:
 	if objective == null:

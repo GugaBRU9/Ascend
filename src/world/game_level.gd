@@ -97,8 +97,21 @@ func _ready() -> void:
 	director.begin()
 	# Depois do save aplicado: a história carregada já traz as visitas de antes.
 	Story.state.visit(place_id, place_name)
+	menus.character.evolution_unlocked = is_awake()
 	_start()
 	GameLog.info("lugar", "Lugar carregado: %s." % _display_name())
+
+
+## Diz se a mancha já despertou (Awakening): antes disso, nada de experiência, nível,
+## fragmentos nem aba Evolução.
+func is_awake() -> bool:
+	return Awakening.is_awake(place_id, Story.state)
+
+
+## A mancha desperta (terraço): marca a história e libera a aba Evolução.
+func awaken() -> void:
+	Story.state.set_flag(Awakening.FLAG)
+	menus.character.evolution_unlocked = true
 
 
 ## Abre o diálogo `dialogue_name` de `data/dialogues`. Devolve o sinal de quando ele
@@ -295,6 +308,7 @@ func _build_interface() -> void:
 	hud.enemy_field = enemies
 	hud.party = party
 	add_child(hud)
+	hud.pin_objective(Places.is_prologue(place_id))
 	var debug_hud := DebugHud.new()
 	debug_hud.player = player
 	debug_hud.enemy_field = enemies
@@ -523,8 +537,11 @@ func _on_player_hurt(_damage: float) -> void:
 	camera.shake(player.combat.hurt_shake)
 
 
-# Um infectado derrotado dá experiência e pode deixar um fragmento no chão (RF09, CR01).
+# Um infectado derrotado dá experiência e pode deixar um fragmento no chão (RF09, CR01),
+# mas só depois que a mancha despertou: antes, o protagonista não sente o pó.
 func _on_enemy_died(infected: Infected) -> void:
+	if not is_awake():
+		return
 	# Toda morte de infectado conta para o protagonista, não importa quem bateu (RF09).
 	player.gain_experience(infected.data.experience)
 	var fragment := FragmentDrop.from_infected(infected.data, _drop_rng)

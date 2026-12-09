@@ -12,3 +12,4 @@ tint = Color(0.94, 0.96, 1, 1)
 glyph = "CL"
 edible = true
 food_portions = 1
+meal_heal = 8.0

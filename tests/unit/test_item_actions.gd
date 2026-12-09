@@ -105,7 +105,7 @@ func _on_dropped(item: ItemData, count: int, water: int, carrier: Survivor) -> v
 	_dropped.append("%s x%d água %d de %s" % [item.id, count, water, carrier.display_name])
 
 
-func test_a_dish_can_be_eaten_but_does_not_heal() -> void:
+func test_eating_heals_a_little_and_a_dish_heals_more() -> void:
 	var state := StoryState.new()
 	_actions.story = state
 	_you.health.damage(20.0)
@@ -113,13 +113,25 @@ func test_a_dish_can_be_eaten_but_does_not_heal() -> void:
 	_actions.fill(_list, 1, 0)
 	assert_true(_ids().has("comer"), "um prato pode ser comido")
 	assert_false(_ids().has("usar_0"), "mas não é usado em alguém")
-	assert_eq(_actions.run(ItemActions.EAT, 1, 0), "Comi: ovo frito", "o protagonista come")
+	assert_eq(
+		_actions.run(ItemActions.EAT, 1, 0), "Comi: ovo frito (+20 de vida)", "o protagonista come"
+	)
 	assert_eq(_caio.backpack.count_of(&"ovo_frito"), 1, "uma unidade foi gasta")
-	assert_eq(_you.health.current, 80.0, "comer não recupera vida (SB04)")
+	assert_eq(_you.health.current, 100.0, "um prato feito devolve até 25 de vida")
 	assert_true(state.has_flag(ItemActions.ATE_FLAG), "a história lembra")
 	_you.backpack.add(ItemCatalog.find(&"ovo"))
 	_actions.fill(_list, 0, 0)
-	assert_false(_ids().has("comer"), "um ingrediente cru não é comido")
+	assert_false(_ids().has("comer"), "um ovo cru não é comido")
+	_you.backpack.clear()
+	_you.health.damage(30.0)
+	_you.backpack.add(ItemCatalog.find(&"pao"))
+	_actions.fill(_list, 0, 0)
+	assert_true(_ids().has("comer"), "pão puro dá para comer")
+	_actions.run(ItemActions.EAT, 0, 0)
+	assert_eq(_you.health.current, 80.0, "mas devolve menos que um prato (10)")
+	var dish := ItemCatalog.find(&"pao_com_manteiga")
+	var bread := ItemCatalog.find(&"pao")
+	assert_true(dish.food_portions > bread.food_portions, "o prato rende mais no descanso")
 
 
 func test_scrap_can_be_dismantled_into_a_fragment() -> void:

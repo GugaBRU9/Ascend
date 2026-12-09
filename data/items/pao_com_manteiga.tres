@@ -12,4 +12,5 @@ tint = Color(0.88, 0.7, 0.4, 1)
 glyph = "PM"
 tags = PackedStringArray("pao")
 edible = true
-food_portions = 1
+food_portions = 2
+meal_heal = 25.0

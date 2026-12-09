@@ -12,4 +12,5 @@ tint = Color(0.99, 0.87, 0.55, 1)
 glyph = "MC"
 tags = PackedStringArray("ovo_preparado")
 edible = true
-food_portions = 1
+food_portions = 2
+meal_heal = 25.0

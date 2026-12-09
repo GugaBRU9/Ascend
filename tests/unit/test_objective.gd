@@ -28,3 +28,27 @@ func test_save_round_trip() -> void:
 	assert_vector_almost(back.target_m, Vector2(3.0, 4.0), "e o lugar", 0.001)
 	assert_eq(Objective.from_dict({"id": 5}, problems), null, "um objetivo ruim é ignorado")
 	assert_eq(problems.size(), 1, "com o motivo")
+
+
+func test_a_new_step_of_the_same_objective_reaches_the_hud() -> void:
+	var first := Objective.new(&"cafe", "Pegue comida.").at(Vector2(1.0, 1.0))
+	assert_true(
+		first.same_as(Objective.new(&"cafe", "Pegue comida.").at(Vector2(1.0, 1.0))), "igual"
+	)
+	assert_false(first.same_as(Objective.new(&"cafe", "Cozinhe.")), "outro texto é outro passo")
+	assert_false(
+		first.same_as(Objective.new(&"cafe", "Pegue comida.").at(Vector2(5.0, 1.0))),
+		"outro lugar também"
+	)
+	assert_false(first.same_as(null), "nenhum objetivo nunca é igual")
+	var before: Objective = Story.objective
+	var shown: Array[Objective] = []
+	var record := func(objective: Objective) -> void: shown.append(objective)
+	Story.objective_changed.connect(record)
+	Story.set_objective(first)
+	Story.set_objective(Objective.new(&"cafe", "Pegue comida.").at(Vector2(1.0, 1.0)))
+	Story.set_objective(Objective.new(&"cafe", "Cozinhe."))
+	Story.objective_changed.disconnect(record)
+	Story.set_objective(before)
+	assert_eq(shown.size(), 2, "o mesmo passo não avisa de novo; o passo novo avisa")
+	assert_eq(shown[1].text, "Cozinhe.", "com o texto novo")

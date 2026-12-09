@@ -13,3 +13,4 @@ glyph = "To"
 tags = PackedStringArray("pao")
 edible = true
 food_portions = 1
+meal_heal = 15.0

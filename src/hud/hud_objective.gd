@@ -18,6 +18,9 @@ const ARRIVED_M: float = 2.0
 const PREFIX: String = "Objetivo: "
 
 var player: Player
+## Fixo: o texto fica na tela enquanto houver objetivo, sem sumir em 4 s. Usado no
+## prólogo, onde o jogador ainda está aprendendo e não deve perder o que fazer.
+var pinned: bool = false
 
 var _label: Label
 var _objective: Objective
@@ -71,7 +74,8 @@ func is_arrow_shown() -> bool:
 
 ## O(1). A seta é redesenhada a cada quadro só enquanto aparece.
 func tick(delta: float) -> void:
-	_label.visible = _text_rule.tick(delta, false) and _objective != null
+	var text_on := _text_rule.tick(delta, false) or pinned
+	_label.visible = text_on and _objective != null
 	var arrow_was_shown := _arrow_rule.is_showing()
 	if _arrow_rule.tick(delta, false) or arrow_was_shown:
 		queue_redraw()

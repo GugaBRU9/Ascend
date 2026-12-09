@@ -100,8 +100,10 @@ func test_the_apron_woman_needs_a_second_hit() -> void:
 	assert_false(apron.brain.is_dead(), "e tenta levantar")
 	apron.take_hit(enemy_hit(20.0, level.player.position_m()))
 	assert_true(apron.brain.is_dead(), "o segundo golpe termina")
-	assert_true(
-		evolution.level * 100000 + evolution.xp > before, "a morte dela conta experiência (RF09)"
+	assert_eq(
+		evolution.level * 100000 + evolution.xp,
+		before,
+		"antes da mancha despertar, matar não dá experiência"
 	)
 	await frames(AFTER_APRON_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_mulher_de_avental"), "a luta é um marco")

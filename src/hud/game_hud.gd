@@ -71,6 +71,11 @@ func _ready() -> void:
 	_on_injuries_changed()
 
 
+## Deixa o objetivo fixo na tela (prólogo) ou com o tempo normal de 4 s.
+func pin_objective(pinned: bool) -> void:
+	_objective.pinned = pinned
+
+
 ## Mostra o objetivo e a seta até ele por 3 s (UI02). Chamado enquanto o botão de
 ## Personagem é segurado.
 func peek_objective() -> void:

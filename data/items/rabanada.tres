@@ -11,4 +11,5 @@ category = 2
 tint = Color(0.86, 0.6, 0.3, 1)
 glyph = "Rb"
 edible = true
-food_portions = 1
+food_portions = 2
+meal_heal = 25.0

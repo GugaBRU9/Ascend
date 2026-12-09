@@ -47,6 +47,9 @@ const MAX_GLYPH_LENGTH: int = 2
 @export var refillable: bool = false
 ## Porções de comida de uma unidade.
 @export var food_portions: int = 0
+## Vida que comer uma unidade devolve ao protagonista. Pouca: a comida não substitui o
+## remédio no meio de uma luta; um prato feito devolve mais que a comida crua.
+@export var meal_heal: float = 0.0
 
 
 ## Verdadeiro para o item que guarda quanta água ainda tem: ocupa um espaço só para ele.
@@ -65,8 +68,10 @@ func validate() -> PackedStringArray:
 		problems.append("glyph deve ter no máximo %d letras" % MAX_GLYPH_LENGTH)
 	if max_stack < 1 or max_stack > DEFAULT_STACK:
 		problems.append("max_stack deve ficar entre 1 e %d" % DEFAULT_STACK)
-	if heal_amount < 0.0 or water_portions < 0 or food_portions < 0:
-		problems.append("heal_amount, water_portions e food_portions não podem ser negativos")
+	if heal_amount < 0.0 or water_portions < 0 or food_portions < 0 or meal_heal < 0.0:
+		problems.append(
+			"heal_amount, water_portions, food_portions e meal_heal não podem ser negativos"
+		)
 	if water_portions > 1 and max_stack != 1:
 		problems.append("um item com mais de uma porção de água não empilha (max_stack 1)")
 	for tag: String in tags:

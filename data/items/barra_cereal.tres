@@ -11,3 +11,5 @@ category = 2
 tint = Color(0.94, 0.89, 0.26, 1)
 glyph = "Ce"
 food_portions = 1
+edible = true
+meal_heal = 12.0

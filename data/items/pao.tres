@@ -11,3 +11,6 @@ category = 2
 tint = Color(0.84, 0.62, 0.36, 1)
 glyph = "Pã"
 tags = PackedStringArray("pao")
+food_portions = 1
+edible = true
+meal_heal = 10.0

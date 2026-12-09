@@ -43,6 +43,12 @@ var map_source: Callable = Callable()
 ## falso quando o menu fecha.
 var respec_allowed: bool = false
 
+## Falso até a mancha despertar (Awakening): a aba Evolução fica apagada e é pulada.
+var evolution_unlocked: bool = true:
+	set(value):
+		evolution_unlocked = value
+		_tabs.set_enabled(TAB_IDS[Tab.EVOLUTION], value)
+
 var _tabs: MenuList = MenuList.new()
 var _content: VBoxContainer
 var _backpack: BackpackTab = BackpackTab.new()
@@ -130,9 +136,9 @@ func _read_input() -> void:
 	if MenuInput.back():
 		close_menu()
 	elif MenuInput.tab_previous():
-		_show_tab(posmod(last_tab - 1, TAB_IDS.size()))
+		_show_tab(_next_open_tab(-1))
 	elif MenuInput.tab_next():
-		_show_tab(posmod(last_tab + 1, TAB_IDS.size()))
+		_show_tab(_next_open_tab(1))
 
 
 func _refresh_hint() -> void:
@@ -153,10 +159,21 @@ func _on_tab_clicked(id: StringName) -> void:
 	_show_tab(TAB_IDS.find(id))
 
 
+## A aba seguinte na direção `step` (1 ou -1), pulando a Evolução enquanto ela está
+## fechada. O(n), com 4 abas.
+func _next_open_tab(step: int) -> int:
+	var tab := posmod(last_tab + step, TAB_IDS.size())
+	if tab == Tab.EVOLUTION and not evolution_unlocked:
+		tab = posmod(tab + step, TAB_IDS.size())
+	return tab
+
+
 # Mostra a aba: a Mochila e a Evolução têm tela própria; as outras são linhas de texto.
 # O(n), com n linhas (menos de 10).
 func _show_tab(tab: int) -> void:
 	last_tab = clampi(tab, 0, TAB_IDS.size() - 1) as Tab
+	if last_tab == Tab.EVOLUTION and not evolution_unlocked:
+		last_tab = Tab.BACKPACK
 	_tabs.select(last_tab)
 	for child: Node in _content.get_children():
 		if child != _backpack and child != _evolution and child != _map:

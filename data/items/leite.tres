@@ -10,3 +10,4 @@ description = "Um resto de leite na caixa."
 category = 2
 tint = Color(0.92, 0.94, 0.98, 1)
 glyph = "Lt"
+food_portions = 1

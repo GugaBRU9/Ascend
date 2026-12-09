@@ -209,6 +209,7 @@ func _on_arm(_by: Player) -> void:
 		await cutscene.wait(3.2)
 	cutscene.set_control(true)
 	Story.state.set_flag(END_FLAG)
+	awaken()
 	Story.reach_milestone(END_MILESTONE)
 	menus.character.closed.connect(_end_of_prologue, CONNECT_ONE_SHOT)
 	if not menus.character.open_tab(CharacterMenu.Tab.EVOLUTION):

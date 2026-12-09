@@ -19,11 +19,12 @@ func reset() -> void:
 	set_objective(null)
 
 
-## Troca o objetivo atual e avisa o HUD. Trocar por um igual não avisa de novo.
+## Troca o objetivo atual e avisa o HUD. Trocar por um igual (mesmo id, texto e lugar)
+## não avisa de novo; um passo novo do mesmo objetivo, com outro texto ou lugar, avisa.
 func set_objective(new_objective: Objective) -> void:
 	if new_objective == objective:
 		return
-	if new_objective != null and objective != null and new_objective.id == objective.id:
+	if new_objective != null and new_objective.same_as(objective):
 		objective = new_objective
 		return
 	objective = new_objective

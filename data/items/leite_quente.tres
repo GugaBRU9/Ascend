@@ -12,3 +12,4 @@ tint = Color(0.96, 0.92, 0.86, 1)
 glyph = "LQ"
 edible = true
 food_portions = 1
+meal_heal = 15.0

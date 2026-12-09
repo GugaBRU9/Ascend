@@ -31,7 +31,9 @@ func setup(pickup_item: ItemData, pickup_count: int, water: int = -1) -> void:
 	item = pickup_item
 	count = maxi(pickup_count, 1)
 	water_left = water
-	_interactable.prompt = "Pegar %s" % item.display_name.to_lower()
+	# O fragmento é o pó endurecido que a mancha sente: ele é extraído, não pego.
+	var verb := "Extrair" if item.category == ItemData.Category.FRAGMENT else "Pegar"
+	_interactable.prompt = "%s %s" % [verb, item.display_name.to_lower()]
 	queue_redraw()
 
 
