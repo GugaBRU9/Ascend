@@ -1,0 +1,116 @@
+{
+  "id": "davi",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Seu Davi",
+          "text": "Vocês são da rua de cima? Do prédio da esquina?",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Seu Davi",
+          "text": "Minha mulher é diabética. A insulina acabou ontem à noite.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Seu Davi",
+          "text": "Eu ia buscar no posto de saúde, mas não consigo deixar ela sozinha.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Seu Davi",
+          "text": "Tinha um ônibus parado na Antônio Carlos, sabia? Ninguém saiu dele.",
+          "requires": {
+            "flags": [
+              "seguiu_onibus"
+            ],
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Você",
+          "text": "(Eu sei. Eu vi.)",
+          "requires": {
+            "flags": [
+              "seguiu_onibus"
+            ],
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Seu Davi",
+          "text": "O posto de saúde fica no fim da rua de cima. A geladeira das vacinas.",
+          "requires": {
+            "flags": [
+              "missao_insulina"
+            ],
+            "not_flags": [
+              "insulina_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Seu Davi",
+          "text": "Ela tá dormindo. Dormindo de verdade, sabe? Respirando.",
+          "requires": {
+            "flags": [
+              "insulina_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Seu Davi",
+          "text": "Obrigado. Não tenho mais nada pra dar além disso.",
+          "requires": {
+            "flags": [
+              "insulina_entregue"
+            ]
+          }
+        }
+      ],
+      "choices": [
+        {
+          "id": "aceitar",
+          "text": "A gente busca.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "id": "recusar",
+          "text": "Agora não dá.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

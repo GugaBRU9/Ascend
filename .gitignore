@@ -1,5 +1,17 @@
+# Godot
+.godot/
+*.translation
+# Identificadores que o Godot 4.4+ cria ao lado de cada script. As cenas e os recursos
+# do projeto citam os scripts pelo caminho, nunca por uid://, então eles não são usados.
+*.uid
+# Ajustes de importação gerados pelo Godot (o ícone); o --import do CI os recria.
+*.import
+build/
+
+# Ferramentas de desenvolvimento
 .venv/
 .vscode/
-reports/
 __pycache__/
-*.py[cod]
+
+# Relatórios locais de entrega (ver AGENTS.md)
+reports/

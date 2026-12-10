@@ -1,0 +1,13 @@
+{
+  "id": "caio_mensagem",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Caio (mensagem)", "text": "Prova de Eletrodinâmica às 10h. Tô levando teu café."},
+        {"speaker": "Caio (mensagem)", "text": "Me deve 3,50."},
+        {"speaker": "Você", "text": "Ainda bem. O pote de café tá vazio. Agora, comer alguma coisa e ir."}
+      ]
+    }
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "id": "onibus",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "", "text": "(Os passageiros batem no vidro.)"},
+        {"speaker": "Caio", "text": "Tem gente lá dentro. Olha os vidros."},
+        {"speaker": "Caio", "text": "Cara, a gente tem que..."}
+      ],
+      "choices": [
+        {"id": "ajudar", "text": "A gente tira eles dali. Aquele carro tem alarme.", "next": "ajudar", "effects": {"set_flags": ["ajudar_onibus"]}},
+        {"id": "seguir", "text": "A gente não tem nada.", "next": "seguir", "effects": {"set_flags": ["seguiu_onibus"], "trust": {"caio": -1}}}
+      ]
+    },
+    "ajudar": {
+      "lines": [
+        {"speaker": "Caio", "text": "O alarme puxa eles pra longe. Liga e some atrás dos carros."}
+      ]
+    },
+    "seguir": {
+      "lines": [
+        {"speaker": "Você", "text": "(Puxa o Caio pela mochila.)"},
+        {"speaker": "Caio", "text": "..."}
+      ]
+    }
+  }
+}

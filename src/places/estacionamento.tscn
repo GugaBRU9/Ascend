@@ -1,0 +1,271 @@
+[gd_scene load_steps=14 format=3]
+
+[ext_resource type="Script" path="res://src/places/estacionamento.gd" id="1_estacionamen"]
+[ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/world/traversal_obstacle.gd" id="4_traversal_ob"]
+[ext_resource type="Script" path="res://src/world/placeholder_rect.gd" id="5_placeholder_"]
+[ext_resource type="Script" path="res://src/world/npc.gd" id="6_npc"]
+[ext_resource type="Script" path="res://src/noise/noise_source.gd" id="7_noise_source"]
+[ext_resource type="Script" path="res://src/noise/noise_source_visual.gd" id="8_noise_source"]
+[ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="9_point_of_int"]
+[ext_resource type="Script" path="res://src/world/trigger_zone.gd" id="10_trigger_zone"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="11_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="12_world_label"]
+[ext_resource type="Script" path="res://src/interaction/interactable.gd" id="13_interactable"]
+
+[node name="Estacionamento" type="Node2D"]
+script = ExtResource("1_estacionamen")
+place_id = &"estacionamento"
+place_name = "Estacionamento do campus"
+size_m = Vector2(36, 20)
+
+[node name="CeuAmarelo" type="CanvasModulate" parent="."]
+color = Color(0.9373, 0.8784, 0.7059, 1)
+
+[node name="Chao" type="Node2D" parent="."]
+
+[node name="Calcada" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 0)
+size_m = Vector2(36, 3)
+look = 3
+
+[node name="Asfalto" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 96)
+size_m = Vector2(36, 17)
+look = 4
+
+[node name="Canteiro" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(403.2, 281.6)
+size_m = Vector2(3, 3)
+look = 5
+
+[node name="Bordas" type="Node2D" parent="."]
+
+[node name="ParedeCima" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(576, -4.8)
+size_m = Vector2(36.6, 0.3)
+look = 0
+
+[node name="ParedeBaixo" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(576, 644.8)
+size_m = Vector2(36.6, 0.3)
+look = 0
+
+[node name="ParedeEsquerda" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(-4.8, 320)
+size_m = Vector2(0.3, 20)
+look = 0
+
+[node name="ParedeDireita" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(1156.8, 320)
+size_m = Vector2(0.3, 20)
+look = 0
+
+[node name="Instituto" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(288, 16)
+size_m = Vector2(18, 1)
+look = 7
+
+[node name="Restaurante" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(960, 208)
+size_m = Vector2(8, 7)
+look = 7
+
+[node name="Grade1" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(1120, 192)
+size_m = Vector2(0.2, 12)
+look = 5
+
+[node name="Grade2" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(1120, 534.4)
+size_m = Vector2(0.2, 6.6)
+look = 5
+
+[node name="Portao" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(576, 632)
+size_m = Vector2(4, 0.3)
+look = 5
+
+[node name="Moveis" type="Node2D" parent="."]
+
+[node name="PortaDeIncendio" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(128, 33.6)
+size_m = Vector2(1.2, 0.1)
+look = 1
+
+[node name="PortaPrincipal" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(384, 33.6)
+size_m = Vector2(1.6, 0.1)
+look = 1
+
+[node name="Carro0" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(240, 192)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="Carro1" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(640, 208)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="Carro2" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(304, 400)
+size_m = Vector2(1.6, 3.6)
+look = 3
+
+[node name="Carro3" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(704, 416)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="Carro4" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(544, 512)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="Carro5" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(128, 496)
+size_m = Vector2(1.6, 3.6)
+look = 3
+
+[node name="Carro6" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(832, 528)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="CarroDaArvore" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(448, 332.8)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="ArvoreCaida" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(441.6, 313.6)
+size_m = Vector2(4.4, 0.7)
+look = 4
+
+[node name="Conteiner" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(1068.8, 467.2)
+size_m = Vector2(2.4, 1.2)
+look = 1
+
+[node name="BuracoNaGrade" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("4_traversal_ob")
+position = Vector2(1120, 406.4)
+kind = 1
+size_m = Vector2(0.3, 1.4)
+
+[node name="Visual" type="Node2D" parent="Moveis/BuracoNaGrade"]
+script = ExtResource("5_placeholder_")
+size_px = Vector2(9.6, 44.8)
+color = Color(0.4196, 0.3647, 0.451, 1)
+outline = Color(0.9098, 0.902, 0.8902, 1)
+
+[node name="Gente" type="Node2D" parent="."]
+
+[node name="Moca" type="Node2D" parent="Gente"]
+script = ExtResource("6_npc")
+position = Vector2(1075.2, 406.4)
+npc_id = &"moca_da_cantina"
+display_name = "Moça da cantina"
+color = Color(0.4353, 0.5216, 0.5922, 1)
+talkable = false
+
+[node name="Pontos" type="Node2D" parent="."]
+
+[node name="CarroComAlarme" type="Node2D" parent="Pontos"]
+script = ExtResource("7_noise_source")
+position = Vector2(768, 304)
+
+[node name="Visual" type="Node2D" parent="Pontos/CarroComAlarme"]
+script = ExtResource("5_placeholder_")
+size_px = Vector2(115.2, 51.2)
+color = Color(0.2941, 0.3961, 0.5176, 1)
+outline = Color(0.9098, 0.902, 0.8902, 1)
+
+[node name="Anel" type="Node2D" parent="Pontos/CarroComAlarme"]
+script = ExtResource("8_noise_source")
+
+[node name="PortaoPrincipal" type="Node2D" parent="Pontos"]
+script = ExtResource("9_point_of_int")
+position = Vector2(576, 595.2)
+prompt = "Olhar o portão"
+comment = "Virou um funil de gente e de infectados. O segurança sumiu no meio deles. Por ali não."
+
+[node name="PertoDaMoca" type="Area2D" parent="Pontos"]
+script = ExtResource("10_trigger_zone")
+position = Vector2(1040, 406.4)
+size_m = Vector2(5, 6)
+
+[node name="PeDeCabra" type="Area2D" parent="Pontos"]
+script = ExtResource("13_interactable")
+position = Vector2(992, 432)
+prompt = "Pegar o pé de cabra"
+
+[node name="Visual" type="Node2D" parent="Pontos/PeDeCabra"]
+script = ExtResource("5_placeholder_")
+size_px = Vector2(28.8, 7.04)
+color = Color(0.7843, 0.4392, 0.1804, 1)
+
+[node name="PassouPelaGrade" type="Area2D" parent="Pontos"]
+script = ExtResource("10_trigger_zone")
+position = Vector2(1139.2, 406.4)
+size_m = Vector2(0.7, 1.6)
+
+[node name="Entradas" type="Node2D" parent="."]
+
+[node name="Inicio" type="Marker2D" parent="Entradas"]
+script = ExtResource("11_entry_point")
+position = Vector2(128, 76.8)
+entry_id = &"inicio"
+
+[node name="EscadaDeIncendio" type="Marker2D" parent="Entradas"]
+script = ExtResource("11_entry_point")
+position = Vector2(128, 76.8)
+entry_id = &"escada_incendio"
+
+[node name="EscadaPrincipal" type="Marker2D" parent="Entradas"]
+script = ExtResource("11_entry_point")
+position = Vector2(384, 76.8)
+entry_id = &"escada_principal"
+
+[node name="Nomes" type="Node2D" parent="."]
+
+[node name="Restaurante" type="Label" parent="Nomes"]
+script = ExtResource("12_world_label")
+position = Vector2(870.4, 307.2)
+text = "Restaurante universitário"
+
+[node name="Portao" type="Label" parent="Nomes"]
+script = ExtResource("12_world_label")
+position = Vector2(524.8, 604.8)
+text = "Portão principal"
+
+[node name="Grade" type="Label" parent="Nomes"]
+script = ExtResource("12_world_label")
+position = Vector2(1011.2, 352)
+text = "Buraco na grade"

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/story/quest_data.gd" id="1_quest"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"escola"
+title = "Água para a escola"
+giver = "Professora Nair, na escola municipal"
+main = false
+start_flag = &"missao_escola"
+step_texts = PackedStringArray("Levar 3 garrafas de água para a escola (tem na câmara fria do mercado).")
+step_flags = PackedStringArray("escola_agua_entregue")

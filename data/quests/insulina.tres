@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="QuestData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/story/quest_data.gd" id="1_quest"]
+
+[resource]
+script = ExtResource("1_quest")
+id = &"insulina"
+title = "Insulina"
+giver = "na igreja da praça"
+main = false
+start_flag = &"missao_insulina"
+step_texts = PackedStringArray("Pegar a insulina na geladeira das vacinas do posto de saúde.", "Levar a insulina para a igreja da praça.")
+step_flags = PackedStringArray("insulina_achada", "insulina_entregue")

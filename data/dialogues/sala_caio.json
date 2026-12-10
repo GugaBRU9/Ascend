@@ -1,0 +1,78 @@
+{
+  "id": "sala_caio",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Caio",
+          "text": "Essa sala é esquisita. Parece feita só pra gente treinar.",
+          "requires": {"not_flags": ["sala_caio_conversou"]}
+        },
+        {
+          "speaker": "Caio",
+          "text": "Fala. Contigo eu vou até o fim.",
+          "requires": {"flags": ["sala_caio_conversou"], "trust_at_least": {"caio": "alta"}}
+        },
+        {
+          "speaker": "Caio",
+          "text": "E aí, pensou melhor?",
+          "requires": {
+            "flags": ["sala_caio_conversou"],
+            "trust_at_least": {"caio": "neutra"},
+            "trust_at_most": {"caio": "neutra"}
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "Tá. O que foi agora?",
+          "requires": {"flags": ["sala_caio_conversou"], "trust_at_most": {"caio": "baixa"}}
+        }
+      ],
+      "next": "pergunta"
+    },
+    "pergunta": {
+      "effects": {"set_flags": ["sala_caio_conversou"]},
+      "lines": [
+        {"speaker": "Caio", "text": "Tem uma horda no canto da sala. Como a gente passa por ela?"}
+      ],
+      "choices": [
+        {
+          "id": "alarme",
+          "text": "Eu ligo o alarme do carro e a gente passa por trás.",
+          "next": "alarme",
+          "effects": {"trust": {"caio": 1}}
+        },
+        {
+          "id": "de_frente",
+          "text": "De frente. São só doze.",
+          "next": "de_frente",
+          "effects": {"trust": {"caio": -1}}
+        },
+        {
+          "id": "caio_decide",
+          "text": "Tu decide. Eu vou atrás.",
+          "next": "caio_decide",
+          "requires": {"trust_at_least": {"caio": "alta"}}
+        },
+        {"id": "depois", "text": "Depois eu vejo."}
+      ]
+    },
+    "alarme": {
+      "lines": [
+        {"speaker": "Caio", "text": "Boa. Barulho longe da gente. É assim que se sai vivo."}
+      ]
+    },
+    "de_frente": {
+      "lines": [
+        {"speaker": "Caio", "text": "Doze de uma vez? Tu que sabe."},
+        {"speaker": "Lia", "text": "Eu não gostei disso.", "requires": {"flags": ["sala_lia_conversou"]}}
+      ]
+    },
+    "caio_decide": {
+      "lines": [
+        {"speaker": "Caio", "text": "Então é o alarme. E valeu por confiar."}
+      ]
+    }
+  }
+}

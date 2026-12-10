@@ -1,0 +1,404 @@
+[gd_scene load_steps=13 format=3]
+
+[ext_resource type="Script" path="res://src/places/farmacia.gd" id="1_farmacia"]
+[ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/world/npc.gd" id="4_npc"]
+[ext_resource type="Script" path="res://src/world/placeholder_rect.gd" id="5_placeholder_"]
+[ext_resource type="Script" path="res://src/noise/noise_source.gd" id="6_noise_source"]
+[ext_resource type="Script" path="res://src/items/supply_cache.gd" id="7_supply_cache"]
+[ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="8_point_of_int"]
+[ext_resource type="Script" path="res://src/world/trigger_zone.gd" id="9_trigger_zone"]
+[ext_resource type="Script" path="res://src/world/exit.gd" id="10_exit"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="11_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="12_world_label"]
+
+[node name="Farmacia" type="Node2D"]
+script = ExtResource("1_farmacia")
+place_id = &"farmacia"
+place_name = "Farmácia da esquina"
+size_m = Vector2(36, 22)
+
+[node name="Manha" type="CanvasModulate" parent="."]
+color = Color(0.9137, 0.902, 0.8627, 1)
+
+[node name="Chao" type="Node2D" parent="."]
+
+[node name="Rua" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 0)
+size_m = Vector2(36, 3.5)
+look = 4
+
+[node name="Calcada" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 112)
+size_m = Vector2(36, 1.6)
+look = 3
+
+[node name="Loja" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(132.8, 169.6)
+size_m = Vector2(19.7, 8.45)
+look = 1
+
+[node name="Estoque" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(132.8, 449.6)
+size_m = Vector2(19.7, 4.8)
+look = 0
+
+[node name="Beco" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 612.8)
+size_m = Vector2(36, 2.85)
+look = 6
+
+[node name="Bordas" type="Node2D" parent="."]
+
+[node name="ParedeCima" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(576, -4.8)
+size_m = Vector2(36.6, 0.3)
+look = 0
+
+[node name="ParedeBaixo" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(576, 708.8)
+size_m = Vector2(36.6, 0.3)
+look = 0
+
+[node name="ParedeEsquerda" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(-4.8, 352)
+size_m = Vector2(0.3, 22)
+look = 0
+
+[node name="ParedeDireita" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(1156.8, 352)
+size_m = Vector2(0.3, 22)
+look = 0
+
+[node name="PredioOeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(64, 388.8)
+size_m = Vector2(4, 13.7)
+look = 7
+
+[node name="PredioLeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(962.4, 388.8)
+size_m = Vector2(11.85, 13.7)
+look = 7
+
+[node name="FachadaEsquerda" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(264, 164.8)
+size_m = Vector2(8.5, 0.3)
+look = 0
+
+[node name="FachadaDireita" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(616, 164.8)
+size_m = Vector2(9.5, 0.3)
+look = 0
+
+[node name="ParedeOeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(128, 388.8)
+size_m = Vector2(0.3, 13.7)
+look = 0
+
+[node name="ParedeLeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(768, 388.8)
+size_m = Vector2(0.3, 13.7)
+look = 0
+
+[node name="FundoDaLoja" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(384, 444.8)
+size_m = Vector2(16, 0.3)
+look = 0
+
+[node name="FundoDaLojaLeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(729.6, 444.8)
+size_m = Vector2(2.4, 0.3)
+look = 0
+
+[node name="EstoqueOeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(160, 608)
+size_m = Vector2(2, 0.3)
+look = 0
+
+[node name="EstoqueLeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(505.6, 608)
+size_m = Vector2(16.4, 0.3)
+look = 0
+
+[node name="Moveis" type="Node2D" parent="."]
+
+[node name="Prateleira1" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(256, 256)
+size_m = Vector2(5, 0.8)
+look = 2
+
+[node name="Prateleira2" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(512, 256)
+size_m = Vector2(5, 0.8)
+look = 2
+
+[node name="Prateleira3" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(256, 352)
+size_m = Vector2(5, 0.8)
+look = 2
+
+[node name="Prateleira4" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(512, 352)
+size_m = Vector2(5, 0.8)
+look = 2
+
+[node name="Balcao" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(691.2, 307.2)
+size_m = Vector2(0.8, 5)
+look = 2
+
+[node name="GeladeiraDeBebidas" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(147.2, 240)
+size_m = Vector2(0.6, 2.4)
+look = 1
+
+[node name="CaixasDoEstoque" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(448, 512)
+size_m = Vector2(3, 1.2)
+look = 1
+
+[node name="Pallets" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(624, 563.2)
+size_m = Vector2(2, 1.4)
+look = 2
+
+[node name="PortaDosFundos" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(217.6, 608)
+size_m = Vector2(1.6, 0.3)
+look = 1
+
+[node name="Cacamba" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(384, 672)
+size_m = Vector2(2.4, 1.4)
+look = 1
+
+[node name="MuroDoBeco" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(19.2, 659.2)
+size_m = Vector2(1.2, 2.9)
+look = 0
+
+[node name="CarroNaRua" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(960, 57.6)
+size_m = Vector2(3.6, 1.6)
+look = 3
+
+[node name="Gente" type="Node2D" parent="."]
+
+[node name="Barba" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(1184, 70.4)
+npc_id = &"saqueador_barba"
+display_name = "Barba grisalha"
+color = Color(0.6039, 0.6275, 0.651, 1)
+talkable = false
+visible = false
+
+[node name="Cano" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(1203.2, 70.4)
+npc_id = &"saqueador_cano"
+display_name = "Homem do cano"
+color = Color(0.4196, 0.3569, 0.2941, 1)
+talkable = false
+visible = false
+
+[node name="Garoto" type="Node2D" parent="Gente"]
+script = ExtResource("4_npc")
+position = Vector2(1222.4, 70.4)
+npc_id = &"saqueador_garoto"
+display_name = "Garoto"
+color = Color(0.7882, 0.6353, 0.4941, 1)
+talkable = false
+visible = false
+
+[node name="Pontos" type="Node2D" parent="."]
+
+[node name="Caminhonete" type="Node2D" parent="Pontos"]
+script = ExtResource("5_placeholder_")
+position = Vector2(1280, 64)
+size_px = Vector2(134.4, 57.6)
+color = Color(0.7216, 0.7451, 0.7765, 1)
+outline = Color(0.2314, 0.2588, 0.3216, 1)
+
+[node name="Motor" type="Node2D" parent="Pontos"]
+script = ExtResource("6_noise_source")
+position = Vector2(432, 64)
+radius_m = 40
+duration = 10
+
+[node name="Tiro" type="Node2D" parent="Pontos"]
+script = ExtResource("6_noise_source")
+position = Vector2(432, 192)
+radius_m = 60
+duration = 2
+
+[node name="Analgesicos" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(256, 283.2)
+prompt = "Ver a prateleira"
+item_ids = PackedStringArray("analgesico", "anti_inflamatorio")
+counts = PackedInt32Array(2, 1)
+comment = "Metade das caixas no chão. Sobrou um analgésico e um anti-inflamatório."
+uses = 1
+emptied_flag = &"farmacia_analgesicos"
+storage_id = &"farmacia_analgesicos"
+display_name = "Prateleira de analgésicos"
+
+[node name="Curativos" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(512, 283.2)
+prompt = "Ver a prateleira"
+item_ids = PackedStringArray("gaze", "atadura", "soro")
+counts = PackedInt32Array(2, 2, 1)
+comment = "Gaze, atadura, soro. Pra corte e arranhão."
+uses = 1
+emptied_flag = &"farmacia_curativos"
+storage_id = &"farmacia_curativos"
+display_name = "Prateleira de curativos"
+
+[node name="Pomadas" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(256, 379.2)
+prompt = "Ver a prateleira"
+item_ids = PackedStringArray("pomada_queimadura")
+counts = PackedInt32Array(2)
+comment = "Pomada pra queimadura. Pras mãos da Lia."
+uses = 1
+emptied_flag = &"farmacia_pomadas"
+storage_id = &"farmacia_pomadas"
+display_name = "Prateleira de pomadas"
+
+[node name="Mascaras" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(512, 379.2)
+prompt = "Ver a prateleira"
+item_ids = PackedStringArray("mascara_pff2")
+counts = PackedInt32Array(3)
+comment = "Máscaras PFF2. Contra o pó."
+uses = 1
+emptied_flag = &"farmacia_mascaras"
+storage_id = &"farmacia_mascaras"
+display_name = "Prateleira de máscaras"
+
+[node name="Bebidas" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(172.8, 240)
+prompt = "Abrir a geladeira"
+item_ids = PackedStringArray("garrafa_agua", "isotonico")
+counts = PackedInt32Array(3, 2)
+comment = "Desligada, mas a água tá aqui."
+uses = 1
+emptied_flag = &"farmacia_bebidas"
+storage_id = &"farmacia_bebidas"
+display_name = "Geladeira de bebidas"
+
+[node name="Barras" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(662.4, 307.2)
+prompt = "Ver atrás do balcão"
+item_ids = PackedStringArray("barra_cereal")
+counts = PackedInt32Array(3)
+comment = "Barras de cereal, do lado do caixa."
+uses = 1
+emptied_flag = &"farmacia_barras"
+storage_id = &"farmacia_barras"
+display_name = "Atrás do balcão"
+
+[node name="Estoque" type="Area2D" parent="Pontos"]
+script = ExtResource("7_supply_cache")
+position = Vector2(448, 544)
+prompt = "Abrir as caixas"
+item_ids = PackedStringArray("gaze", "garrafa_agua")
+counts = PackedInt32Array(1, 2)
+comment = "Uma caixa de gaze e duas garrafas."
+uses = 1
+emptied_flag = &"farmacia_estoque"
+storage_id = &"farmacia_estoque"
+display_name = "Caixas do estoque"
+
+[node name="PortaDeVidro" type="Node2D" parent="Pontos"]
+script = ExtResource("8_point_of_int")
+position = Vector2(432, 147.2)
+prompt = "Olhar a porta"
+comment = "O vidro estourado. Alguém chegou antes."
+
+[node name="Caixa" type="Node2D" parent="Pontos"]
+script = ExtResource("8_point_of_int")
+position = Vector2(723.2, 243.2)
+prompt = "Olhar o caixa"
+comment = "A gaveta aberta. Levaram o dinheiro. Dinheiro."
+
+[node name="Beco" type="Area2D" parent="Pontos"]
+script = ExtResource("9_trigger_zone")
+position = Vector2(243.2, 659.2)
+size_m = Vector2(1.2, 2.8)
+
+[node name="SaidaDoBeco" type="Area2D" parent="Pontos"]
+script = ExtResource("10_exit")
+position = Vector2(1132.8, 659.2)
+prompt = "Correr pelo beco"
+target_place = &"rua_de_casa_cerco"
+target_entry = &"beco"
+required_flag = &"caio_arranhado"
+locked_comment = "O Caio."
+
+[node name="Entradas" type="Node2D" parent="."]
+
+[node name="Inicio" type="Marker2D" parent="Entradas"]
+script = ExtResource("11_entry_point")
+position = Vector2(432, 137.6)
+entry_id = &"inicio"
+
+[node name="Rua" type="Marker2D" parent="Entradas"]
+script = ExtResource("11_entry_point")
+position = Vector2(432, 137.6)
+entry_id = &"rua"
+
+[node name="Nomes" type="Node2D" parent="."]
+
+[node name="Farmacia" type="Label" parent="Nomes"]
+script = ExtResource("12_world_label")
+position = Vector2(160, 176)
+text = "Farmácia"
+
+[node name="Estoque" type="Label" parent="Nomes"]
+script = ExtResource("12_world_label")
+position = Vector2(160, 457.6)
+text = "Estoque"
+
+[node name="Beco" type="Label" parent="Nomes"]
+script = ExtResource("12_world_label")
+position = Vector2(800, 620.8)
+text = "Beco →"

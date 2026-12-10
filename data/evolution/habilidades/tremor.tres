@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/evolution/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"tremor"
+display_name = "Tremor"
+type_id = "terra"
+effect = 5
+cooldown = 16.0
+radius_m = 2.5
+arc_degrees = 360.0
+amount = 5.0
+duration = 0.0
+knockback = 1.5
+noise_radius = 10.0

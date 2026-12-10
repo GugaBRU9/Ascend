@@ -1,0 +1,26 @@
+{
+  "id": "sala_lia",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "effects": {"set_flags": ["sala_lia_conversou"]},
+      "lines": [
+        {
+          "speaker": "Lia",
+          "text": "Se eu cair, não me deixa pra trás. Segura firme e me levanta.",
+          "requires": {"not_flags": ["lia_ja_caiu"]}
+        },
+        {
+          "speaker": "Lia",
+          "text": "Tu voltou por mim. Eu não esqueço.",
+          "requires": {"flags": ["lia_ja_caiu"]}
+        },
+        {
+          "speaker": "Lia",
+          "text": "O Caio ainda está de cara fechada por causa da horda.",
+          "requires": {"chose": [["sala_caio", "de_frente"]]}
+        }
+      ]
+    }
+  }
+}

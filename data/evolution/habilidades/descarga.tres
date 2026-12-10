@@ -1,0 +1,17 @@
+[gd_resource type="Resource" script_class="AbilityData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/evolution/ability_data.gd" id="1_ability"]
+
+[resource]
+script = ExtResource("1_ability")
+id = &"descarga"
+display_name = "Descarga"
+type_id = "energia"
+effect = 3
+cooldown = 16.0
+radius_m = 3.0
+arc_degrees = 360.0
+amount = 8.0
+duration = 1.2
+knockback = 0.0
+noise_radius = 8.0

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"pote_cafe"
+display_name = "Pote de café"
+description = "O pote de café. Vazio."
+category = 3
+tint = Color(0.42, 0.28, 0.18, 1)
+glyph = "Ca"
+max_stack = 1

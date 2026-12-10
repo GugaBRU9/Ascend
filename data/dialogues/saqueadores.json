@@ -1,0 +1,48 @@
+{
+  "id": "saqueadores",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Barba grisalha", "text": "Opa. Chegaram cedo, hein."},
+        {"speaker": "Barba grisalha", "text": "As mochilas."},
+        {"speaker": "Você", "text": "(O garoto atrás dele segura um revólver. A mão treme.)"}
+      ],
+      "choices": [
+        {"id": "entregar", "text": "(Tirar uma mochila do ombro.)", "next": "qual"},
+        {"id": "negociar", "text": "(Olhar para o Caio.)", "next": "negociar", "requires": {"flags": ["grupo_caio"]}},
+        {"id": "resistir", "text": "Não.", "next": "resistir"}
+      ]
+    },
+    "qual": {
+      "lines": [
+        {"speaker": "Barba grisalha", "text": "Uma só. Escolhe."}
+      ],
+      "choices": [
+        {"id": "a_minha", "text": "A minha.", "next": "entregue"},
+        {"id": "a_do_caio", "text": "A do Caio.", "next": "entregue", "requires": {"flags": ["grupo_caio"]}},
+        {"id": "a_da_lia", "text": "A da Lia.", "next": "entregue", "requires": {"flags": ["grupo_lia"]}}
+      ]
+    },
+    "entregue": {
+      "lines": [
+        {"speaker": "Barba grisalha", "text": "Viu? Ninguém precisa se machucar."}
+      ]
+    },
+    "negociar": {
+      "lines": [
+        {"speaker": "Caio", "text": "Calma. Tem pra todo mundo. A gente só pegou remédio."},
+        {"speaker": "Barba grisalha", "text": "...Tá. A água fica com a gente. O resto, leva.", "requires": {"trust_at_least": {"caio": "neutra"}}},
+        {"speaker": "Barba grisalha", "text": "Remédio, é? Então passa a mais cheia.", "requires": {"trust_at_most": {"caio": "baixa"}}},
+        {"speaker": "Caio", "text": "(A voz dele falha. Ele não olha para você.)", "requires": {"trust_at_most": {"caio": "baixa"}}}
+      ]
+    },
+    "resistir": {
+      "lines": [
+        {"speaker": "Você", "text": "Não."},
+        {"speaker": "Garoto", "text": "(Atira. A bala estoura a vitrine atrás de vocês.)"},
+        {"speaker": "Barba grisalha", "text": "Tá doido, moleque?! Bora, bora!"}
+      ]
+    }
+  }
+}

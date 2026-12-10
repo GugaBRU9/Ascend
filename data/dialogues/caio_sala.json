@@ -1,0 +1,19 @@
+{
+  "id": "caio_sala",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [{"speaker": "Caio", "text": "Fala."}],
+      "choices": [
+        {"id": "sobre_lia", "text": "Quem é ela, na primeira fila?", "next": "sobre_lia"},
+        {"id": "boa_prova", "text": "Nada. Boa prova.", "next": "boa_prova"}
+      ]
+    },
+    "sobre_lia": {
+      "lines": [{"speaker": "Caio", "text": "Caloura. Entrou na matéria por equivalência e tirou a maior nota da primeira prova. Não fala com ninguém."}]
+    },
+    "boa_prova": {
+      "lines": [{"speaker": "Caio", "text": "Boa prova pra nós dois. Vamo precisar."}]
+    }
+  }
+}

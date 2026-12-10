@@ -1,0 +1,355 @@
+[gd_scene load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://src/places/apartamento.gd" id="1_apartamento"]
+[ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="4_point_of_int"]
+[ext_resource type="Script" path="res://src/world/trigger_zone.gd" id="5_trigger_zone"]
+[ext_resource type="Script" path="res://src/interaction/interactable.gd" id="6_interactable"]
+[ext_resource type="Script" path="res://src/world/exit.gd" id="7_exit"]
+[ext_resource type="Script" path="res://src/world/placeholder_rect.gd" id="8_placeholder_"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="9_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="10_world_label"]
+
+[node name="Apartamento" type="Node2D"]
+script = ExtResource("1_apartamento")
+place_id = &"apartamento"
+place_name = "Apartamento"
+size_m = Vector2(16, 11)
+peaceful = true
+
+[node name="Chao" type="Node2D" parent="."]
+
+[node name="Quarto" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 0)
+size_m = Vector2(7, 5)
+look = 2
+
+[node name="Banheiro" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(224, 0)
+size_m = Vector2(4, 5)
+look = 1
+
+[node name="BoxDoChuveiro" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(288, 0)
+size_m = Vector2(2, 1.8)
+look = 0
+
+[node name="Sala" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 160)
+size_m = Vector2(11, 6)
+look = 2
+
+[node name="Tapete" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(36.8, 204.8)
+size_m = Vector2(3.2, 2.6)
+look = 7
+
+[node name="Cozinha" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(352, 0)
+size_m = Vector2(5, 11)
+look = 1
+
+[node name="Paredes" type="Node2D" parent="."]
+
+[node name="ParedeCima" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(256, -4.8)
+size_m = Vector2(16.6, 0.3)
+look = 0
+
+[node name="ParedeBaixo" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(256, 356.8)
+size_m = Vector2(16.6, 0.3)
+look = 0
+
+[node name="ParedeEsquerda" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(-4.8, 176)
+size_m = Vector2(0.3, 11)
+look = 0
+
+[node name="ParedeDireita" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(516.8, 176)
+size_m = Vector2(0.3, 11)
+look = 0
+
+[node name="QuartoSala" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(73.6, 160)
+size_m = Vector2(4.6, 0.3)
+look = 0
+
+[node name="EntrePortas" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(230.4, 160)
+size_m = Vector2(2.8, 0.3)
+look = 0
+
+[node name="BanheiroSala" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(332, 160)
+size_m = Vector2(1.55, 0.3)
+look = 0
+
+[node name="QuartoBanheiro" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(224, 80)
+size_m = Vector2(0.3, 5)
+look = 0
+
+[node name="BanheiroCozinha" type="StaticBody2D" parent="Paredes"]
+script = ExtResource("3_block")
+position = Vector2(352, 82.4)
+size_m = Vector2(0.3, 5.15)
+look = 0
+
+[node name="Moveis" type="Node2D" parent="."]
+
+[node name="Cama" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(35.2, 48)
+size_m = Vector2(1.6, 2.4)
+look = 2
+
+[node name="Escrivaninha" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(172.8, 19.2)
+size_m = Vector2(2.2, 0.8)
+look = 1
+
+[node name="Pia" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(256, 14.4)
+size_m = Vector2(1, 0.6)
+look = 2
+
+[node name="Vaso" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(241.6, 124.8)
+size_m = Vector2(0.6, 0.7)
+look = 2
+
+[node name="Estante" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(88, 174.4)
+size_m = Vector2(1.8, 0.6)
+look = 1
+
+[node name="Moldura" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(4.8, 240)
+size_m = Vector2(0.3, 1.4)
+look = 1
+
+[node name="Porta" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(416, 348.8)
+size_m = Vector2(1.2, 0.2)
+look = 1
+
+[node name="RelogioDeParede" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(134.4, 348.8)
+size_m = Vector2(0.5, 0.2)
+look = 1
+
+[node name="Armario" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(409.6, 14.4)
+size_m = Vector2(2, 0.6)
+look = 1
+
+[node name="Fogao" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(497.6, 128)
+size_m = Vector2(0.8, 1.2)
+look = 1
+
+[node name="BalcaoDaCozinha" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(352, 217.6)
+size_m = Vector2(0.6, 3.3)
+look = 2
+
+[node name="Sofa" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(88, 268.8)
+size_m = Vector2(2.8, 0.9)
+look = 2
+
+[node name="MesaDaCozinha" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(448, 256)
+size_m = Vector2(1.4, 1)
+look = 2
+
+[node name="Geladeira" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(494.4, 211.2)
+size_m = Vector2(1, 1.4)
+look = 1
+
+[node name="Pontos" type="Node2D" parent="."]
+
+[node name="Cama" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(35.2, 48)
+comment = "Não estou com sono. Já dormi bastante."
+
+[node name="Mesa" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(172.8, 25.6)
+comment = "Cálculo e eletrodinâmica... Esse semestre está bem puxado. E a prova de Eletrodinâmica é hoje."
+
+[node name="Espelho" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(256, 19.2)
+prompt = "Olhar no espelho"
+comment = "Cara de quem dormiu demais."
+
+[node name="Quadro" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(20.8, 240)
+comment = "Presente da Ana. Ela adorava arte... Como será que ela tá?"
+
+[node name="Fogao" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(492.8, 128)
+prompt = "Usar o fogão"
+comment = "Sem tempo pra cozinhar. Tem pão na mesa."
+
+[node name="Balcao" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(352, 217.6)
+prompt = "Usar o balcão"
+comment = "Sem tempo pra cozinhar. Tem pão na mesa."
+
+[node name="Celular" type="Area2D" parent="Pontos"]
+script = ExtResource("6_interactable")
+position = Vector2(73.6, 12.8)
+prompt = "Ler o celular"
+
+[node name="Visual" type="Node2D" parent="Pontos/Celular"]
+script = ExtResource("8_placeholder_")
+size_px = Vector2(9.6, 16)
+color = Color(0.1765, 0.1922, 0.2275, 1)
+outline = Color(0.9098, 0.902, 0.8902, 1)
+outline_width = 1.0
+
+[node name="Pao" type="Area2D" parent="Pontos"]
+script = ExtResource("6_interactable")
+position = Vector2(448, 256)
+prompt = "Comer o pão"
+
+[node name="Visual" type="Node2D" parent="Pontos/Pao"]
+script = ExtResource("8_placeholder_")
+size_px = Vector2(16, 9.6)
+color = Color(0.8, 0.6157, 0.3647, 1)
+outline = Color(0.4196, 0.298, 0.1725, 1)
+outline_width = 1.0
+
+[node name="PassouPelaSala" type="Area2D" parent="Pontos"]
+script = ExtResource("5_trigger_zone")
+position = Vector2(166.4, 188.8)
+size_m = Vector2(2.4, 1.4)
+
+[node name="Chuveiro" type="Area2D" parent="Pontos"]
+script = ExtResource("6_interactable")
+position = Vector2(320, 28.8)
+prompt = "Tomar banho"
+
+[node name="TV" type="Area2D" parent="Pontos"]
+script = ExtResource("6_interactable")
+position = Vector2(88, 185.6)
+prompt = "Ver a TV"
+
+[node name="Relogio" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(134.4, 334.4)
+prompt = "Olhar o relógio"
+comment = "Ele atrasa dois minutos desde sempre."
+
+[node name="PortaDeSaida" type="Area2D" parent="Pontos"]
+script = ExtResource("7_exit")
+position = Vector2(416, 334.4)
+prompt = "Sair"
+target_place = &"predio"
+target_entry = &"porta_apartamento"
+required_flag = &"cafe_tomado"
+locked_comment = "Não vou sair de barriga vazia. Tem pão na mesa."
+leave_comment = "Carteira, mochila... pronto."
+
+[node name="Geladeira" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(480, 211.2)
+prompt = "Abrir a geladeira"
+comment = "Sem tempo pra cozinhar. Tem pão na mesa."
+
+[node name="Armario" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(409.6, 19.2)
+prompt = "Abrir o armário"
+comment = "O pote de café... vazio. De novo."
+
+[node name="Entradas" type="Node2D" parent="."]
+
+[node name="Inicio" type="Marker2D" parent="Entradas"]
+script = ExtResource("9_entry_point")
+position = Vector2(83.2, 51.2)
+entry_id = &"inicio"
+
+[node name="Porta" type="Marker2D" parent="Entradas"]
+script = ExtResource("9_entry_point")
+position = Vector2(416, 307.2)
+entry_id = &"porta"
+
+[node name="Nomes" type="Node2D" parent="."]
+
+[node name="Quarto" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(83.2, 134.4)
+text = "Quarto"
+
+[node name="Banheiro" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(256, 134.4)
+text = "Banheiro"
+
+[node name="Sala" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(243.2, 326.4)
+text = "Sala"
+
+[node name="Cozinha" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(403.2, 44.8)
+text = "Cozinha"
+
+[node name="Geladeira" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(467.2, 236.8)
+text = "Geladeira"
+
+[node name="Armario" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(390.4, 25.6)
+text = "Armário"
+
+[node name="Fogao" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(470.4, 150.4)
+text = "Fogão"
+
+[node name="Balcao" type="Label" parent="Nomes"]
+script = ExtResource("10_world_label")
+position = Vector2(364.8, 272)
+text = "Balcão"

@@ -1,0 +1,205 @@
+[gd_scene load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://src/places/terraco.gd" id="1_terraco"]
+[ext_resource type="Script" path="res://src/world/ground.gd" id="2_ground"]
+[ext_resource type="Script" path="res://src/world/block.gd" id="3_block"]
+[ext_resource type="Script" path="res://src/interaction/point_of_interest.gd" id="4_point_of_int"]
+[ext_resource type="Script" path="res://src/interaction/interactable.gd" id="5_interactable"]
+[ext_resource type="Script" path="res://src/world/entry_point.gd" id="6_entry_point"]
+[ext_resource type="Script" path="res://src/world/world_label.gd" id="7_world_label"]
+
+[node name="Terraco" type="Node2D"]
+script = ExtResource("1_terraco")
+place_id = &"terraco"
+place_name = "Terraço"
+peaceful = true
+size_m = Vector2(24, 16)
+
+[node name="Ceu" type="CanvasModulate" parent="."]
+color = Color(0.9412, 0.7882, 0.6275, 1)
+
+[node name="Chao" type="Node2D" parent="."]
+
+[node name="Laje" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(0, 0)
+size_m = Vector2(24, 16)
+look = 0
+
+[node name="Mancha" type="Node2D" parent="Chao"]
+script = ExtResource("2_ground")
+position = Vector2(256, 192)
+size_m = Vector2(6, 4)
+look = 6
+
+[node name="Bordas" type="Node2D" parent="."]
+
+[node name="ParedeCima" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(384, -4.8)
+size_m = Vector2(24.6, 0.3)
+look = 0
+
+[node name="ParedeBaixo" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(384, 516.8)
+size_m = Vector2(24.6, 0.3)
+look = 0
+
+[node name="ParedeEsquerda" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(-4.8, 256)
+size_m = Vector2(0.3, 16)
+look = 0
+
+[node name="ParedeDireita" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(772.8, 256)
+size_m = Vector2(0.3, 16)
+look = 0
+
+[node name="ParapeitoNorte" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(384, 8)
+size_m = Vector2(24, 0.5)
+look = 5
+
+[node name="ParapeitoSul" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(384, 504)
+size_m = Vector2(24, 0.5)
+look = 5
+
+[node name="ParapeitoOeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(8, 256)
+size_m = Vector2(0.5, 15)
+look = 5
+
+[node name="ParapeitoLeste" type="StaticBody2D" parent="Bordas"]
+script = ExtResource("3_block")
+position = Vector2(760, 256)
+size_m = Vector2(0.5, 15)
+look = 5
+
+[node name="Moveis" type="Node2D" parent="."]
+
+[node name="CasaDeMaquinas" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(96, 64)
+size_m = Vector2(4, 3)
+look = 7
+
+[node name="PortaDeFerro" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(96, 113.6)
+size_m = Vector2(1.2, 0.1)
+look = 1
+
+[node name="CaixaDagua" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(608, 144)
+size_m = Vector2(4, 3)
+look = 7
+
+[node name="Antena" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(384, 384)
+size_m = Vector2(0.4, 0.4)
+look = 5
+
+[node name="Varal" type="StaticBody2D" parent="Moveis"]
+script = ExtResource("3_block")
+position = Vector2(224, 400)
+size_m = Vector2(3, 0.1)
+look = 5
+
+[node name="Pontos" type="Node2D" parent="."]
+
+[node name="PortaDeFerro" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(96, 131.2)
+prompt = "Olhar a porta"
+comment = "Parou de tremer. Eles ainda estão aí. Eu sei que estão."
+
+[node name="Centro" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(320, 480)
+prompt = "Olhar o centro"
+comment = "Uma mancha escura, com um brilho vermelho pulsando por baixo, como brasa. O centro inteiro."
+
+[node name="Mineirao" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(256, 32)
+prompt = "Olhar o Mineirão"
+comment = "Um buraco fumegando no meio da cidade. Ali era o Mineirão."
+
+[node name="Lagoa" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(480, 32)
+prompt = "Olhar a lagoa"
+comment = "A Lagoa da Pampulha, de um azul leitoso, opaco. Da cor exata do pó."
+
+[node name="Ruas" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(736, 288)
+prompt = "Olhar as ruas"
+comment = "Multidões escorrendo pelas avenidas, juntando em volta de cada barulho. Na Antônio Carlos, não sobrou ninguém em pé que não seja um deles."
+
+[node name="Oeste" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(32, 320)
+prompt = "Olhar para o oeste"
+comment = "O Caio olha para Contagem, onde também sobe fumaça. Ele não fala nada. O Caio sem falar nada. É a coisa mais assustadora que eu vi hoje."
+
+[node name="Sul" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(544, 480)
+prompt = "Olhar a serra"
+comment = "A Serra do Curral, uma silhueta escura. A única coisa na cidade que não pegou fogo. A única coisa em Belo Horizonte que não tem pressa, a Ana dizia. Como será que ela tá?"
+
+[node name="Corpo" type="Node2D" parent="Pontos"]
+script = ExtResource("4_point_of_int")
+position = Vector2(176, 204.8)
+prompt = "Olhar o corpo"
+comment = "Um deles, caído junto do parapeito. Não se mexe mais. Alguém chegou aqui antes."
+
+[node name="Braco" type="Area2D" parent="Pontos"]
+script = ExtResource("5_interactable")
+position = Vector2(352, 256)
+prompt = "Olhar o antebraço esquerdo"
+enabled = false
+
+[node name="Entradas" type="Node2D" parent="."]
+
+[node name="Inicio" type="Marker2D" parent="Entradas"]
+script = ExtResource("6_entry_point")
+position = Vector2(96, 147.2)
+entry_id = &"inicio"
+
+[node name="Porta" type="Marker2D" parent="Entradas"]
+script = ExtResource("6_entry_point")
+position = Vector2(96, 147.2)
+entry_id = &"porta"
+
+[node name="Nomes" type="Node2D" parent="."]
+
+[node name="Norte" type="Label" parent="Nomes"]
+script = ExtResource("7_world_label")
+position = Vector2(339.2, 19.2)
+text = "Pampulha"
+
+[node name="SulNome" type="Label" parent="Nomes"]
+script = ExtResource("7_world_label")
+position = Vector2(403.2, 473.6)
+text = "Centro · Serra do Curral"
+
+[node name="OesteNome" type="Label" parent="Nomes"]
+script = ExtResource("7_world_label")
+position = Vector2(22.4, 224)
+text = "Contagem"
+
+[node name="LesteNome" type="Label" parent="Nomes"]
+script = ExtResource("7_world_label")
+position = Vector2(672, 243.2)
+text = "Antônio Carlos"

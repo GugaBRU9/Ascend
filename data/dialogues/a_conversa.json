@@ -1,0 +1,194 @@
+{
+  "id": "a_conversa",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Caio",
+          "text": "Ele disse que ia se aposentar há quatro anos. Todo semestre. Virou piada da turma.",
+          "requires": {
+            "flags": [
+              "marco_professor_ficou"
+            ]
+          }
+        },
+        {
+          "speaker": "Lia",
+          "text": "Ele escolheu.",
+          "requires": {
+            "flags": [
+              "marco_professor_ficou"
+            ]
+          }
+        },
+        {
+          "speaker": "Você",
+          "text": "(A voz dela não treme. As mãos tremem.)",
+          "requires": {
+            "flags": [
+              "marco_professor_ficou"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "Eu só consegui tirar um.",
+          "requires": {
+            "flags": [
+              "saiu_sozinho"
+            ]
+          }
+        },
+        {
+          "speaker": "Você",
+          "text": "(A Lia olha para a parede. Não fala com você.)",
+          "requires": {
+            "flags": [
+              "saiu_sozinho"
+            ]
+          }
+        },
+        {
+          "speaker": "Lia",
+          "text": "Foi o pó do laboratório. Quem respirou muito virou. Quem morreu levantou."
+        },
+        {
+          "speaker": "Caio",
+          "text": "Tá. E agora a gente faz o quê?"
+        }
+      ],
+      "next": "perguntas"
+    },
+    "perguntas": {
+      "lines": [],
+      "choices": [
+        {
+          "id": "sabe",
+          "text": "O que a gente sabe?",
+          "next": "sabe",
+          "requires": {
+            "not_flags": [
+              "perguntou_o_que_sabe"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "perguntou_o_que_sabe"
+            ]
+          }
+        },
+        {
+          "id": "tem",
+          "text": "O que a gente tem?",
+          "next": "tem",
+          "requires": {
+            "not_flags": [
+              "perguntou_o_que_tem"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "perguntou_o_que_tem"
+            ]
+          }
+        },
+        {
+          "id": "agora",
+          "text": "E agora?",
+          "next": "agora",
+          "requires": {
+            "not_flags": [
+              "perguntou_e_agora"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "perguntou_e_agora"
+            ]
+          }
+        },
+        {
+          "id": "chega",
+          "text": "(Encostar a cabeça na geladeira.)",
+          "next": "fim",
+          "requires": {
+            "flags": [
+              "perguntou_o_que_sabe",
+              "perguntou_o_que_tem",
+              "perguntou_e_agora"
+            ]
+          }
+        }
+      ]
+    },
+    "sabe": {
+      "lines": [
+        {
+          "speaker": "Lia",
+          "text": "O Renan virou em minutos. A moça da cantina também."
+        },
+        {
+          "speaker": "Caio",
+          "text": "Eles correm, são fortes, não sentem dor."
+        },
+        {
+          "speaker": "Lia",
+          "text": "E vão atrás de barulho. Qualquer barulho."
+        },
+        {
+          "speaker": "Lia",
+          "text": "E não deixa arranhar. Não sei o que um arranhão faz, e não quero descobrir."
+        }
+      ],
+      "next": "perguntas"
+    },
+    "tem": {
+      "lines": [
+        {
+          "speaker": "Caio",
+          "text": "O que sobrou na geladeira e no armário. E a água da pia, da bacia e das panelas."
+        },
+        {
+          "speaker": "Lia",
+          "text": "Nenhum remédio. E ninguém cuidou de nada do que aconteceu hoje."
+        },
+        {
+          "speaker": "Você",
+          "text": "(As mãos dela estão queimadas, da maçaneta do laboratório.)"
+        }
+      ],
+      "next": "perguntas"
+    },
+    "agora": {
+      "lines": [
+        {
+          "speaker": "Você",
+          "text": "A farmácia da esquina. Amanhã cedo."
+        },
+        {
+          "speaker": "Caio",
+          "text": "Minha mãe tá em Contagem."
+        },
+        {
+          "speaker": "Você",
+          "text": "(Ninguém responde.)"
+        }
+      ],
+      "next": "perguntas"
+    },
+    "fim": {
+      "lines": [
+        {
+          "speaker": "Lia",
+          "text": "A gente reveza. Alguém sempre acordado."
+        }
+      ],
+      "effects": {
+        "set_flags": [
+          "conversa_da_noite"
+        ]
+      }
+    }
+  }
+}

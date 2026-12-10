@@ -1,0 +1,125 @@
+{
+  "id": "cida",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Dona Cida",
+          "text": "Você! Você é o moço do alarme. Do ônibus da Antônio Carlos.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "Eu tava lá dentro. Se não fosse aquele barulho, eu não tava aqui.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Caio",
+          "text": "(Ele olha para você e quase sorri.)",
+          "requires": {
+            "flags": [
+              "grupo_caio"
+            ],
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "Meu marido é diabético. A insulina acabou ontem à noite e ele já tá confuso.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "O posto de saúde, no fim da rua de cima. A geladeira das vacinas tem gerador.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "O posto de saúde, no fim da rua de cima. A geladeira das vacinas.",
+          "requires": {
+            "flags": [
+              "missao_insulina"
+            ],
+            "not_flags": [
+              "insulina_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "Ele ainda me reconhece. Por enquanto.",
+          "requires": {
+            "flags": [
+              "missao_insulina"
+            ],
+            "not_flags": [
+              "insulina_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "Ele acordou. Perguntou o que eu fiz pro almoço. Imagina.",
+          "requires": {
+            "flags": [
+              "insulina_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Dona Cida",
+          "text": "Duas vezes você me salvou, meu filho. Deus te pague.",
+          "requires": {
+            "flags": [
+              "insulina_entregue"
+            ]
+          }
+        }
+      ],
+      "choices": [
+        {
+          "id": "aceitar",
+          "text": "A gente busca.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          },
+          "effects": {
+            "set_flags": [
+              "missao_insulina"
+            ]
+          }
+        },
+        {
+          "id": "recusar",
+          "text": "Agora não dá.",
+          "requires": {
+            "not_flags": [
+              "missao_insulina"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

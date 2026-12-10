@@ -1,0 +1,14 @@
+{
+  "id": "abel_prova",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Abel", "text": "Bom dia. Trinta e um anos dando essa prova, e eu ainda durmo mal na véspera."},
+        {"speaker": "Abel", "text": "Fica virada pra baixo até eu mandar."},
+        {"speaker": "Abel", "text": "Lia, busca a segunda via no laboratório ao lado, por favor."},
+        {"speaker": "Lia", "text": "Já vou, professor."}
+      ]
+    }
+  }
+}

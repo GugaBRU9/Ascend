@@ -1,0 +1,242 @@
+name: Verificação
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verificacao-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verificar:
+    name: Lint, testes e cena principal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      GODOT_VERSION: 4.7-stable
+      # SHA-512 publicado pelo projeto Godot em SHA512-SUMS.txt para o arquivo Linux x86_64.
+      GODOT_SHA512: b639ca9c1ddea39bb3df89bd5283a51ca6047467abe6b25e9436566f2b2082ede633025073989ecf39c7d5d3c2493d80ea13e3af6dd5e261bbf89e462d6d2214
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Lint e formatação
+        run: |
+          pip install --quiet -r requirements-dev.txt
+          gdlint src tests
+          gdformat --check src tests
+          python tools/check_script_cycles.py src tests
+
+      - name: Baixar o Godot
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "${GODOT_SHA512}  $RUNNER_TEMP/godot.zip" | sha512sum --check -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Importar o projeto
+        run: |
+          godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1 || true
+          tools/ci_check_log.sh "$RUNNER_TEMP/import.log" "Importação"
+
+      - name: Testes
+        run: |
+          # O limite de tempo garante o log mesmo se a engine travar.
+          timeout 300 godot --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd > "$RUNNER_TEMP/tests.log" 2>&1 || true
+          cat "$RUNNER_TEMP/tests.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/tests.log" "Testes" "RESULTADO: OK"
+
+      - name: Cena principal por 3 segundos
+        if: ${{ !cancelled() }}
+        run: |
+          godot --headless --path . --quit-after 180 > "$RUNNER_TEMP/cena.log" 2>&1 || true
+          cat "$RUNNER_TEMP/cena.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/cena.log" "Cena principal" "Menu principal carregado."
+
+      - name: Sala de testes por 3 segundos
+        if: ${{ !cancelled() }}
+        run: |
+          godot --headless --path . --quit-after 180 res://src/world/test_arena.tscn > "$RUNNER_TEMP/sala.log" 2>&1 || true
+          cat "$RUNNER_TEMP/sala.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/sala.log" "Sala de testes" "Sala de testes carregada."
+
+      - name: Apartamento por 3 segundos
+        if: ${{ !cancelled() }}
+        run: |
+          godot --headless --path . --quit-after 180 res://src/places/apartamento.tscn > "$RUNNER_TEMP/apartamento.log" 2>&1 || true
+          cat "$RUNNER_TEMP/apartamento.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/apartamento.log" "Apartamento" "Lugar carregado: Apartamento."
+
+      - name: Capturas de tela do menu e da sala de testes
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/capturas"
+          timeout 420 xvfb-run -a -s "-screen 0 1280x720x24" \
+            godot --path . --rendering-driver opengl3 --fixed-fps 60 \
+            res://tests/visual/visual_check.tscn -- --out="$RUNNER_TEMP/capturas" \
+            > "$RUNNER_TEMP/capturas.log" 2>&1 || true
+          cat "$RUNNER_TEMP/capturas.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/capturas.log" "Capturas de tela" "Capturas salvas"
+          # Miniaturas em texto no log, para conferência sem baixar o pacote.
+          for file in "$RUNNER_TEMP"/capturas/*.mini.jpg; do
+            echo "MINIATURA $(basename "$file") $(base64 -w0 "$file")"
+          done
+
+      - name: Guardar as capturas
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: capturas-da-sala-de-testes
+          path: ${{ runner.temp }}/capturas/*.png
+          if-no-files-found: warn
+          retention-days: 14
+
+  exportar:
+    name: Executáveis do Windows e do Linux
+    needs: verificar
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.7-stable
+      GODOT_SHA512: b639ca9c1ddea39bb3df89bd5283a51ca6047467abe6b25e9436566f2b2082ede633025073989ecf39c7d5d3c2493d80ea13e3af6dd5e261bbf89e462d6d2214
+      # SHA-512 publicado em SHA512-SUMS.txt para os modelos de exportação (export templates).
+      TEMPLATES_SHA512: 1035dfde4edcc2472bb0c0b9610ce3ee9302642c2b9957e9066372f9f6bb759ab250c8887551a66f0bc5f51bbd9a58bb45e33a0f29844e97615a9b1138c1120e
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Baixar o Godot
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/godot.zip" \
+            "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_linux.x86_64.zip"
+          echo "${GODOT_SHA512}  $RUNNER_TEMP/godot.zip" | sha512sum --check -
+          unzip -q "$RUNNER_TEMP/godot.zip" -d "$RUNNER_TEMP/godot"
+          mv "$RUNNER_TEMP/godot/Godot_v${GODOT_VERSION}_linux.x86_64" "$RUNNER_TEMP/godot/godot"
+          echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
+
+      - name: Guardar os modelos de exportação entre execuções
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/modelos/templates.tpz
+          key: godot-export-templates-${{ env.GODOT_VERSION }}
+
+      - name: Baixar os modelos de exportação
+        run: |
+          mkdir -p "$RUNNER_TEMP/modelos"
+          if [ ! -f "$RUNNER_TEMP/modelos/templates.tpz" ]; then
+            curl -fsSL -o "$RUNNER_TEMP/modelos/templates.tpz" \
+              "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}/Godot_v${GODOT_VERSION}_export_templates.tpz"
+          fi
+          echo "${TEMPLATES_SHA512}  $RUNNER_TEMP/modelos/templates.tpz" | sha512sum --check -
+          target="$HOME/.local/share/godot/export_templates/${GODOT_VERSION/-/.}"
+          mkdir -p "$target"
+          unzip -j -o -q "$RUNNER_TEMP/modelos/templates.tpz" templates/version.txt \
+            templates/linux_release.x86_64 templates/windows_release_x86_64.exe \
+            templates/windows_release_x86_64_console.exe -d "$target"
+
+      - name: Exportar
+        run: |
+          godot --headless --path . --import > "$RUNNER_TEMP/import.log" 2>&1 || true
+          mkdir -p build/linux build/windows
+          godot --headless --path . --export-release "Linux" build/linux/Fragmentos.x86_64 \
+            > "$RUNNER_TEMP/export_linux.log" 2>&1 || true
+          godot --headless --path . --export-release "Windows" build/windows/Fragmentos.exe \
+            > "$RUNNER_TEMP/export_windows.log" 2>&1 || true
+          tools/ci_check_log.sh "$RUNNER_TEMP/export_linux.log" "Exportação Linux"
+          tools/ci_check_log.sh "$RUNNER_TEMP/export_windows.log" "Exportação Windows"
+          ls -l build/linux build/windows
+          test -s build/linux/Fragmentos.x86_64
+          test -s build/windows/Fragmentos.exe
+
+      - name: Autoverificação do executável Linux
+        run: |
+          code=0
+          timeout 180 build/linux/Fragmentos.x86_64 --headless --verificar \
+            > "$RUNNER_TEMP/verificar.log" 2>&1 || code=$?
+          cat "$RUNNER_TEMP/verificar.log"
+          tools/ci_check_log.sh "$RUNNER_TEMP/verificar.log" "Executável Linux" "VERIFICAÇÃO: OK"
+          exit "$code"
+
+      - name: Empacotar
+        run: |
+          mkdir -p pacotes
+          cp tools/LEIA-ME.txt build/linux/LEIA-ME.txt
+          cp tools/LEIA-ME.txt build/windows/LEIA-ME.txt
+          # O tar guarda a permissão de execução do arquivo do Linux.
+          tar -czf pacotes/Fragmentos-linux.tar.gz -C build/linux Fragmentos.x86_64 LEIA-ME.txt
+          (cd build/windows && zip -q -9 ../../pacotes/Fragmentos-windows.zip Fragmentos.exe LEIA-ME.txt)
+          ls -l pacotes
+          sha256sum pacotes/*
+
+      - name: Guardar o executável do Linux
+        uses: actions/upload-artifact@v6
+        with:
+          name: Fragmentos-linux
+          path: pacotes/Fragmentos-linux.tar.gz
+          retention-days: 30
+
+      - name: Guardar o executável do Windows
+        uses: actions/upload-artifact@v6
+        with:
+          name: Fragmentos-windows
+          path: pacotes/Fragmentos-windows.zip
+          retention-days: 30
+
+  windows:
+    name: Jogo no Windows
+    needs: exportar
+    runs-on: windows-2025
+    timeout-minutes: 20
+    env:
+      GODOT_VERSION: 4.7-stable
+      # SHA-512 publicado em SHA512-SUMS.txt para o editor do Windows (64 bits).
+      GODOT_WIN_SHA512: 41645a908eb3181d6f2d1201ed7b6d6f095f6a23aaed8903d5d255277cc8d142814f3e6817f865b3cac142c39b8aff99280091d3bbdaa301517730b3ba0522b9
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Baixar o executável exportado
+        uses: actions/download-artifact@v6
+        with:
+          name: Fragmentos-windows
+          path: ${{ runner.temp }}/jogo
+
+      - name: Autoverificação do executável, sem janela
+        run: tools/windows_check.ps1 -Zip "$env:RUNNER_TEMP/jogo/Fragmentos-windows.zip" -Mode headless
+
+      - name: Autoverificação do executável, com janela e foto da tela
+        run: tools/windows_check.ps1 -Zip "$env:RUNNER_TEMP/jogo/Fragmentos-windows.zip" -Mode window -Shot "$env:RUNNER_TEMP/windows_menu.png"
+
+      - name: Testes com o editor do Windows
+        run: |
+          $zip = "$env:RUNNER_TEMP/godot_win.zip"
+          Invoke-WebRequest -Uri "https://github.com/godotengine/godot/releases/download/$env:GODOT_VERSION/Godot_v$($env:GODOT_VERSION)_win64.exe.zip" -OutFile $zip
+          $hash = (Get-FileHash -Algorithm SHA512 $zip).Hash.ToLower()
+          if ($hash -ne $env:GODOT_WIN_SHA512) { throw "SHA-512 do Godot não confere: $hash" }
+          Expand-Archive $zip -DestinationPath "$env:RUNNER_TEMP/godot_win"
+          $godot = (Get-ChildItem "$env:RUNNER_TEMP/godot_win" -Filter "*_console.exe" | Select-Object -First 1).FullName
+          & $godot --headless --path . --import *> "$env:RUNNER_TEMP/import_win.log"
+          & $godot --headless --fixed-fps 60 --path . -s res://tests/run_tests.gd *> "$env:RUNNER_TEMP/tests_win.log"
+          Get-Content "$env:RUNNER_TEMP/tests_win.log" | Select-String -Pattern "^(FALHOU|RESULTADO|DESEMPENHO|CARREGAMENTO|MEMÓRIA|\d+ testes)|SCRIPT ERROR|leaked|still in use"
+          $log = Get-Content -Raw "$env:RUNNER_TEMP/tests_win.log"
+          if ($log -notmatch "RESULTADO: OK") { throw "Os testes não passaram no Windows." }
+          if ($log -match "SCRIPT ERROR|Parse Error|leaked at exit|still in use at exit") { throw "Erro de script ou vazamento no Windows." }
+          Write-Output "Testes no Windows: sem erros."
+
+      - name: Guardar a foto da tela no Windows
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: foto-do-windows
+          path: ${{ runner.temp }}/windows_menu.png
+          if-no-files-found: warn
+          retention-days: 14

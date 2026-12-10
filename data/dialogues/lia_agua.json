@@ -1,0 +1,14 @@
+{
+  "id": "lia_agua",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Lia", "text": "(Escorrega pela parede até o chão.)"},
+        {"speaker": "Lia", "text": "Enche tudo. Panela, balde, garrafa, a pia. Tudo que segura água."},
+        {"speaker": "Lia", "text": "A água vem da caixa do prédio, e ninguém vai encher a caixa de novo."},
+        {"speaker": "Lia", "text": "Meu pai é bombeiro. Ele fala isso em toda enchente: a primeira coisa que acaba é a água."}
+      ]
+    }
+  }
+}

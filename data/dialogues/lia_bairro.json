@@ -1,0 +1,41 @@
+{
+  "id": "lia_bairro",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {
+          "speaker": "Lia",
+          "text": "Tem gente viva. Na igreja, na escola. Eu vi luz na oficina ontem à noite."
+        },
+        {
+          "speaker": "Lia",
+          "text": "A gente não consegue salvar todo mundo. Mas dá pra começar por alguém.",
+          "requires": {
+            "not_flags": [
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Lia",
+          "text": "As crianças da escola. Eu fiquei pensando nelas a manhã inteira.",
+          "requires": {
+            "flags": [
+              "escola_agua_entregue"
+            ]
+          }
+        },
+        {
+          "speaker": "Lia",
+          "text": "O sino da igreja faz barulho pra caramba. Pode ser útil.",
+          "requires": {
+            "not_flags": [
+              "tocou_o_sino"
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

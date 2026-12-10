@@ -1,0 +1,24 @@
+Fragmentos - versão jogável (MVP: o prólogo completo e o bairro aberto)
+
+COMO ABRIR
+  Windows: extraia o .zip e dê dois cliques em Fragmentos.exe.
+           Se o Windows mostrar "O Windows protegeu o computador", clique em
+           "Mais informações" e depois em "Executar assim mesmo" (o arquivo não tem
+           assinatura digital paga).
+  Linux:   extraia o .tar.gz e rode ./Fragmentos.x86_64 (ou dê dois cliques).
+
+O jogo funciona offline e não precisa de instalação. Os saves e o log ficam em:
+  Windows: %APPDATA%\Godot\app_userdata\Fragmentos
+  Linux:   ~/.local/share/godot/app_userdata/Fragmentos
+
+CONTROLES PRINCIPAIS (teclado e mouse; controle também funciona)
+  Mover: W A S D          Esquiva: Espaço          Golpe: botão esquerdo
+  Interagir/falar: E      Personagem: Tab          Mapa: M          Pausa: Esc
+  A tabela completa está em Opções > Controles, dentro do jogo.
+
+CONFERIR SE ESTÁ TUDO CERTO
+  Abra um terminal na pasta e rode com --verificar:
+    Windows: Fragmentos.exe --verificar
+    Linux:   ./Fragmentos.x86_64 --verificar
+  O jogo passa sozinho por todos os lugares e fecha. No fim do log
+  (logs\fragmentos.log, na pasta dos saves) deve aparecer "Tudo certo: 22 lugares".

@@ -1,0 +1,12 @@
+{
+  "id": "lia_bom_dia",
+  "start": "inicio",
+  "nodes": {
+    "inicio": {
+      "lines": [
+        {"speaker": "Você", "text": "Bom dia."},
+        {"speaker": "Lia", "text": "(Ela só acena com a cabeça.)"}
+      ]
+    }
+  }
+}

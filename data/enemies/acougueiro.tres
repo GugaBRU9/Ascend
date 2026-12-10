@@ -1,0 +1,32 @@
+[gd_resource type="Resource" script_class="InfectedData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/enemies/infected_data.gd" id="1_infected"]
+
+[resource]
+script = ExtResource("1_infected")
+display_name = "O Açougueiro"
+silhouette = 1
+body_radius = 0.62
+max_health = 480.0
+wander_speed = 0.8
+chase_speed = 4.2
+investigate_speed = 2.6
+wander_radius = 1.5
+vision_range = 14.0
+vision_cone_degrees = 160.0
+sense_radius = 3.0
+lose_target_time = 30.0
+attack_range = 1.9
+attack_windup = 0.55
+lunge_distance = 0.4
+lunge_time = 0.12
+attack_reach = 2.2
+attack_arc_degrees = 170.0
+attack_damage = 30.0
+attack_recovery = 0.8
+injury_chance = 0.3
+injury_kind = 1
+fragment_types = PackedStringArray("forca", "vigor")
+fragment_chance = 1.0
+experience = 400
+can_be_knocked_down = false

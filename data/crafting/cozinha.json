@@ -1,0 +1,47 @@
+{
+  "id": "cozinha",
+  "stations": {
+    "fogao": {
+      "name": "Fogão",
+      "tool": "frigideira",
+      "empty_line": "Preciso de alguma coisa pra colocar no fogo.",
+      "missing_tool_line": "Preciso da frigideira."
+    },
+    "balcao": {
+      "name": "Balcão",
+      "empty_line": "Primeiro escolho o que juntar."
+    }
+  },
+  "fallback_line": "Acho que isso não vai virar nada.",
+  "rules": [
+    {"id": "cafe", "stations": ["fogao", "balcao"], "contains": ["pote_cafe"],
+     "line": "Esqueci de comprar café de novo. Vou ter que tomar o da cantina.", "flag": "tentou_cafe"},
+    {"id": "frigideira_no_balcao", "stations": ["balcao"], "contains": ["frigideira"],
+     "line": "A frigideira é pro fogão."},
+    {"id": "ovo_cru", "stations": ["balcao"], "contains": ["ovo"], "line": "Ovo cru? Não, obrigado."},
+
+    {"id": "ovo_frito", "stations": ["fogao"], "exact": ["ovo"], "result": "ovo_frito"},
+    {"id": "ovo_frito_manteiga", "stations": ["fogao"], "exact": ["ovo", "manteiga"], "result": "ovo_frito_manteiga"},
+    {"id": "ovos_mexidos", "stations": ["fogao"], "exact": ["ovo", "leite"], "result": "ovos_mexidos"},
+    {"id": "ovos_mexidos_cremosos", "stations": ["fogao"], "exact": ["ovo", "leite", "manteiga"], "result": "ovos_mexidos_cremosos"},
+    {"id": "torrada", "stations": ["fogao"], "exact": ["pao"], "result": "torrada"},
+    {"id": "pao_na_chapa", "stations": ["fogao"], "exact": ["pao", "manteiga"], "result": "pao_na_chapa"},
+    {"id": "rabanada", "stations": ["fogao"], "exact": ["pao", "ovo", "leite"], "result": "rabanada",
+     "line": "Sem açúcar, mas vale."},
+    {"id": "leite_quente", "stations": ["fogao"], "exact": ["leite"], "result": "leite_quente"},
+    {"id": "pao_com_manteiga", "stations": ["balcao"], "exact": ["pao", "manteiga"], "result": "pao_com_manteiga"},
+    {"id": "torrada_com_manteiga", "stations": ["balcao"], "exact": ["torrada", "manteiga"], "result": "torrada_com_manteiga"},
+    {"id": "sanduiche_ovo", "stations": ["balcao"], "exact": ["#pao", "#ovo_preparado"], "result": "sanduiche_ovo"},
+    {"id": "copo_leite", "stations": ["balcao"], "exact": ["leite"], "result": "copo_leite"},
+
+    {"id": "manteiga_no_fogo", "stations": ["fogao"], "exact": ["manteiga"],
+     "line": "Manteiga derretida sozinha não serve pra nada."},
+    {"id": "leite_com_manteiga", "stations": ["fogao", "balcao"], "exact": ["leite", "manteiga"],
+     "line": "Leite com manteiga? Não."},
+    {"id": "pao_encharcado", "stations": ["fogao"], "exact": ["leite", "pao"],
+     "line": "Pão encharcado na frigideira? Melhor não."},
+    {"id": "manteiga_pura", "stations": ["balcao"], "exact": ["manteiga"], "line": "Comer manteiga pura? Não."},
+    {"id": "pao_no_leite", "stations": ["balcao"], "exact": ["leite", "pao"],
+     "line": "Sem café, pão no leite não tem graça."}
+  ]
+}

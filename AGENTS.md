@@ -1,9 +1,9 @@
 # Regras para escrita de código
 
-- Para funções ou classes que precisem de muitos parâmetros, prefira uma `@dataclass` simples para agrupar esses parâmetros e validar entradas quando isso melhorar clareza, coesão ou segurança. Se o projeto já tiver outro padrão equivalente, siga o padrão existente.
+- Para funções ou classes que precisem de muitos parâmetros, prefira uma classe de dados simples para agrupar esses parâmetros e validar entradas quando isso melhorar clareza, coesão ou segurança. Em GDScript, use uma classe tipada que estende `Resource` (quando os valores são editados no editor ou salvos em arquivo) ou `RefCounted`. Se o projeto já tiver outro padrão equivalente, siga o padrão existente.
 - Para consertar bugs ou melhorar a estrutura do código, priorize reescrever trechos antigos e ineficientes quando houver evidência clara de ganho de corretude, legibilidade, desempenho ou manutenção.
 - Caso precise criar novas funções para substituir funções antigas, remova as funções legadas apenas depois de verificar que não há usos relevantes restantes ou que todos os usos foram migrados.
-- Priorize arquivos diretos e bem definidos, com alta coesão e baixo acoplamento. Como regra geral, mantenha uma classe principal por arquivo, permitindo `@dataclass` ou classes auxiliares pequenas quando forem usadas apenas naquele contexto.
+- Priorize arquivos diretos e bem definidos, com alta coesão e baixo acoplamento. Como regra geral, mantenha uma classe principal por arquivo, permitindo classes de dados ou classes auxiliares pequenas quando forem usadas apenas naquele contexto.
 - Caso uma classe auxiliar passe a ter responsabilidade própria ou uso em mais de um contexto, mova-a para um arquivo isolado com nome e responsabilidade claros.
 
 # Regras para a revisão

@@ -1,0 +1,60 @@
+; Engine configuration file.
+; It's best edited using the editor UI and not directly,
+; since the parameters that go here are not all obvious.
+;
+; Format:
+;   [section] ; section goes between []
+;   param=value ; assign values to parameters
+
+config_version=5
+
+[application]
+
+config/name="Fragmentos"
+config/description="RPG de mundo aberto, offline, com combate em tempo real."
+config/version="0.1.0"
+run/main_scene="res://src/menus/main_menu.tscn"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+config/icon="res://icon.svg"
+
+[autoload]
+
+GameLog="*res://src/core/game_log.gd"
+InputSetup="*res://src/input/input_setup.gd"
+InputDevice="*res://src/input/input_device.gd"
+GamePause="*res://src/core/game_pause.gd"
+Settings="*res://src/settings/settings_store.gd"
+Notices="*res://src/hud/notices.gd"
+Story="*res://src/story/story.gd"
+Session="*res://src/save/session.gd"
+
+[debug]
+
+gdscript/warnings/untyped_declaration=1
+
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[layer_names]
+
+2d_physics/layer_1="mundo"
+2d_physics/layer_2="protagonista"
+2d_physics/layer_3="companheiros"
+2d_physics/layer_4="infectados"
+2d_physics/layer_5="interacoes"
+2d_physics/layer_6="visao"
+
+[physics]
+
+common/physics_ticks_per_second=60
+common/physics_interpolation=true
+
+[rendering]
+
+environment/defaults/default_clear_color=Color(0.055, 0.06, 0.07, 1)
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"

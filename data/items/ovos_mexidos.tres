@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="ItemData" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://src/items/item_data.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+id = &"ovos_mexidos"
+display_name = "Ovos mexidos"
+description = "Ovos mexidos com leite."
+category = 2
+tint = Color(0.99, 0.9, 0.45, 1)
+glyph = "Mx"
+tags = PackedStringArray("ovo_preparado")
+edible = true
+food_portions = 2
+meal_heal = 25.0
