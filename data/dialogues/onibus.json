@@ -4,6 +4,7 @@
   "nodes": {
     "inicio": {
       "lines": [
+        {"speaker": "", "text": "(Os passageiros batem no vidro.)"},
         {"speaker": "Caio", "text": "Tem gente lá dentro. Olha os vidros."},
         {"speaker": "Caio", "text": "Cara, a gente tem que..."}
       ],

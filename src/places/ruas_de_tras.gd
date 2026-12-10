@@ -2,14 +2,15 @@ extends GameLevel
 ## Cena 7, parte 1: pelas ruas de trás, beirando o córrego, à tarde. Ensina a furtividade.
 ##
 ## No começo da rua, uma buzina toca longe, e um bando pequeno vira a cabeça e corre para
-## lá: a regra do barulho aparece sem texto. Logo depois, o obstáculo: um bando grande
-## parado no meio da rua, que não dá para enfrentar nem passar correndo. O Caio para, e a
-## dica de agachar e andar fica na tela até o jogador agachar; o caminho é a margem do
-## córrego, atrás da fila de carros, onde andando ou agachado eles não escutam. Depois do
-## caminhão, um canto seguro para treinar, e o teste: um homem preso num carro capotado
-## pede socorro, com três infectados em volta; lutar ou atraí-los com o alarme de um carro
-## tira o homem de lá, e ele dá uma lanterna; seguir deixa o homem para trás. Quando a
-## casa vira o objetivo, a dica do mapa mostra onde ela está.
+## lá, e o Caio diz a regra numa conversa. Logo depois, o obstáculo: um bando grande
+## parado no meio da rua, que não dá para enfrentar nem passar correndo. O Caio para e
+## explica, numa conversa, como passar; depois, a dica de agachar e andar fica na tela até
+## o jogador agachar. O caminho é a margem do córrego, atrás da fila de carros, onde
+## andando ou agachado eles não escutam. Depois do caminhão, um canto seguro para treinar,
+## e o teste: um homem preso num carro capotado pede socorro, com três infectados em volta;
+## lutar ou atraí-los com o alarme de um carro tira o homem de lá, e ele dá uma lanterna;
+## seguir deixa o homem para trás. Quando a casa vira o objetivo, a dica do mapa mostra
+## onde ela está. Toda fala é uma conversa que para o jogo, uma vez só em cada momento.
 
 const TITLE: String = "Dia 0, tarde"
 const FREE_THE_MAN: StringName = &"tirar_o_homem_do_carro"
@@ -19,6 +20,8 @@ const ARRIVED_MILESTONE: StringName = &"marco_ruas_de_tras"
 const MAN_MILESTONE: StringName = &"marco_homem_do_carro"
 const HELPED_MAN_FLAG: StringName = &"ajudou_homem_do_carro"
 const LEFT_MAN_FLAG: StringName = &"deixou_homem_do_carro"
+## Marca que o Caio já explicou a buzina: a buzina toca a cada chegada, a conversa só uma vez.
+const HORN_EXPLAINED_FLAG: StringName = &"caio_explicou_a_buzina"
 const CAIO: StringName = &"caio"
 const FLASHLIGHT: StringName = &"lanterna"
 ## O bando pequeno que a buzina tira do caminho.
@@ -50,10 +53,11 @@ const CAR_FREE_RADIUS_M: float = 7.0
 const MAN_EXIT := Vector2(74.0, -2.0)
 const HOME_CORNER := Vector2(92.0, 12.4)
 const HORN_DELAY: float = 1.2
+## De quanto em quanto tempo confere se o carro ficou livre, em segundos.
 const CALL_INTERVAL: float = 4.0
-## O homem pede socorro a cada tantas checagens (12 s), e só com o protagonista perto.
-const CALL_EVERY_TICKS: int = 3
-const CALL_HEARD_M: float = 18.0
+## O nome do homem do carro na caixa de diálogo, antes de ele se apresentar.
+const MAN_NAME: String = "Homem no carro"
+const HORN_LINE: String = "Viu? Buzina, alarme... eles correm pro barulho."
 const HELP_LINE: String = "Socorro! Alguém me tira daqui!"
 const PACK_LINE: String = "Para. Olha lá. Não dá pra brigar com isso, nem passar correndo."
 const RUN_TIP: String = "Correndo, eles escutam. Andando, menos. Agachado, quase nada."
@@ -63,10 +67,9 @@ const SHELTER_NOTICE: String = "Canto seguro: treine agachar e andar antes de se
 
 var _car_crowd: InfectedGroup = InfectedGroup.new()
 var _man_timer: Timer
-var _man_ticks: int = 0
 # Perto do carro, com o homem ainda preso: o Caio espera a escolha em vez de guiar.
 var _choosing: bool = false
-var _guide_call: GuideCall
+var _guiding: bool = false
 var _big_pack: InfectedGroup = InfectedGroup.new()
 var _map_opened: bool = false
 var _pack_seen: bool = false
@@ -119,10 +122,6 @@ func car_crowd() -> InfectedGroup:
 	return _car_crowd
 
 
-func guide_call() -> GuideCall:
-	return _guide_call
-
-
 ## Para onde o Caio guia agora: antes de agachar, ele para antes do bando; agachado, vai
 ## pela margem até o canto seguro; dali, até a esquina de casa.
 func caio_goal() -> Vector2:
@@ -146,28 +145,31 @@ func _play_opening() -> void:
 	cutscene.set_control(true)
 
 
-# Uma buzina toca longe, na rua lateral: o bando vira e corre para lá.
+# Uma buzina toca longe, na rua lateral: o bando vira e corre para lá. Na primeira vez, o
+# Caio explica, numa conversa.
 func _horn() -> void:
 	(piece("Buzina") as NoiseSource).activate()
 	await cutscene.wait(2.6)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Viu? Buzina, alarme... eles correm pro barulho.", 3.5)
+	if Story.state.has_flag(HORN_EXPLAINED_FLAG):
+		return
+	Story.state.set_flag(HORN_EXPLAINED_FLAG)
+	await say([from(CAIO, HORN_LINE)])
 
 
-# O Caio vai na frente, pela margem do córrego, até a esquina de casa.
+# O Caio vai na frente, pela margem do córrego, até a esquina de casa. A seta do objetivo
+# guia o jogador; o Caio não fica chamando.
 func _guide() -> void:
 	var caio := party.member(CAIO)
-	if caio == null or _guide_call != null:
+	if caio == null or _guiding:
 		return
+	_guiding = true
 	caio.guide_to(caio_goal())
-	_guide_call = GuideCall.new(caio, player, "Por aqui. Devagar.")
-	add_child(_guide_call)
 	if _choosing:
 		caio.stop_guiding()
 
 
-# O bando grande à vista: o Caio para, e a dica de agachar e andar fica na tela até o
+# O bando grande à vista: o Caio para e explica, numa conversa, como passar (o barulho de
+# cada passo e o caminho pela margem). Depois, a dica de agachar e andar fica na tela até o
 # jogador agachar. Agachado, o Caio vai na frente pela margem até o canto seguro.
 func _on_pack(_by: Player) -> void:
 	if _pack_seen or _sheltered:
@@ -176,7 +178,9 @@ func _on_pack(_by: Player) -> void:
 	var caio := party.member(CAIO)
 	if caio != null:
 		caio.guide_to(caio_goal())
-		SpeechBubble.say_on(caio, PACK_LINE, 3.5)
+	await say([from(CAIO, PACK_LINE), from(CAIO, RUN_TIP), from(CAIO, MARGIN_TIP)])
+	if _sheltered:
+		return
 	var pass_it := Objective.new(PASS_THE_PACK, "Passe pelo bando sem ser ouvido.")
 	Story.set_objective(pass_it.at(SHELTER))
 	var gamepad := InputDevice.is_gamepad()
@@ -190,10 +194,6 @@ func _on_pack(_by: Player) -> void:
 		),
 		_crouched
 	)
-	if caio != null:
-		await cutscene.wait(3.8)
-		if is_instance_valid(caio) and not _sheltered:
-			SpeechBubble.say_on(caio, RUN_TIP, 4.0)
 
 
 # Conferido a cada quadro enquanto a dica de agachar está na tela.
@@ -209,13 +209,13 @@ func _after_crouch() -> void:
 	var caio := party.member(CAIO)
 	if caio != null and not _sheltered:
 		caio.guide_to(SHELTER)
-		SpeechBubble.say_on(caio, MARGIN_TIP, 3.0)
 	# A dica do mapa volta, se ela saiu antes de o jogador abrir o mapa.
 	_teach_map()
 
 
-# O canto seguro depois do caminhão: o bando ficou para trás. O Caio espera um pouco
-# (dá para treinar ali) e segue para a esquina de casa.
+# O canto seguro depois do caminhão: o bando ficou para trás, e o Caio explica, numa
+# conversa, como seguir. Ele espera um pouco (dá para treinar ali) e segue para a esquina
+# de casa.
 func _on_shelter(_by: Player) -> void:
 	if _sheltered:
 		return
@@ -225,7 +225,7 @@ func _on_shelter(_by: Player) -> void:
 	var caio := party.member(CAIO)
 	if caio != null:
 		caio.guide_to(SHELTER)
-		SpeechBubble.say_on(caio, WALL_TIP, 4.0)
+	await say([from(CAIO, WALL_TIP)])
 	Notices.post(SHELTER_NOTICE)
 	await cutscene.wait(SHELTER_WAIT)
 	if is_instance_valid(caio) and not _choosing:
@@ -249,17 +249,19 @@ func _on_tab_shown(tab: int) -> void:
 		_map_opened = true
 
 
+# Perto do carro capotado, o homem pede socorro e o Caio vê: uma conversa, uma vez só.
 func _on_near_car(_by: Player) -> void:
+	if man_decided() or _choosing:
+		return
+	_choosing = true
+	var caio := party.member(CAIO)
+	await say([line(MAN_NAME, HELP_LINE), from(CAIO, "Tem alguém preso ali dentro.")])
 	if man_decided():
 		return
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Tem alguém preso ali dentro.")
 	Notices.post("Lute, ou use o alarme do carro para atrair os três para longe.")
 	# A escolha vira objetivo, e o Caio para de puxar para a esquina enquanto ela está em
 	# aberto: virar a esquina é deixar o homem para trás.
-	_choosing = true
-	if caio != null:
+	if is_instance_valid(caio):
 		caio.stop_guiding()
 	var car := piece("CarroComAlarme") as Node2D
 	var choice := Objective.new(
@@ -273,7 +275,7 @@ func _resume_home() -> void:
 	_choosing = false
 	Story.set_objective(_home_objective())
 	var caio := party.member(CAIO)
-	if caio != null and _guide_call != null:
+	if caio != null and _guiding:
 		caio.guide_to(caio_goal())
 
 
@@ -283,7 +285,8 @@ func _home_objective() -> Objective:
 	return home.at(street.global_position / GameConfig.PX_PER_M) if street else home
 
 
-# O homem chama de tempos em tempos; com o carro livre, ele sai.
+# Com o carro livre, o homem sai. (O pedido de socorro é a conversa de perto do carro, uma
+# vez só, e não um grito repetido.)
 func _on_man_tick() -> void:
 	if man_decided():
 		_man_timer.stop()
@@ -291,15 +294,6 @@ func _on_man_tick() -> void:
 	if _car_crowd.count_near(CAR_CENTER, CAR_FREE_RADIUS_M) == 0:
 		_man_timer.stop()
 		_free_man()
-		return
-	var man := piece("HomemDoCarro") as Npc
-	if man == null:
-		return
-	_man_ticks += 1
-	var near := man.position_m().distance_to(player.position_m()) <= CALL_HEARD_M
-	if near and _man_ticks >= CALL_EVERY_TICKS:
-		_man_ticks = 0
-		man.say(HELP_LINE)
 
 
 func _free_man() -> void:
@@ -310,7 +304,7 @@ func _free_man() -> void:
 	var man := piece("HomemDoCarro") as Npc
 	if man == null:
 		return
-	man.say("Obrigado... obrigado. Toma, leva isso. Eu vou pro outro lado.")
+	await say([line(MAN_NAME, "Obrigado... obrigado. Toma, leva isso. Eu vou pro outro lado.")])
 	var item := ItemCatalog.find(FLASHLIGHT)
 	if item == null:
 		GameLog.error("lugar", "Item da lanterna ausente do catálogo.")
@@ -318,7 +312,7 @@ func _free_man() -> void:
 		if player.survivor.backpack.add(item) == 0:
 			items.drop(item, 1, player.position_m())
 		Notices.post("Recebeu: %s." % ItemCatalog.name_of(FLASHLIGHT))
-	await cutscene.wait(2.5)
+	await cutscene.wait(0.6)
 	if is_instance_valid(man):
 		await man.walk_to(MAN_EXIT, 3.0)
 		remove_piece(man)
@@ -334,9 +328,9 @@ func _on_corner(_by: Player) -> void:
 	_man_timer.stop()
 	Story.reach_milestone(MAN_MILESTONE)
 	_resume_home()
-	SpeechBubble.say_on(player, "(Segura o braço do Caio.)")
-	var caio := party.member(CAIO)
-	if caio != null:
-		await cutscene.wait(1.4)
-		SpeechBubble.say_on(caio, "(Olha para você como se não te conhecesse.)", 3.0)
-	# O homem para de pedir socorro antes de o grupo virar a esquina.
+	say(
+		[
+			you("(Segura o braço do Caio.)"),
+			from(CAIO, "(Olha para você como se não te conhecesse.)")
+		]
+	)

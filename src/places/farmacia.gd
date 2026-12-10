@@ -5,9 +5,9 @@ extends GameLevel
 ## espaço limitado e o jogador decide o que vai em cada uma. Depois de alguns itens, um
 ## motor: os saqueadores. Entregar uma mochila, negociar (a confiança do Caio decide o que
 ## eles levam) ou resistir (o tiro traz a horda mais cedo e maior). Em qualquer caminho, a
-## horda vem; o garoto é alcançado e o mais velho arranca sem ele. O Caio grita "Fundos!",
-## o grupo atravessa o estoque e, no beco, um infectado agarra o braço do Caio. O jogador
-## acaba com ele, mas o Caio fica com três arranhões no antebraço.
+## horda vem: o mais velho arranca sem o garoto, o Caio grita "Fundos!" e a horda alcança
+## o garoto. O grupo atravessa o estoque e, no beco, um infectado agarra o braço do Caio.
+## O jogador acaba com ele, mas o Caio fica com três arranhões no antebraço.
 ##
 ## As máscaras PFF2 não ficam na mochila: quem as pega põe no rosto, uma para cada um do
 ## grupo, por causa do pó que ainda está no ar.
@@ -91,7 +91,7 @@ func _start() -> void:
 		return
 	if not state.has_flag(ARRIVED_MILESTONE):
 		Story.reach_milestone(ARRIVED_MILESTONE)
-		SpeechBubble.say_on(player, "A porta de vidro estourada. Alguém chegou antes.", 3.0)
+		say([you("A porta de vidro estourada. Alguém chegou antes.")])
 	# As prateleiras são armazéns: abrir não basta, é preciso passar os itens para a mochila.
 	var shelf := piece("Curativos") as Node2D
 	var collect := Objective.new(
@@ -126,16 +126,24 @@ func _on_pick(_by: Player) -> void:
 	if _picks < PICKS_BEFORE_ENGINE:
 		return
 	# O motor espera a tela da prateleira fechar: dá para pegar o que se veio buscar.
-	if menus.storage.is_open():
-		await menus.storage.closed
+	await _shelf_done()
 	_engine()
 
 
 # Depois da prateleira de máscaras: cada um do grupo põe uma no rosto, uma vez só.
 func _on_masks(_by: Player) -> void:
+	await _shelf_done()
+	wear_masks()
+
+
+# Espera o comentário da prateleira e a tela dela fecharem. A tela só abre depois da
+# conversa, no mesmo quadro em que ela termina; o quadro de folga garante que ela já abriu.
+func _shelf_done() -> void:
+	while conversations.is_busy():
+		await conversations.idle
+	await get_tree().process_frame
 	if menus.storage.is_open():
 		await menus.storage.closed
-	wear_masks()
 
 
 ## Põe as máscaras PFF2 da mochila do protagonista no rosto do grupo, uma por pessoa, uma
@@ -149,9 +157,7 @@ func wear_masks() -> int:
 	backpack.remove_item(MASK, worn)
 	state.set_flag(MASKS_FLAG)
 	Notices.post("O grupo põe as máscaras PFF2.")
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, MASK_LINE, 2.6)
+	say([from(LIA, MASK_LINE)])
 	return worn
 
 
@@ -162,8 +168,7 @@ func _engine() -> void:
 	_engine_started = true
 	_collect_timer.stop()
 	cutscene.set_control(false)
-	var lia := party.member(LIA)
-	SpeechBubble.say_on(lia if lia != null else player, "Shh. Um motor.", 2.0)
+	await say([from(LIA, "Shh. Um motor.", true)])
 	var truck := piece("Caminhonete") as Node2D
 	truck.position = TRUCK_START * GameConfig.PX_PER_M
 	var arrive := create_tween()
@@ -229,9 +234,9 @@ func _take_backpack(survivor: Survivor) -> void:
 	Notices.post("Os saqueadores levaram %s." % whose)
 
 
-# O motor e as vozes atraem a horda. O Caio grita "Fundos!" e o controle volta logo: a
-# horda chega com o jogador já correndo. Enquanto isso, o garoto atira até o revólver
-# estalar vazio e é alcançado antes da caminhonete; o mais velho arranca sem ele.
+# O motor e as vozes atraem a horda. Ainda sem controle, a caminhonete arranca sem o
+# garoto, que fica gritando na calçada, e o Caio grita "Fundos!", numa conversa só. Com o
+# controle de volta, o grupo já corre quando a horda chega, e ela alcança o garoto.
 func _looters_leave() -> void:
 	var shot := Story.state.has_flag(SHOT_FLAG)
 	(piece("Motor") as NoiseSource).activate()
@@ -240,29 +245,31 @@ func _looters_leave() -> void:
 	var boy := piece("Garoto") as Npc
 	boy.walk_to(TRUCK_STOP + Vector2(3.0, 0.0), 1.6)
 	await cutscene.wait(1.0)
-	var caio := party.member(CAIO)
-	SpeechBubble.say_on(
-		caio if caio != null else player, "Fundos! Toda farmácia tem porta nos fundos!", 3.0
-	)
-	_open_back_door()
-	if caio != null:
-		caio.guide_to(CAIO_IN_THE_ALLEY)
-	_aim(ESCAPE, "Fuja pelos fundos, pelo estoque.", "Beco")
-	cutscene.set_control(true)
-	await cutscene.wait(SHOT_HORDE_DELAY if shot else HORDE_DELAY)
-	_spawn_horde(shot)
-	boy.say("(Atira na direção deles. O revólver estala vazio.)")
-	await cutscene.wait(1.6)
 	for looter_name: String in ["Barba", "Cano"]:
 		(piece(looter_name) as Npc).visible = false
 	var leave := create_tween()
 	leave.tween_property(
 		piece("Caminhonete") as Node2D, "position", TRUCK_GONE * GameConfig.PX_PER_M, 2.0
 	)
-	SpeechBubble.say_on(boy, "Espera! ESPERA!", 1.6)
 	await cutscene.wait(1.2)
+	var boy_name := boy.display_name if is_instance_valid(boy) else ""
+	await say(
+		[
+			line(boy_name, "Espera! ESPERA!"),
+			line("", "(A caminhonete arranca sem ele. O motor ecoa pela rua inteira.)"),
+			from(CAIO, "Fundos! Toda farmácia tem porta nos fundos!", true),
+		]
+	)
+	_open_back_door()
+	var caio := party.member(CAIO)
+	if caio != null:
+		caio.guide_to(CAIO_IN_THE_ALLEY)
+	_aim(ESCAPE, "Fuja pelos fundos, pelo estoque.", "Beco")
+	cutscene.set_control(true)
+	await cutscene.wait(SHOT_HORDE_DELAY if shot else HORDE_DELAY)
+	_spawn_horde(shot)
+	await cutscene.wait(1.6)
 	remove_piece(boy)
-	Notices.post("Eles alcançam o garoto antes da caminhonete.")
 
 
 func _spawn_horde(shot: bool) -> void:
@@ -299,8 +306,7 @@ func _on_alley(_by: Player) -> void:
 	caio.stop_guiding()
 	_set_companions_fighting(false)
 	_grabber = enemies.spawn(_load_infected(ALLEY_INFECTED_PATH), caio.position_m() + GRAB_OFFSET)
-	SpeechBubble.say_on(caio, "AAH! ME SOLTA!", 2.0)
-	await cutscene.wait(0.8)
+	await say([from(CAIO, "AAH! ME SOLTA!")])
 	cutscene.set_control(true)
 	if _grabber == null:
 		_scratched(caio)
@@ -316,14 +322,15 @@ func _on_infected_died(infected: Infected) -> void:
 		_scratched(party.member(CAIO))
 
 
-# Três arranhões compridos no antebraço. Ninguém fala nada. O grupo corre.
+# Três arranhões compridos no antebraço. Ninguém diz nada: o Caio só olha o braço, numa
+# conversa curta. O grupo corre.
 func _scratched(caio: Companion) -> void:
 	Story.state.set_flag(SCRATCHED_FLAG)
 	_set_companions_fighting(true)
 	if caio != null:
 		if caio.survivor.injuries.add(Injury.Kind.SCRATCH):
 			Notices.post(Injury.notice(caio.survivor.display_name, Injury.Kind.SCRATCH))
-		SpeechBubble.say_on(caio, "(Olha o braço. Três arranhões compridos.)", 2.6)
+		say([from(CAIO, "(Olha o braço. Três arranhões compridos.)")])
 		var exit := piece("SaidaDoBeco") as Node2D
 		caio.guide_to(exit.global_position / GameConfig.PX_PER_M)
 	_aim(RUN, "Corra.", "SaidaDoBeco")

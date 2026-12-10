@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## A volta para casa, na cena 7: o Pipoca que vira, o portão, a Dona Zélia que o
 ## protagonista não consegue atacar e a barricada com os móveis pesados empurrados (MV09 e
 ## SB10).
@@ -18,7 +18,8 @@ func test_calling_pipoca_makes_him_turn() -> void:
 	assert_eq(Story.objective.id, &"chegar_ao_portao", "o objetivo é o portão")
 	(level.piece("Pipoca") as Npc).talked.emit(level.player)
 	assert_true(Story.state.has_flag(&"chamou_o_pipoca"), "o nome dele foi chamado")
-	await frames(70)
+	var talk := await play(level, 70)
+	assert_true(talk.has("Caio: O PORTÃO! CORRE!"), "ele se vira numa conversa, antes do ataque")
 	assert_true(level.dog() != null, "ele vira um infectado")
 	assert_true(level.piece("Pipoca") == null, "o cachorro de antes sai de cena")
 	assert_eq(level.enemies.alive_count(), 1, "e vem atrás do grupo")
@@ -33,10 +34,10 @@ func test_passing_by_pipoca_also_turns_him_and_the_gate_leads_upstairs() -> void
 		func(place: StringName, entry: StringName) -> void: asked.append_array([place, entry])
 	)
 	(level.piece("PertoDoPipoca") as TriggerZone).entered.emit(level.player)
-	await frames(70)
+	await play(level, 70)
 	assert_true(level.has_turned(), "sem ninguém chamar, ele vira quando o grupo passa")
 	(level.piece("Portao") as Interactable).interact(level.player)
-	await frames(200)
+	await play(level, 200)
 	assert_eq(
 		asked, [&"predio_tarde", &"escada"] as Array[StringName], "o portão tranca e leva acima"
 	)
@@ -50,8 +51,11 @@ func test_zelia_cannot_be_attacked_and_lia_steps_in() -> void:
 	assert_false(door.is_open(), "a porta de casa espera")
 	(level.piece("PertoDaZelia") as TriggerZone).entered.emit(level.player)
 	assert_false(level.player.combat_enabled, "o jogo tira o ataque")
+	assert_true(shown_line(level).begins_with("Zélia: (Vira."), "ela se vira, numa conversa")
+	await finish_dialogue(level)
 	await tap(InputScheme.ATTACK)
-	await frames(ZELIA_FRAMES)
+	var talk := await play(level, ZELIA_FRAMES)
+	assert_eq(talk.count("Você: Eu não consigo."), 1, "a recusa vira uma fala, uma vez só")
 	assert_true(Story.state.has_flag(&"zelia_trancada"), "a Lia a empurra e o Caio bate a porta")
 	assert_false((level.piece("Zelia") as Npc).visible, "ela fica no apartamento dela")
 	assert_true(level.player.combat_enabled, "o ataque volta")
@@ -93,6 +97,8 @@ func test_the_barricade_needs_the_three_heavy_pieces() -> void:
 	_party_flags()
 	var level := open_level(HOME)
 	await frames(2)
+	assert_eq(shown_line(level), "Caio: A porta não aguenta. Bora tapar com o que der.", "chegando")
+	await finish_dialogue(level)
 	var barricade: Barricade = level.barricade()
 	assert_eq(Story.objective.id, &"montar_a_barricada", "o objetivo é a barricada")
 	assert_eq(

@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## A cena 9: o corredor e a rua de manhã, a coleta na farmácia, a escolha dos saqueadores
 ## (entregar, negociar ou resistir), a horda, a fuga pelo estoque e o Caio arranhado no
 ## beco.
@@ -9,7 +9,7 @@ const PHARMACY: PackedScene = preload("res://src/places/farmacia.tscn")
 const DIALOGUE: StringName = &"saqueadores"
 ## A caminhonete chega e os saqueadores entram, com folga.
 const ENGINE_FRAMES: int = 60 * 6
-## Os saqueadores saem e o Caio grita "Fundos!", com folga.
+## Os saqueadores saem, o Caio grita "Fundos!" e a horda chega, com folga.
 const LEAVE_FRAMES: int = 60 * 10
 
 
@@ -35,16 +35,21 @@ func test_the_morning_hall_and_street_lead_to_the_pharmacy() -> void:
 func test_three_shelves_bring_the_looters_and_a_backpack_goes() -> void:
 	var level := _pharmacy()
 	await frames(2)
+	assert_eq(
+		await read_dialogue(level),
+		PackedStringArray(["Você: A porta de vidro estourada. Alguém chegou antes."]),
+		"chegando, um comentário"
+	)
 	assert_eq(Story.objective.id, &"pegar_suprimentos", "o objetivo é pegar o que der")
 	var shelves := level.menus.storage
 	for cache_name: String in ["Analgesicos", "Curativos"]:
-		(level.piece(cache_name) as Interactable).interact(level.player)
+		await use(level, level.piece(cache_name) as Interactable)
 		assert_true(shelves.is_open(), "cada prateleira abre como armazém")
 		shelves.take_all()
 		shelves.close_menu()
 		await frames(1)
 	assert_false(level.engine_started(), "duas prateleiras ainda dão tempo")
-	(level.piece("Mascaras") as Interactable).interact(level.player)
+	await use(level, level.piece("Mascaras") as Interactable)
 	assert_false(level.engine_started(), "o motor espera a tela da terceira fechar")
 	shelves.take_all()
 	shelves.close_menu()
@@ -54,7 +59,9 @@ func test_three_shelves_bring_the_looters_and_a_backpack_goes() -> void:
 		level.player.survivor.backpack.count_of(&"mascara_pff2"), 0, "as máscaras vão para o rosto"
 	)
 	assert_true(Story.state.has_flag(&"usando_pff2"), "uma para cada um do grupo")
-	await frames(ENGINE_FRAMES)
+	var asked := func() -> bool: return not level.dialogue_box.choice_texts().is_empty()
+	var engine := await play_until(level, asked, ENGINE_FRAMES)
+	assert_true(engine.has("Lia: Shh. Um motor."), "a Lia ouve o motor, numa conversa")
 	assert_true(level.dialogue_box.is_open(), "os saqueadores pedem as mochilas")
 	await finish_dialogue(level, 0)
 	assert_true(Story.state.chose(DIALOGUE, &"a_minha"), "entregou a própria mochila")
@@ -63,7 +70,13 @@ func test_three_shelves_bring_the_looters_and_a_backpack_goes() -> void:
 	# No estoque, longe da porta, para a horda não pegar o protagonista no teste.
 	level.player.global_position = Vector2(17.0, 17.6) * GameConfig.PX_PER_M
 	level.player.reset_physics_interpolation()
-	await frames(LEAVE_FRAMES)
+	var leaving := await play(level, LEAVE_FRAMES)
+	assert_true(leaving.has("Garoto: Espera! ESPERA!"), "a caminhonete arranca sem o garoto")
+	assert_eq(
+		leaving[leaving.size() - 1],
+		"Caio: Fundos! Toda farmácia tem porta nos fundos!",
+		"e o Caio grita, antes de o controle voltar"
+	)
 	assert_true(level.piece("PortaDosFundos") == null, "a porta dos fundos abre")
 	assert_true(level.piece("Garoto") == null, "o garoto é alcançado")
 	assert_eq(level.horde().size(), 2, "a horda vem de dois lados")
@@ -102,7 +115,7 @@ func test_resisting_brings_a_bigger_horde_sooner() -> void:
 	assert_true(Story.state.has_flag(&"saqueadores_tiro"), "o garoto atira")
 	assert_true((level.piece("Tiro") as NoiseSource).is_active(), "o tiro faz barulho")
 	level.call("_looters_leave")
-	await frames(120)
+	await play(level, 60 * 4)
 	assert_eq(level.horde().size(), 3, "a horda vem de três lados")
 	var total := 0
 	for group: Horde in level.horde():
@@ -123,7 +136,7 @@ func test_the_alley_grab_scratches_caio() -> void:
 		member.global_position = Vector2(9.0, 20.4) * GameConfig.PX_PER_M
 		member.reset_physics_interpolation()
 	(level.piece("Beco") as TriggerZone).entered.emit(level.player)
-	await frames(60)
+	await play(level, 60)
 	var grabber: Infected = level.grabber()
 	assert_true(grabber != null, "um infectado agarra o braço do Caio")
 	assert_eq(Story.objective.id, &"salvar_o_caio", "o objetivo é tirar ele de cima")

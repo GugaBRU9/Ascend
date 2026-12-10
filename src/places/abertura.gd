@@ -1,12 +1,14 @@
 extends GameLevel
-## Cena 0 do prólogo: a abertura a frio do "Novo jogo". Uns 17 segundos sem controle no
+## Cena 0 do prólogo: a abertura a frio do "Novo jogo". Alguns segundos sem controle no
 ## terraço, à noite, um dia e meio depois do começo: o Caio e a Lia seguram a porta de
-## ferro, a horda bate do outro lado e a rua inteira geme lá embaixo. A tela escurece, e o
-## jogo volta para a manhã de quarta-feira, no apartamento (cena 1).
+## ferro, a horda bate do outro lado e a rua inteira geme lá embaixo. As falas vêm na
+## caixa de diálogo, que para a cena até o jogador avançar. A tela escurece, e o jogo
+## volta para a manhã de quarta-feira, no apartamento (cena 1).
 ##
 ## Ela só cria expectativa: não ensina nada, não salva (`cinematic`) e não pode ser
-## carregada. Confirmar ou Voltar pulam direto para o apartamento, que abre com o próprio
-## letreiro; nada além da abertura é pulado.
+## carregada. Fora da conversa, Confirmar ou Voltar pulam direto para o apartamento, que
+## abre com o próprio letreiro; na conversa, Confirmar avança a fala. Nada além da abertura
+## é pulado.
 
 ## Emitido quando a abertura termina, inteira ou pulada, antes de o apartamento abrir.
 signal finished
@@ -21,7 +23,7 @@ const LAST_FADE: float = 1.8
 ## Tremor da câmera a cada batida na porta, em metros; a última é a mais forte.
 const KNOCK_SHAKE: float = 0.25
 const LAST_KNOCK_SHAKE: float = 0.5
-const KNOCK: String = "TUM."
+const KNOCK_LINE: String = "(TUM. TUM. Do outro lado da porta de ferro.)"
 const CAIO_LINE: String = "Ela aguenta. Tem que aguentar."
 const LIA_LINE: String = "Eles não cansam."
 const STREET_LINE: String = "(Lá embaixo, a rua inteira geme. Milhares deles.)"
@@ -51,6 +53,9 @@ func skip() -> void:
 func _start() -> void:
 	_place_companions()
 	_build_skip_hint()
+	# A dica de pular sai da tela durante a conversa: ali, Confirmar avança a fala.
+	dialogue_box.opened.connect(_on_conversation_shown.bind(true))
+	dialogue_box.closed.connect(_on_conversation_shown.bind(false))
 	_play()
 
 
@@ -88,30 +93,33 @@ func _play() -> void:
 	await cutscene.fade_in(FIRST_FADE)
 	await _knock(KNOCK_SHAKE, 1.0)
 	await _knock(KNOCK_SHAKE, 0.8)
-	_say(CAIO, CAIO_LINE, 2.6)
-	await cutscene.wait(2.8)
-	await _knock(KNOCK_SHAKE, 1.2)
-	SpeechBubble.say_on(piece("ParapeitoSul") as Node2D, STREET_LINE, 2.8)
-	await cutscene.wait(2.8)
-	_say(LIA, LIA_LINE, 2.2)
-	await cutscene.wait(2.4)
+	if _done:
+		return
+	await say(
+		[
+			line("", KNOCK_LINE),
+			from(CAIO, CAIO_LINE),
+			line("", STREET_LINE),
+			from(LIA, LIA_LINE),
+		]
+	)
+	if _done:
+		return
 	await _knock(LAST_KNOCK_SHAKE, 1.4)
 	await cutscene.fade_out(LAST_FADE)
 	await cutscene.wait(0.6)
 	_finish()
 
 
-# Uma batida na porta de ferro, e a espera até a próxima coisa.
+# Uma batida na porta de ferro (a câmera treme), e a espera até a próxima coisa.
 func _knock(shake: float, pause: float) -> Signal:
-	SpeechBubble.say_on(piece("PortaDeFerro") as Node2D, KNOCK, 0.9)
 	camera.shake(shake)
 	return cutscene.wait(pause)
 
 
-func _say(companion_id: StringName, line: String, seconds: float) -> void:
-	var companion := party.member(companion_id)
-	if companion != null:
-		SpeechBubble.say_on(companion, line, seconds)
+func _on_conversation_shown(_dialogue_id: StringName, shown: bool) -> void:
+	if is_instance_valid(_hint):
+		_hint.visible = not shown and not _done
 
 
 # Inteira ou pulada, a abertura acaba uma vez só. Nos testes (`acts_on_travel` desligado),

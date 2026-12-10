@@ -139,7 +139,7 @@ salvamento e os momentos sem controle) e liga as peças que estão na cena:
 | `Ground` | Um pedaço de chão de cor própria, sem colisão |
 | `EntryPoint` | Onde o grupo aparece ao chegar; "inicio" é o de quem começa no lugar |
 | `Exit` | Porta, escada ou ônibus: leva o grupo a uma entrada de outro lugar; pode pedir um marco da história |
-| `Npc` | Pessoa ou bicho do cenário que não luta: abre um diálogo ou diz uma frase |
+| `Npc` | Pessoa ou bicho do cenário que não luta: abre um diálogo ou comenta, numa conversa |
 | `TriggerZone` | Área invisível que avisa o roteiro quando o protagonista entra |
 | `FallingDebris` | Um pedaço do teto que cai: a sombra avisa antes, e a esquiva na hora certa passa ilesa |
 | `PushableFurniture` | Móvel pesado: encostar e segurar a direção empurra a 1 m/s, mais rápido com companheiros por perto (MV09) |
@@ -150,8 +150,12 @@ salvamento e os momentos sem controle) e liga as peças que estão na cena:
 O roteiro de cada lugar fica no script dele, nos ganchos `_setup` (antes de aplicar o
 save) e `_start` (depois). Os momentos sem controle usam a `Cutscene`: escurecer e
 clarear, o letreiro com a data e a hora, esperar e tirar os botões do jogador. Um
-companheiro pode guiar (`Companion.guide_to`): vai até um ponto e espera lá, e o
-`GuideCall` o faz chamar quando o protagonista se afasta do caminho. Nos lugares de paz
+companheiro pode guiar (`Companion.guide_to`): vai até um ponto e espera lá, e a seta do
+objetivo mostra o caminho. Toda fala da história é uma conversa na caixa de diálogo, que
+para o jogo (no estilo de Silksong): o roteiro chama `say` com as falas (`you`, `from` e
+`line`) e espera com `await`; a `ConversationQueue` põe na fila o que chega com outra
+conversa aberta. Comentários de objetos, portas e armazéns também abrem a caixa, na hora
+da interação; não há falas de fundo por cima da cena. Nos lugares de paz
 (em casa, na faculdade antes do clarão), o protagonista não ataca. Um save
 guarda o nome do lugar, e só `Places` sabe qual cena cada nome abre, então um save não
 aponta para arquivo nenhum. Saves de antes dos lugares voltam para a sala de testes.
@@ -394,7 +398,7 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/hud` | HUD contextual: as regras de quando cada elemento aparece e os elementos |
 | `src/menus` | Menu principal, espaços de salvamento, Pausa, Opções, Personagem, ponto de descanso, a tela de crafting, a bancada e as peças comuns dos menus |
 | `src/settings` | Opções do jogo: valores, validação, aplicação e gravação |
-| `src/dialogue` | Diálogos: dados, leitura dos arquivos e condução da conversa |
+| `src/dialogue` | Diálogos: dados, leitura dos arquivos, condução da conversa e a fila das conversas |
 | `src/enemies` | Infectados: dados, comportamento, corpo, aparência, hordas e o campo que os guarda |
 | `src/noise` | Barulho: raios de cada ação, o ponto por onde os avisos passam, os anéis na tela e as fontes de barulho do cenário |
 | `src/navigation` | Mapa de células e campos de fluxo para os infectados contornarem obstáculos |
@@ -404,5 +408,5 @@ A tabela completa também aparece no jogo, em Opções > Controles.
 | `src/camera` | Câmera que segue o personagem |
 | `src/world` | A base dos lugares (`GameLevel`), as peças do cenário, os momentos sem controle, a lista dos lugares e a sala de testes |
 | `src/places` | Os lugares do jogo, feitos à mão: apartamento, corredor do prédio, rua de casa, instituto, sala de prova, o instituto depois do clarão e o estacionamento |
-| `src/ui` | Painel de depuração, caixa de diálogo, aviso de interação, balões de fala e tela da morte |
+| `src/ui` | Painel de depuração, caixa de diálogo, aviso de interação e tela da morte |
 | `tests` | Executor, testes unitários (`tests/unit`) e testes de fluxo (`tests/flow`) |

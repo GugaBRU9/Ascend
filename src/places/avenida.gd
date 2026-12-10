@@ -68,6 +68,8 @@ const BUS_FREE_RADIUS_M: float = 8.0
 const PASSENGER_EXIT := Vector2(126.0, 11.0)
 const APRON_SPOT := Vector2(97.6, 13.4)
 const BACK_STREETS := Vector2(111.0, 19.0)
+## O nome do passageiro que agradece, na caixa de diálogo.
+const PASSENGER_NAME: String = "Passageiro"
 const OTHER_WAY_LINE: String = (
 	"Pela avenida a gente não chega. Conheço um caminho pelas ruas de trás, beirando o"
 	+ " córrego."
@@ -77,7 +79,7 @@ var _lame: Infected
 var _apron: Infected
 var _bus_crowd: InfectedGroup = InfectedGroup.new()
 var _bus_check: Timer
-var _guide_call: GuideCall
+var _guiding: bool = false
 var _bus_asked: bool = false
 var _bus_warned: bool = false
 
@@ -139,10 +141,6 @@ func apron() -> Infected:
 	return _apron
 
 
-func guide_call() -> GuideCall:
-	return _guide_call
-
-
 # 5b: o ferimento do resgate dói. A Lia olha, põe o remédio na mochila se faltar e espera o
 # protagonista se tratar pela mochila. Sem ferimento, segue direto. Se o tempo passar, a
 # Lia trata ela mesma: a cena nunca trava.
@@ -153,17 +151,20 @@ func _care_for_wound() -> void:
 		state.set_flag(WOUND_CARED_FLAG)
 		return
 	cutscene.set_control(false)
-	SpeechBubble.say_on(player, PAIN_LINES.get(kind, "(Dói.)") as String, 2.6)
-	await cutscene.wait(2.2)
 	var lia := party.member(LIA)
 	var lia_sheet: Survivor = lia.survivor if lia != null else null
-	if lia != null:
-		SpeechBubble.say_on(lia, "Deixa eu ver isso.", 2.4)
-		await cutscene.wait(2.0)
 	var missing := WoundCare.missing_supplies(kind, party.survivors())
-	if not missing.is_empty() and WoundCare.hand_over(missing, player.survivor, lia_sheet) > 0:
-		if lia != null:
-			SpeechBubble.say_on(lia, "Toma. Peguei no laboratório. Põe tu mesmo.", 2.8)
+	var handed := (
+		not missing.is_empty() and WoundCare.hand_over(missing, player.survivor, lia_sheet) > 0
+	)
+	await say(
+		[
+			you(PAIN_LINES.get(kind, "(Dói.)") as String),
+			from(LIA, "Deixa eu ver isso."),
+			from(LIA, "Toma. Peguei no laboratório. Põe tu mesmo.") if handed else null,
+		]
+	)
+	if handed:
 		Notices.post("A Lia pôs na mochila o que trata %s." % _injury_name(kind))
 	var gamepad := InputDevice.is_gamepad()
 	Story.set_objective(
@@ -182,10 +183,9 @@ func _care_for_wound() -> void:
 		waited += WOUND_CARE_POLL
 	if player.survivor.injuries.has(kind):
 		_treat_for_him(kind)
-		if lia != null:
-			SpeechBubble.say_on(lia, "Fica quieto. Eu faço.", 2.4)
-	elif lia != null:
-		SpeechBubble.say_on(lia, "Isso. Agora aguenta firme.", 2.4)
+		await say([from(LIA, "Fica quieto. Eu faço.")])
+	else:
+		await say([from(LIA, "Isso. Agora aguenta firme.")])
 	state.set_flag(WOUND_CARED_FLAG)
 	Story.set_objective(_home_objective())
 	cutscene.set_control(true)
@@ -235,45 +235,50 @@ func _alarm() -> NoiseSource:
 	return piece("CarroComAlarme") as NoiseSource
 
 
-# Parte 1: a janela do segundo andar se quebra e o de perna torta vem.
+# Parte 1: a janela do segundo andar se quebra e o de perna torta vem. Sem conversa no
+# meio da corrida: o aviso e o objetivo dizem o que fazer.
 func _on_window(_by: Player) -> void:
 	camera.shake(DEBRIS_SHAKE)
 	noise.emit_noise(WINDOW_SPOT, 22.0)
 	_lame = enemies.spawn(_load_infected(LAME_PATH), WINDOW_SPOT)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Corre! CORRE!")
 	Notices.post("Correr não cansa. Corra até o fim da rua.")
 	Story.set_objective(Objective.new(RUN, "Corra até o fim da rua.").at(STREET_END))
 
 
 func _on_street_end(_by: Player) -> void:
-	if _is_alive(_lame) and _lame.position_m().distance_to(player.position_m()) > LEFT_BEHIND_M:
+	var left_behind := (
+		_is_alive(_lame) and _lame.position_m().distance_to(player.position_m()) > LEFT_BEHIND_M
+	)
+	if left_behind:
 		enemies.release(_lame)
-		Notices.post("O de perna torta ficou para trás, no meio da gente correndo.")
 	_lame = null
 	Story.set_objective(_home_objective())
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "(Tosse.)")
-	_play_suit()
+	_play_suit(left_behind)
 
 
-# O homem de terno corre do lado do grupo, tropeça, tosse, para e vira.
-func _play_suit() -> void:
+# O homem de terno corre do lado do grupo, tropeça, tosse, para e vira. Quando ele para, a
+# conversa conta o que se vê (e, se foi o caso, que o de perna torta ficou para trás), e a
+# Lia tosse.
+func _play_suit(left_behind: bool) -> void:
 	var suit := piece("HomemDeTerno") as Npc
 	if suit == null:
 		return
 	suit.visible = true
-	suit.say("Sai da frente! Sai!")
 	await suit.walk_to(SUIT_STOP, 4.6)
 	if not is_instance_valid(suit):
 		return
-	suit.say("(Tropeça. Tosse. Para.)")
-	await cutscene.wait(1.6)
 	suit.color = INFECTED_SKIN
-	suit.say("(A pele fica cinza. Os olhos, leitosos.)")
-	await cutscene.wait(1.4)
+	var lame_line := "(O de perna torta ficou para trás, no meio da gente correndo.)"
+	await say(
+		[
+			line("", lame_line) if left_behind else null,
+			line("", "(O homem de terno tropeça. Tosse. Para.)"),
+			line("", "(A pele fica cinza. Os olhos, leitosos.)"),
+			from(LIA, "(Tosse.)"),
+		]
+	)
+	if not is_instance_valid(suit):
+		return
 	await suit.walk_to(SUIT_GONE, 5.5)
 	remove_piece(suit)
 
@@ -289,9 +294,7 @@ func _return_crowbar() -> void:
 		return
 	Story.state.set_flag(RETURNED_CROWBAR_FLAG)
 	arm()
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Isso aqui é teu.")
+	say([from(CAIO, "Isso aqui é teu.")])
 	Notices.post("Pé de cabra de volta.")
 
 
@@ -306,11 +309,6 @@ func _on_near_bus(_by: Player) -> void:
 		return
 	_bus_asked = true
 	cutscene.set_control(false)
-	for index: int in 3:
-		var passenger := piece("Passageiro%d" % (index + 1)) as Npc
-		if passenger != null:
-			passenger.say("(Bate no vidro.)")
-	await cutscene.wait(1.0)
 	await talk("onibus")
 	cutscene.set_control(true)
 	if state.has_flag(HELP_BUS_FLAG):
@@ -329,11 +327,9 @@ func _arm_alarm() -> void:
 	_bus_check.start()
 
 
+# O alarme dispara: o objetivo diz onde se esconder (sem conversa no meio da ação).
 func _on_alarm() -> void:
 	_alarm().interactable.enabled = false
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Agora! Pra trás dos carros!")
 	if not Story.state.has_flag(BUS_MILESTONE):
 		var bus := piece("OnibusPorDentro") as Node2D
 		var hide := Objective.new(ALARM_GOAL, "Fique atrás dos carros até eles largarem o ônibus.")
@@ -367,29 +363,25 @@ func _check_bus() -> void:
 	state.set_flag(HELPED_BUS_FLAG)
 	state.set_flag(PASSENGER_FLAG)
 	state.add_trust(CAIO, 1)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Valeu, cara.")
 	Story.set_objective(_home_objective())
 	Story.reach_milestone(BUS_MILESTONE)
+	say([line(PASSENGER_NAME, "Obrigado! Obrigado!"), from(CAIO, "Valeu, cara.")])
 	for index: int in 3:
 		var passenger := piece("Passageiro%d" % (index + 1)) as Npc
 		if passenger != null:
 			_flee(passenger, index)
 
 
-# Quem escolheu ajudar e segue em frente ouve o Caio antes de a escolha virar "seguir".
+# Quem escolheu ajudar e segue em frente ouve o Caio antes de a escolha virar "seguir"
+# (uma conversa, uma vez só).
 func _warn_leaving_the_bus() -> void:
 	if _bus_warned or player.position_m().x < BUS_CENTER.x + BUS_WARN_PAST_M:
 		return
 	_bus_warned = true
-	var caio := party.member(CAIO)
-	SpeechBubble.say_on(caio if caio != null else player, "E o ônibus, cara? Tem gente lá dentro.")
+	say([from(CAIO, "E o ônibus, cara? Tem gente lá dentro.", true)])
 
 
 func _flee(passenger: Npc, index: int) -> void:
-	if index == 0:
-		passenger.say("Obrigado! Obrigado!")
 	await passenger.walk_to(PASSENGER_EXIT + Vector2(0.0, index * 1.2 - 1.2), 4.5)
 	remove_piece(passenger)
 
@@ -414,9 +406,6 @@ func _on_apron_zone(_by: Player) -> void:
 	_return_crowbar()
 	_set_companions_fighting(false)
 	_apron = enemies.spawn(_load_infected(APRON_PATH), APRON_SPOT)
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "Ai! AI!")
 	var gamepad := InputDevice.is_gamepad()
 	(
 		Notices
@@ -444,17 +433,14 @@ func _after_apron() -> void:
 	_set_companions_fighting(true)
 	cutscene.set_control(false)
 	await cutscene.wait(0.8)
-	SpeechBubble.say_on(player, "(Olha para o pé de cabra. O braço formiga.)", 2.4)
-	await cutscene.wait(2.4)
-	SpeechBubble.say_on(player, "(Vomita na calçada.)", 2.4)
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "(Segura o ombro até terminar.)", 2.6)
-	await cutscene.wait(2.6)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, OTHER_WAY_LINE, 4.0)
-	await cutscene.wait(2.0)
+	await say(
+		[
+			you("(Olha para o pé de cabra. O braço formiga.)"),
+			you("(Vomita na calçada.)"),
+			from(LIA, "(Segura o ombro até terminar.)"),
+			from(CAIO, OTHER_WAY_LINE),
+		]
+	)
 	cutscene.set_control(true)
 	Story.reach_milestone(APRON_MILESTONE)
 	_follow_caio()
@@ -465,11 +451,10 @@ func _follow_caio() -> void:
 		Objective.new(FOLLOW_CAIO, "Siga o Caio pelas ruas de trás.").at(BACK_STREETS)
 	)
 	var caio := party.member(CAIO)
-	if caio == null or _guide_call != null:
+	if caio == null or _guiding:
 		return
+	_guiding = true
 	caio.guide_to(BACK_STREETS + Vector2(-1.2, -0.6))
-	_guide_call = GuideCall.new(caio, player, "É por aqui. As ruas de trás!")
-	add_child(_guide_call)
 
 
 func _set_companions_fighting(value: bool) -> void:

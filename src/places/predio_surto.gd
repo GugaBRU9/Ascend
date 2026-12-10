@@ -82,16 +82,12 @@ func _on_near_zelia(_by: Player) -> void:
 	cutscene.set_control(false)
 	var npc := piece("Zelia") as Npc
 	await npc.walk_to(player.position_m() + Vector2(0.8, 0.0), 3.0)
-	SpeechBubble.say_on(player, GRAB_LINE, 2.6)
 	camera.shake(DEBRIS_SHAKE)
-	await cutscene.wait(2.4)
+	await say([you(GRAB_LINE), you(HEAT_LINE), you("Dessa vez eu não hesito.")])
 	Story.state.set_flag(SURGE_FLAG)
-	SpeechBubble.say_on(player, HEAT_LINE, 2.6)
 	surge.start(player)
-	await cutscene.wait(1.0)
 	_zelia = turn_infected(npc, _load_infected(ZELIA_PATH))
 	player.combat_enabled = can_fight()
-	SpeechBubble.say_on(player, "Dessa vez eu não hesito.", 2.4)
 	cutscene.set_control(true)
 	Story.set_objective(Objective.new(FIGHT, "Dessa vez, não hesite."))
 
@@ -107,7 +103,7 @@ func _on_infected_died(infected: Infected) -> void:
 # "Vai! Sobe!" O protagonista segura a escada enquanto o Caio e a Lia sobem.
 func _hold_the_stairs() -> void:
 	player.combat_enabled = can_fight()
-	SpeechBubble.say_on(player, "Vai! Sobe!", 2.0)
+	say([you("Vai! Sobe!")])
 	_climbers.clear()
 	for member_id: StringName in [CAIO, LIA]:
 		var member := party.member(member_id)
@@ -136,8 +132,7 @@ func _on_horde_tick() -> void:
 func _on_held() -> void:
 	_horde_timer.stop()
 	Story.state.set_flag(STAIRS_FLAG)
-	var lia := party.member(LIA)
-	SpeechBubble.say_on(lia if lia != null else player, "Vem!", 2.0)
+	say([from(LIA, "Vem!", true)])
 	for member: Companion in _climbers:
 		if is_instance_valid(member):
 			member.fights = true

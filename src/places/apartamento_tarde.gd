@@ -12,7 +12,8 @@ extends GameLevel
 ## guardar), e o fogão a gás, com a frigideira em cima, faz um prato que rende mais; o
 ## jantar é o primeiro descanso do jogo (salva e gasta 1 água e 1 comida de cada um); a
 ## conversa no chão, de costas para a barricada; a mancha no braço, na pia do banheiro; e a
-## madrugada, com as batidas na porta, até sentar encostado na barricada.
+## madrugada, com as batidas na porta (a câmera e a geladeira tremem), até sentar encostado
+## na barricada.
 ##
 ## Cena 9, abertura: um alarme na rua tira os infectados da porta, o grupo desfaz a
 ## barricada e sai para a farmácia.
@@ -141,6 +142,7 @@ const KITCHEN_STEPS: Dictionary = {
 }
 const DRAWER_LANTERN: String = "Velas de aniversário e fósforos. Com a lanterna, ficam pra depois."
 const STEPS_TEXT: String = "(As batidas param no meio. Passos arrastados descem a escada.)"
+const KNOCK_TEXT: String = "(TUM. TUM. TUM. Batidas pesadas na porta, devagar.)"
 const STAIN_LINES: Array[String] = [
 	"(A água escorre cinza.)",
 	(
@@ -247,9 +249,7 @@ func _start_barricade() -> void:
 	_guide_barricade()
 	if not Story.state.has_flag(ARRIVED_MILESTONE):
 		Story.reach_milestone(ARRIVED_MILESTONE)
-		var caio := party.member(CAIO)
-		if caio != null:
-			SpeechBubble.say_on(caio, "A porta não aguenta. Bora tapar com o que der.", 3.5)
+		say([from(CAIO, "A porta não aguenta. Bora tapar com o que der.")])
 	Notices.post("Encoste num móvel pesado e segure a direção para empurrar.")
 
 
@@ -259,10 +259,6 @@ func _on_barricade_ready() -> void:
 	Story.reach_milestone(DONE_MILESTONE)
 	cutscene.set_control(false)
 	await cutscene.wait(0.8)
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "(Escorrega pela parede até o chão.)", 2.4)
-	await cutscene.wait(2.4)
 	await talk("lia_agua")
 	cutscene.set_control(true)
 	_enter(Stage.WATER)
@@ -380,9 +376,7 @@ func _finish_kitchen() -> void:
 	if _stage != Stage.KITCHEN:
 		return
 	Story.reach_milestone(KITCHEN_MILESTONE)
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "Cheiro de comida. Parece um dia normal.", 3.0)
+	say([from(LIA, "Cheiro de comida. Parece um dia normal.")])
 	_enter(Stage.DINNER)
 
 
@@ -409,19 +403,17 @@ func _enter_dinner() -> void:
 
 
 # O grupo descansou em casa. No jantar, com água e comida para os três, a noite segue; sem,
-# a Lia diz o que falta (o save sai do mesmo jeito, SB08).
+# a Lia diz o que falta (o save sai do mesmo jeito, SB08). A conversa espera o menu do
+# descanso fechar.
 func _on_rested(point: RestPoint, result: RestRule.Result) -> void:
 	if _stage != Stage.DINNER or point != home_point():
 		return
-	var lia := party.member(LIA)
 	if not result.supplied:
-		if lia != null:
-			SpeechBubble.say_on(lia, "Não dá pra três. Falta %s." % RestRule.missing_text(result))
+		say([from(LIA, "Não dá pra três. Falta %s." % RestRule.missing_text(result))])
 		return
 	# Antes do save do descanso: ele já sai com o jantar feito.
 	Story.state.set_flag(DINNER_MILESTONE)
-	if lia != null:
-		SpeechBubble.say_on(lia, "Come devagar. Amanhã a gente vê o resto.", 3.0)
+	say([from(LIA, "Come devagar. Amanhã a gente vê o resto.")])
 	_enter(Stage.TALK)
 
 
@@ -456,15 +448,15 @@ func _on_basin(by: Player) -> void:
 
 
 func _fill_fixed(
-	by: Player, flag: StringName, portions: int, piece_name: String, line: String
+	_by: Player, flag: StringName, portions: int, piece_name: String, remark: String
 ) -> void:
 	if tap().take(portions) == 0:
-		SpeechBubble.say_on(by, "Não sai mais nada.")
+		say([you("Não sai mais nada.")])
 		return
 	Story.state.set_flag(flag)
 	_store_home_water()
 	(piece(piece_name) as Interactable).enabled = false
-	SpeechBubble.say_on(by, line)
+	say([you(remark)])
 
 
 # A pia e a bacia cheias viram água guardada em casa, uma vez cada; o jantar a gasta antes
@@ -490,9 +482,7 @@ func _on_dry() -> void:
 		return
 	for piece_name: String in ["PiaDaCozinha", "Bacia"]:
 		(piece(piece_name) as Interactable).enabled = false
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "Secou. O que tá aí é o que a gente tem.", 3.0)
+	say([from(LIA, "Secou. O que tá aí é o que a gente tem.")])
 	Notices.post("A torneira secou. O que foi enchido é toda a água do grupo.")
 	Story.reach_milestone(WATER_MILESTONE)
 	_enter(Stage.KITCHEN)
@@ -516,7 +506,7 @@ func _on_sit(_by: Player) -> void:
 			if Story.state.has_flag(STAIN_FLAG):
 				_spend_the_night()
 			else:
-				SpeechBubble.say_on(player, "Antes, lavar esse braço.")
+				say([you("Antes, lavar esse braço.")])
 
 
 func _enter_night() -> void:
@@ -531,18 +521,17 @@ func _enter_night() -> void:
 
 
 # A mancha: a tela espera, como se algo fosse acontecer. Nada acontece.
-func _on_wash(by: Player) -> void:
+func _on_wash(_by: Player) -> void:
 	if _busy or Story.state.has_flag(STAIN_FLAG):
 		return
 	_busy = true
 	cutscene.set_control(false)
-	for line: String in STAIN_LINES:
-		SpeechBubble.say_on(by, line, 3.0)
-		await cutscene.wait(3.0)
+	var stain: Array[DialogueLine] = []
+	for text: String in STAIN_LINES:
+		stain.append(you(text))
+	await say(stain)
 	await cutscene.wait(2.5)
-	SpeechBubble.say_on(by, "...", 1.5)
-	await cutscene.wait(1.5)
-	SpeechBubble.say_on(by, "(Abaixa a manga.)", 2.0)
+	await say([you("..."), you("(Abaixa a manga.)")])
 	Story.state.set_flag(STAIN_FLAG)
 	(piece("PiaDoBanheiro") as Interactable).enabled = false
 	cutscene.set_control(true)
@@ -582,17 +571,18 @@ func _set_the_scene() -> void:
 		drawer.comment = DRAWER_LANTERN
 
 
+# As batidas começam: a primeira vem numa conversa, uma vez só; depois, só a câmera e a
+# geladeira tremem a cada uma.
 func _start_knocking() -> void:
 	(piece("Cama") as PointOfInterest).comment = "Não dá pra dormir com isso."
 	_aim(SPEND_NIGHT, "Sente encostado na barricada para passar a noite.", "Sentar")
 	_knocks.start()
 	_knock()
+	say([line("", KNOCK_TEXT)])
 
 
-# Três batidas, pesadas, devagar; a geladeira treme a cada uma.
+# Três batidas, pesadas, devagar; a câmera e a geladeira tremem a cada uma.
 func _knock() -> void:
-	var door := piece("PortaDeSaida") as Node2D
-	SpeechBubble.say_on(door, "TUM. TUM. TUM.", 2.0)
 	camera.shake(DEBRIS_SHAKE * 0.5)
 	var fridge := piece("Geladeira") as Node2D
 	if fridge != null:
@@ -628,14 +618,13 @@ func _enter_morning(fresh: bool) -> void:
 	door.leave_comment = "Marcas de arranhão na altura do olho mágico."
 	if fresh:
 		cutscene.set_control(false)
-		SpeechBubble.say_on(door, "(Um alarme de carro dispara na rua.)", 2.4)
-		await cutscene.wait(2.0)
-		SpeechBubble.say_on(door, STEPS_TEXT, 3.0)
-		await cutscene.wait(3.0)
-		var lia := party.member(LIA)
-		if lia != null:
-			SpeechBubble.say_on(lia, "O barulho chama eles. Até pra longe da gente.", 3.0)
-		await cutscene.wait(2.0)
+		await say(
+			[
+				line("", "(Um alarme de carro dispara na rua.)"),
+				line("", STEPS_TEXT),
+				from(LIA, "O barulho chama eles. Até pra longe da gente."),
+			]
+		)
 		await cutscene.fade_out(0.6)
 		_place(ASIDE_SPOTS)
 		await cutscene.fade_in(0.6)

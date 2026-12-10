@@ -13,7 +13,7 @@ extends Node2D
 ## O grupo vem do save pendente (carregar ou trocar de lugar) ou, numa partida nova, dos
 ## marcos `PARTY_FLAGS` da história.
 
-## Emitido quando um diálogo aberto por `talk` termina.
+## Emitido quando uma conversa (de `talk`, de `say` ou de uma peça do cenário) termina.
 signal dialogue_finished(dialogue_id: StringName)
 ## Emitido quando o grupo parte para outro lugar, antes de a cena trocar.
 signal place_change_requested(place: StringName, entry: StringName)
@@ -34,9 +34,10 @@ const END_SUBTITLE: String = "O prólogo continua (%s) na próxima entrega."
 const DEBRIS_SHAKE: float = 0.22
 ## Os grupos da cena onde ficam as peças com que se interage, na ordem da busca de `piece`.
 const PIECE_GROUPS: Array[String] = ["Pontos", "Gente"]
-## O que ele diz ao apertar o ataque de mão vazia, e de quanto em quanto tempo, em segundos.
+## O que ele diz ao apertar o ataque de mão vazia, na primeira vez em cada lugar.
 const EMPTY_HANDS_LINE: String = "De mão vazia, não."
-const EMPTY_HANDS_COOLDOWN: float = 3.0
+## O nome das conversas escritas no roteiro (`say`), no sinal de quando terminam.
+const SPEECH_ID: StringName = &"fala"
 const COMMON_INFECTED_PATH: String = "res://data/enemies/infectado_comum.tres"
 const INFECTED_DOG_PATH: String = "res://data/enemies/cao_infectado.tres"
 
@@ -64,6 +65,8 @@ var navigator: Navigator
 var party: Party
 var items: ItemField
 var dialogue_box: DialogueBox
+## A fila das conversas: cada uma abre a caixa (o jogo para) na sua vez.
+var conversations: ConversationQueue
 var menus: GameMenus
 var director: SaveDirector
 var hud: GameHud
@@ -86,8 +89,8 @@ var _barricades: Array[Barricade] = []
 var _rest_points: Array[RestPoint] = []
 # O que não muda no retrato do lugar para a aba Mapa, montado na primeira abertura.
 var _map_layout: PlaceMap
-# Quando ele disse por último que está de mão vazia, em segundos do relógio.
-var _refused_at: float = -INF
+# Ele já disse neste lugar que está de mão vazia: a conversa não volta a cada aperto.
+var _refusal_said: bool = false
 # Até quando a dica fixa fica na tela (`teach`): ela sai quando isto devolve verdadeiro.
 var _hint_done: Callable = Callable()
 
@@ -171,14 +174,42 @@ func arm() -> void:
 	player.combat_enabled = can_fight()
 
 
-## Abre o diálogo `dialogue_name` de `data/dialogues`. Devolve o sinal de quando ele
-## terminar, para o roteiro esperar; um arquivo com problema não abre nada (os problemas
-## ficam no log) e o sinal sai no quadro seguinte, para o roteiro não ficar preso.
+## Abre o diálogo `dialogue_name` de `data/dialogues` (o jogo para enquanto ele dura).
+## Devolve o sinal de quando ele terminar, para o roteiro esperar; com outra conversa
+## aberta, ele espera a vez. Um arquivo com problema não abre nada (os problemas ficam no
+## log) e o sinal sai no quadro seguinte, para o roteiro não ficar preso.
 func talk(dialogue_name: String) -> Signal:
 	var dialogue := _dialogue(dialogue_name)
-	if dialogue == null or not dialogue_box.open(dialogue, Story.state):
-		_finish_missing_dialogue.call_deferred(dialogue_name)
-	return dialogue_finished
+	var dialogue_id := dialogue.id if dialogue != null else StringName(dialogue_name)
+	return conversations.enqueue(dialogue, dialogue_id)
+
+
+## Abre uma conversa com as falas `lines`, escritas no roteiro (o jogo para enquanto ela
+## dura). Devolve o sinal de quando ela terminar, para o roteiro esperar com `await`; com
+## outra conversa aberta, ela espera a vez. Falas nulas ficam de fora; sem nenhuma, o sinal
+## sai no quadro seguinte. Monte as falas com `you`, `from` e `line`.
+func say(lines: Array[DialogueLine], dialogue_id: StringName = SPEECH_ID) -> Signal:
+	return conversations.enqueue(DialogueScript.from_lines(dialogue_id, lines), dialogue_id)
+
+
+## Uma fala do protagonista, com o mesmo rótulo dos arquivos de diálogo.
+func you(text: String) -> DialogueLine:
+	return DialogueLine.of(Player.SURVIVOR_NAME, text)
+
+
+## Uma fala do companheiro `companion_id`, se ele está no grupo. Sem ele, quem diz é o
+## protagonista (com `or_you`) ou ninguém: a fala sai nula e a conversa a pula.
+func from(companion_id: StringName, text: String, or_you: bool = false) -> DialogueLine:
+	var member := party.member(companion_id)
+	if member != null:
+		return DialogueLine.of(member.data.display_name, text)
+	return you(text) if or_you else null
+
+
+## Uma fala de alguém de fora do grupo, pelo nome que aparece na caixa; `who` vazio é
+## narração.
+func line(who: String, text: String) -> DialogueLine:
+	return DialogueLine.of(who, text)
 
 
 ## Leva o grupo à entrada `entry` do lugar `place`, como está (vida, mochilas, história).
@@ -377,6 +408,9 @@ func _build_interface() -> void:
 	add_child(debug_hud)
 	dialogue_box = DialogueBox.new()
 	add_child(dialogue_box)
+	conversations = ConversationQueue.new()
+	conversations.box = dialogue_box
+	add_child(conversations)
 	menus = GameMenus.new()
 	menus.player = player
 	menus.party = party
@@ -391,6 +425,7 @@ func _build_interface() -> void:
 	menus.main_menu_requested.connect(_on_main_menu_requested)
 	dialogue_box.opened.connect(_on_dialogue_opened)
 	dialogue_box.closed.connect(_on_dialogue_closed)
+	conversations.finished.connect(dialogue_finished.emit)
 	enemies.enemy_died.connect(_on_enemy_died)
 	player.attack_struck.connect(_on_attack_struck)
 	player.hurt.connect(_on_player_hurt)
@@ -422,11 +457,14 @@ func _wire_piece(node: Node) -> void:
 	elif node is SupplyCache:
 		var cache := node as SupplyCache
 		cache.item_field = items
-		cache.storage_requested.connect(menus.open_storage)
+		cache.storage_requested.connect(_on_storage_requested)
+		cache.remarked.connect(_on_remarked)
 	elif node is WaterTap:
 		(node as WaterTap).party = party
+		(node as WaterTap).remarked.connect(_on_remarked)
 	elif node is Exit:
 		(node as Exit).travel_requested.connect(_on_travel_requested)
+		(node as Exit).remarked.connect(_on_remarked)
 	elif node is FallingDebris:
 		var debris := node as FallingDebris
 		debris.player = player
@@ -435,11 +473,13 @@ func _wire_piece(node: Node) -> void:
 		director.add_entry(node as EntryPoint)
 	elif node is PointOfInterest:
 		(node as PointOfInterest).party = party
+		(node as PointOfInterest).remarked.connect(_on_remarked)
 	elif node is NoiseSource:
 		(node as NoiseSource).bus = noise
 	elif node is Npc:
 		var npc := node as Npc
 		npc.talked.connect(func(_by: Player) -> void: _on_npc_talked_base(npc))
+		npc.remarked.connect(_on_remarked)
 	elif node is PushableFurniture:
 		(node as PushableFurniture).helpers_near = party.standing_near
 		_furniture.append(node as PushableFurniture)
@@ -508,10 +548,6 @@ func _dialogue(dialogue_name: String) -> DialogueScript:
 	return _dialogues[dialogue_name] as DialogueScript
 
 
-func _finish_missing_dialogue(dialogue_name: String) -> void:
-	dialogue_finished.emit(StringName(dialogue_name))
-
-
 # Um arquivo de dados ausente ou trocado não derruba o lugar: vale o infectado padrão, e o
 # problema fica registrado.
 func _load_infected(path: String) -> InfectedData:
@@ -522,8 +558,11 @@ func _load_infected(path: String) -> InfectedData:
 	return data
 
 
-# Uma saída para um lugar que ainda não existe fecha o trecho jogável, em vez de falhar.
+# Uma saída para um lugar que ainda não existe fecha o trecho jogável, em vez de falhar. A
+# troca espera a conversa em curso (o comentário de quem sai pela porta) terminar.
 func _on_travel_requested(place: StringName, entry: StringName) -> void:
+	while conversations.is_busy():
+		await conversations.idle
 	if Places.has(place):
 		go_to(place, entry)
 	else:
@@ -534,7 +573,7 @@ func _on_debris_landed(_hit_player: bool) -> void:
 	camera.shake(DEBRIS_SHAKE)
 
 
-# Quem conversa com alguém (uma pessoa com diálogo, não um balão solto) passa a conhecê-lo
+# Quem conversa com alguém (uma pessoa com diálogo, não só um comentário) passa a conhecê-lo
 # (aba Diário, RF13); depois, o gancho do lugar.
 func _on_npc_talked_base(npc: Npc) -> void:
 	var named := not String(npc.npc_id).is_empty() and not npc.display_name.is_empty()
@@ -578,14 +617,31 @@ func _on_talk_requested(_by: Player, companion_id: StringName) -> void:
 		talk(dialogue_name)
 
 
-# A câmera se aproxima um pouco durante a conversa (MV11).
+# A câmera se aproxima um pouco durante a conversa (MV11), e a dica fixa some da tela
+# enquanto isso (ela fica embaixo, atrás da caixa); a dica continua valendo.
 func _on_dialogue_opened(_dialogue_id: StringName) -> void:
 	camera.set_dialogue_focus(true)
+	hud.hint().modulate.a = 0.0
 
 
-func _on_dialogue_closed(dialogue_id: StringName) -> void:
+func _on_dialogue_closed(_dialogue_id: StringName) -> void:
 	camera.set_dialogue_focus(false)
-	dialogue_finished.emit(dialogue_id)
+	hud.hint().modulate.a = 1.0
+
+
+# A tela do armazém abre depois do comentário de quem o abriu: um menu não abre por cima
+# de uma conversa.
+func _on_storage_requested(cache: SupplyCache) -> void:
+	while conversations.is_busy():
+		await conversations.idle
+	if is_instance_valid(cache):
+		menus.open_storage(cache)
+
+
+# O comentário de uma peça do cenário (um objeto examinado, uma porta trancada, um armazém
+# vazio) vira conversa, como qualquer fala.
+func _on_remarked(lines: Array[DialogueLine]) -> void:
+	say(lines, &"comentario")
 
 
 # O tremor da câmera faz parte do retorno visual de cada golpe certeiro (CB06).
@@ -600,18 +656,16 @@ func _on_player_hurt(_damage: float) -> void:
 
 
 # Apertar o ataque sem o pé de cabra, fora de um lugar de paz: ele lembra que está de mão
-# vazia, sem repetir a cada aperto. Quem desliga o ataque por outro motivo (a Dona Zélia,
-# na cena 7) responde por conta própria.
+# vazia, uma vez em cada lugar (a conversa para o jogo; repetir a cada aperto só
+# atrapalharia). Quem desliga o ataque por outro motivo (a Dona Zélia, na cena 7) responde
+# por conta própria.
 func _on_attack_refused() -> void:
-	if peaceful or player.armed or not cutscene.has_control():
+	if peaceful or player.armed or not cutscene.has_control() or _refusal_said:
 		return
-	var now := Time.get_ticks_msec() / 1000.0
-	if now - _refused_at < EMPTY_HANDS_COOLDOWN:
-		return
-	_refused_at = now
-	var line := _empty_hands_line()
-	if not line.is_empty():
-		SpeechBubble.say_on(player, line)
+	var text := _empty_hands_line()
+	if not text.is_empty():
+		_refusal_said = true
+		say([you(text)])
 
 
 # Antes da mancha despertar, ele é uma pessoa comum: sem aba Evolução, sem bancada nem

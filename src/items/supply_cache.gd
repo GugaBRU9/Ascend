@@ -1,8 +1,8 @@
 class_name SupplyCache
 extends Interactable
 ## Um lugar do cenário que guarda itens: a geladeira, o armário. Interagir põe os itens
-## nas mochilas do grupo e o protagonista comenta o que achou num balão (RF14.2). O que
-## não couber fica no chão.
+## nas mochilas do grupo e o protagonista comenta o que achou numa conversa (RF14.2). O
+## que não couber fica no chão.
 ##
 ## Com `storage_id`, o lugar é um armazém: os itens iniciais entram nele (uma vez só), e
 ## interagir pede a tela onde se pega e se guarda (`storage_requested`). O que ele guarda
@@ -10,6 +10,8 @@ extends Interactable
 
 ## Pedido da tela do armazém. A cena liga isto aos menus.
 signal storage_requested(cache: SupplyCache)
+## Pedido de conversa com o comentário do protagonista; quem atende é o `GameLevel`.
+signal remarked(lines: Array[DialogueLine])
 
 ## Os itens, pelo `id`, e quantos de cada, na mesma ordem.
 @export var item_ids: PackedStringArray = PackedStringArray()
@@ -69,14 +71,13 @@ func _on_interacted(by: Player) -> void:
 		_open_storage(by)
 		return
 	if is_empty():
-		SpeechBubble.say_on(by, empty_comment)
+		_remark(empty_comment)
 		return
 	if not is_instance_valid(item_field):
 		GameLog.error("itens", "%s: sem ItemField, os itens não saem." % name)
 		return
 	_use_once()
-	if not comment.is_empty():
-		SpeechBubble.say_on(by, comment)
+	_remark(comment)
 	for index: int in mini(item_ids.size(), counts.size()):
 		var item := ItemCatalog.find(StringName(item_ids[index]))
 		if item == null:
@@ -91,10 +92,9 @@ func _on_interacted(by: Player) -> void:
 
 # Na primeira vez, os itens iniciais entram no armazém e o protagonista comenta; depois,
 # só abre a tela.
-func _open_storage(by: Player) -> void:
+func _open_storage(_by: Player) -> void:
 	if not is_empty():
-		if not comment.is_empty():
-			SpeechBubble.say_on(by, comment)
+		_remark(comment)
 		var box := storage()
 		for index: int in mini(item_ids.size(), counts.size()):
 			var item := ItemCatalog.find(StringName(item_ids[index]))
@@ -107,6 +107,13 @@ func _open_storage(by: Player) -> void:
 		# Depois do estoque: quem acompanha o marco já vê os itens lá dentro.
 		_use_once()
 	storage_requested.emit(self)
+
+
+func _remark(text: String) -> void:
+	if text.is_empty():
+		return
+	var lines: Array[DialogueLine] = [DialogueLine.of(Player.SURVIVOR_NAME, text)]
+	remarked.emit(lines)
 
 
 func _use_once() -> void:

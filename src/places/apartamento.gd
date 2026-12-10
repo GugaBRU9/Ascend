@@ -3,10 +3,11 @@ extends GameLevel
 ## o objetivo, uma coisa de cada vez.
 ##
 ## A tela abre no escuro, com a data (um dia e meio antes da abertura a frio). No primeiro
-## segundo com controle, a dica de andar. O celular vibra do lado da cama: é o Caio,
-## lembrando da prova das 10h e dizendo que leva o café (o pote de casa está vazio). Na
-## sala, a TV fala sozinha do asteroide. O café da manhã é o pão da mesa, numa interação
-## só; a porta de saída fica trancada até ele comer e diz o que falta.
+## segundo com controle, a dica de andar. O celular do lado da cama tem uma mensagem do
+## Caio (o objetivo aponta para ele), lembrando da prova das 10h e dizendo que leva o café
+## (o pote de casa está vazio). Na sala, a TV fala sozinha do asteroide, numa conversa. O
+## café da manhã é o pão da mesa, numa interação só; a porta de saída fica trancada até ele
+## comer e diz o que falta.
 ##
 ## A cozinha (geladeira, armário, fogão e balcão) não ensina nada de manhã: "sem tempo pra
 ## cozinhar". Ela ensina o armazém e o crafting à tarde, quando há necessidade de verdade.
@@ -40,18 +41,14 @@ const DONE_MILESTONE: StringName = &"marco_cafe_tomado"
 ## O pão da mesa: devolve a vida que o item pão devolve ao ser comido.
 const BREAD_ID: StringName = &"pao"
 const BREAD_LINE: String = "Pão de ontem. Serve."
-## O celular vibra de tanto em tanto, até ser lido.
-const BUZZ_TEXT: String = "Bzzz."
-const BUZZ_SECONDS: float = 1.0
-const BUZZ_INTERVAL: float = 2.6
 const SHOWER_FADE: float = 0.4
 const SHOWER_DARK: float = 0.8
 const TV_TEXT: String = (
 	"...há 66 milhões de anos, um asteroide de cerca de dez quilômetros atingiu o que hoje"
 	+ " é o México, e em pouco tempo três quartos das espécies do planeta desapareceram..."
 )
-const TV_SECONDS: float = 6.0
-const TV_REPLY_DELAY: float = 3.5
+## O nome da TV na caixa de diálogo.
+const TV_NAME: String = "TV"
 const TV_REPLY: String = "Ainda bem que isso foi há 66 milhões de anos."
 
 var _reading: bool = false
@@ -74,8 +71,7 @@ func _start() -> void:
 		remove_piece(piece("Pao"))
 	_check_morning()
 	if not from_save:
-		await _play_opening()
-	_buzz()
+		_play_opening()
 
 
 ## O passo da manhã para quem leu o celular (`read`) e comeu (`ate`). Comer basta para
@@ -128,16 +124,6 @@ func _objective(step: Step) -> Objective:
 	return objective
 
 
-# O celular vibra do lado da cama até alguém ler. Para sozinho quando o lugar sai de cena
-# (a espera é filha da cena).
-func _buzz() -> void:
-	while not Story.state.has_flag(PHONE_FLAG):
-		var phone := piece("Celular") as Node2D
-		if phone != null and not _reading:
-			SpeechBubble.say_on(phone, BUZZ_TEXT, BUZZ_SECONDS)
-		await cutscene.wait(BUZZ_INTERVAL)
-
-
 # A mensagem do Caio: o motivo do dia (a prova) e o café que ele vai levar.
 func _on_phone(_by: Player) -> void:
 	if _reading:
@@ -149,19 +135,19 @@ func _on_phone(_by: Player) -> void:
 
 
 # O café da manhã: o pão da mesa, comido na hora, sem menu.
-func _on_bread(by: Player) -> void:
+func _on_bread(_by: Player) -> void:
 	if Story.state.has_flag(ATE_FLAG):
 		return
 	var bread := ItemCatalog.find(BREAD_ID)
 	if bread != null:
 		player.survivor.health.heal_slowly(bread.meal_heal)
 	remove_piece(piece("Pao"))
-	SpeechBubble.say_on(by, BREAD_LINE)
+	say([you(BREAD_LINE)])
 	Story.state.set_flag(ATE_FLAG)
 
 
 # A tela escurece por um instante e volta.
-func _on_shower(by: Player) -> void:
+func _on_shower(_by: Player) -> void:
 	if not cutscene.has_control():
 		return
 	cutscene.set_control(false)
@@ -169,13 +155,10 @@ func _on_shower(by: Player) -> void:
 	await cutscene.wait(SHOWER_DARK)
 	await cutscene.fade_in(SHOWER_FADE)
 	cutscene.set_control(true)
-	SpeechBubble.say_on(by, "Agora sim.")
+	say([you("Agora sim.")])
 
 
-# O documentário fala primeiro; o protagonista responde depois. Passar pela sala liga a
-# TV sozinha uma vez; depois, dá para ver de novo.
-func _on_tv(by: Player) -> void:
-	SpeechBubble.say_on(piece("TV") as Node2D, TV_TEXT, TV_SECONDS)
-	await cutscene.wait(TV_REPLY_DELAY)
-	if is_instance_valid(by):
-		SpeechBubble.say_on(by, TV_REPLY)
+# O documentário fala primeiro; o protagonista responde depois, na mesma conversa. Passar
+# pela sala liga a TV sozinha uma vez; depois, dá para ver de novo.
+func _on_tv(_by: Player) -> void:
+	say([line(TV_NAME, TV_TEXT), you(TV_REPLY)])

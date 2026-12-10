@@ -28,6 +28,8 @@ const CAR_MAN_FLAG: StringName = &"ajudou_homem_do_carro"
 const CAR_MAN_LEFT_FLAG: StringName = &"deixou_homem_do_carro"
 const TURNED_SEEN_FLAG: StringName = &"viu_rogerio_virado"
 const TURNED_DEAD_FLAG: StringName = &"rogerio_descansou"
+## A janela para bater no chefe, dita antes da luta (no meio dela, nada de conversa).
+const CRASH_TIP: String = "(Se ele investir e bater na parede, fica tonto. Aí é a hora.)"
 const CAIO: StringName = &"caio"
 const LIA: StringName = &"lia"
 const BOSS_PATH: String = "res://data/enemies/acougueiro.tres"
@@ -213,11 +215,9 @@ func _arrive() -> void:
 	Story.state.set_flag(MAIN_START)
 	Story.reach_milestone(ARRIVED_MILESTONE)
 	cutscene.show_title(ARRIVAL_TITLE, ARRIVAL_SUBTITLE)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "A gente precisa de comida. O mercado depois da praça.", 3.5)
 	await cutscene.wait(TITLE_TIME)
 	cutscene.clear_title()
+	say([from(CAIO, "A gente precisa de comida. O mercado depois da praça.")])
 
 
 # A pessoa da igreja e o mecânico mudam pelas escolhas do prólogo.
@@ -293,27 +293,29 @@ func _spawn_boss() -> void:
 	_pattern = BossPattern.new()
 	add_child(_pattern)
 	_pattern.bind(_boss, noise)
-	_pattern.roar_started.connect(_on_roar_started)
 	_pattern.roared.connect(_on_roared)
-	_pattern.enraged.connect(_on_enraged)
 	_pattern.crashed.connect(_on_crashed)
 	_boss.hit_taken.connect(_on_boss_hit, CONNECT_ONE_SHOT)
 
 
+# Na primeira entrada no mercado, antes do chefe, a Lia sente o cheiro: uma conversa, uma
+# vez só (o marco fica na história).
 func _on_market_entered(_by: Player) -> void:
+	var first := not Story.state.has_flag(MARKET_ENTERED)
 	Story.state.set_flag(MARKET_ENTERED)
-	var lia := party.member(LIA)
-	if lia != null and not Story.state.has_flag(BOSS_MILESTONE):
-		SpeechBubble.say_on(lia, "Esse cheiro. Vem do fundo.", 2.5)
+	if first and not Story.state.has_flag(BOSS_MILESTONE):
+		say([from(LIA, "Esse cheiro. Vem do fundo.")])
 
 
+# Na porta do açougue, o chefe aparece. Na primeira vez, uma conversa antes da luta: quem
+# ele era e a janela para bater (quando a investida acaba na parede).
 func _on_butcher_door(_by: Player) -> void:
 	if _boss == null or not is_instance_valid(_boss) or _boss.brain.is_dead():
 		return
+	var first := not Story.state.has_flag(BOSS_SEEN_FLAG)
 	_show_boss_bar()
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "É o seu Tonho. Do açougue.", 3.0)
+	if first:
+		say([from(CAIO, "É o seu Tonho. Do açougue."), you(CRASH_TIP)])
 
 
 func _on_boss_hit(_result: InfectedBrain.HitResult) -> void:
@@ -326,11 +328,6 @@ func _show_boss_bar() -> void:
 		hud.show_boss(_boss, BOSS_TITLE)
 
 
-func _on_roar_started() -> void:
-	if is_instance_valid(_boss):
-		SpeechBubble.say_on(_boss, "RRRAAAAAH!", 1.2)
-
-
 # O berro traz mais infectados pelas portas do açougue, até um limite vivo.
 func _on_roared(_at_m: Vector2, count: int) -> void:
 	camera.shake(player.combat.hurt_shake)
@@ -340,15 +337,10 @@ func _on_roared(_at_m: Vector2, count: int) -> void:
 		_callers.add(enemies.spawn(common_infected, ROAR_SPOTS[index % ROAR_SPOTS.size()]))
 
 
-func _on_enraged() -> void:
-	var lia := party.member(LIA)
-	if lia != null:
-		SpeechBubble.say_on(lia, "Ele tá ficando mais rápido!", 2.5)
-
-
+# A fase 2 e a batida na parede só aparecem na luta (a velocidade e o tremor), sem
+# conversa no meio dela.
 func _on_crashed() -> void:
 	camera.shake(player.combat.charged_shake)
-	SpeechBubble.say_on(player, "(Bateu na parede. Agora!)", 1.6)
 
 
 func _on_infected_died(infected: Infected) -> void:
@@ -356,7 +348,7 @@ func _on_infected_died(infected: Infected) -> void:
 		_boss_defeated()
 	elif infected == _turned:
 		Story.state.set_flag(TURNED_DEAD_FLAG)
-		SpeechBubble.say_on(player, "(Desculpa.)", 2.0)
+		say([you("(Desculpa.)")])
 
 
 func _boss_defeated() -> void:
@@ -367,9 +359,7 @@ func _boss_defeated() -> void:
 		_pattern.queue_free()
 	_pattern = null
 	_open_the_back()
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "...Linguiça todo sábado, cara.", 3.0)
+	say([from(CAIO, "...Linguiça todo sábado, cara.")])
 
 
 # Sem o chefe, o fundo do mercado vira ponto de descanso e a câmara fria abre.
@@ -387,11 +377,15 @@ func _on_cold_room(_by: Player) -> void:
 func _on_gas_station(_by: Player) -> void:
 	if not is_instance_valid(_turned) or _turned.brain.is_dead():
 		return
+	if Story.state.has_flag(TURNED_SEEN_FLAG):
+		return
 	Story.state.set_flag(TURNED_SEEN_FLAG)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Camisa azul. Aquele é...", 3.0)
-	SpeechBubble.say_on(player, "(O homem do carro. Eu segurei o braço do Caio.)", 3.5)
+	say(
+		[
+			from(CAIO, "Camisa azul. Aquele é..."),
+			you("(O homem do carro. Eu segurei o braço do Caio.)"),
+		]
+	)
 
 
 func _on_bell() -> void:

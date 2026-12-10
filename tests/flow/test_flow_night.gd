@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## A primeira noite, na cena 8, e a abertura da cena 9: a torneira que seca (a pia e a
 ## bacia viram água guardada), a cozinha guiada (a geladeira com comida, o fogão e guardar
 ## o que sobrou), o jantar como o primeiro descanso (salva e gasta água e comida), a
@@ -7,7 +7,7 @@ extends FlowCase
 
 const HOME: PackedScene = preload("res://src/places/apartamento_tarde.tscn")
 const HOME_SCRIPT: GDScript = preload("res://src/places/apartamento_tarde.gd")
-## A mancha: três falas de 3 s e as pausas, com folga.
+## A mancha: as pausas entre as duas conversas, com folga.
 const STAIN_FRAMES: int = 60 * 18
 ## O amanhecer: o escuro, o letreiro e a abertura da cena 9, com folga.
 const DAWN_FRAMES: int = 60 * 16
@@ -48,7 +48,7 @@ func test_the_kitchen_teaches_the_fridge_and_the_stove() -> void:
 	assert_true(Story.objective.has_target, "com a seta")
 	var fridge := level.piece("Armazem") as SupplyCache
 	var shelves := level.menus.storage
-	fridge.interact(level.player)
+	await use(level, fridge)
 	assert_true(shelves.is_open(), "a geladeira abre como armazém")
 	assert_true(shelves.tip_text().contains("["), "na primeira vez, a dica com os botões")
 	var box := fridge.storage()
@@ -64,7 +64,7 @@ func test_the_kitchen_teaches_the_fridge_and_the_stove() -> void:
 	await frames(2)
 	assert_eq(Story.objective.id, &"cozinha_cozinhar", "com os ovos na mão: o fogão")
 	var stove := level.piece("Fogao") as CraftStation
-	stove.interact(level.player)
+	await use(level, stove)
 	var crafting := level.menus.crafting
 	assert_true(crafting.is_open(), "o fogão de casa abre a tela de crafting")
 	assert_true(crafting.tip_text().contains("errar não gasta nada"), "errar não gasta, aqui")
@@ -76,7 +76,7 @@ func test_the_kitchen_teaches_the_fridge_and_the_stove() -> void:
 	await frames(2)
 	assert_true(Story.state.has_flag(&"cozinhou_no_fogao"), "cozinhar é um passo")
 	assert_eq(Story.objective.id, &"cozinha_guardar", "depois: guardar o que sobrou")
-	fridge.interact(level.player)
+	await use(level, fridge)
 	var backpack := level.player.survivor.backpack
 	assert_true(shelves.store(_slot_of(backpack, &"ovo_frito_manteiga")) > 0, "guarda o prato")
 	shelves.close_menu()
@@ -164,10 +164,12 @@ func test_the_talk_the_stain_and_the_dawn() -> void:
 	assert_true(Story.state.has_flag(&"conversa_da_noite"), "a conversa acabou")
 	assert_eq(level.stage(), HOME_SCRIPT.Stage.NIGHT, "é noite")
 	assert_eq(Story.objective.id, &"lavar_os_bracos", "o objetivo é lavar os braços")
-	sit.interact(level.player)
+	var refused := await use(level, sit)
+	assert_eq(refused, PackedStringArray(["Você: Antes, lavar esse braço."]), "antes, o braço")
 	assert_false(Story.state.has_flag(&"marco_amanhecer"), "antes da mancha, a noite não passa")
 	(level.piece("PiaDoBanheiro") as Interactable).interact(level.player)
-	await frames(STAIN_FRAMES)
+	var stain := await play(level, STAIN_FRAMES)
+	assert_true(stain.has("Você: (Abaixa a manga.)"), "a mancha é lida em conversas")
 	assert_true(Story.state.has_flag(&"mancha_no_braco"), "a mancha no antebraço")
 	assert_eq(Story.objective.id, &"passar_a_noite", "o objetivo é passar a noite")
 	assert_eq(
@@ -176,7 +178,7 @@ func test_the_talk_the_stain_and_the_dawn() -> void:
 		"as batidas não deixam dormir"
 	)
 	sit.interact(level.player)
-	await frames(DAWN_FRAMES)
+	await play(level, DAWN_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_amanhecer"), "amanhece")
 	assert_eq(level.stage(), HOME_SCRIPT.Stage.MORNING, "é a manhã do dia 1")
 	assert_true(level.cutscene.has_control(), "o controle volta")

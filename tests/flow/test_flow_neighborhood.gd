@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## O bairro aberto, depois do prólogo: a missão da comida com o Açougueiro (RF07.4), as três
 ## missões secundárias (RF03.4), quem volta mudado pelas escolhas do prólogo (RF13) e as
 ## abas Mapa e Diário.
@@ -88,7 +88,7 @@ func test_the_insulin_reaches_the_church() -> void:
 	await finish_dialogue(level, 0)
 	assert_true(Story.state.has_flag(&"missao_insulina"), "aceitar começa a missão")
 	assert_true(Story.state.has_met(&"cida"), "e ela entra no Diário")
-	(level.piece("Geladeira") as SupplyCache).interact(level.player)
+	await use(level, level.piece("Geladeira") as SupplyCache)
 	assert_true(level.menus.storage.is_open(), "a geladeira das vacinas é um armazém")
 	assert_false(Story.state.has_flag(&"insulina_achada"), "abrir não é achar: está lá dentro")
 	level.menus.storage.take_all()
@@ -117,7 +117,7 @@ func test_an_old_save_with_the_insulin_found_gets_no_second_one() -> void:
 	await frames(2)
 	assert_true(Story.state.has_flag(&"posto_geladeira_aberta"), "o estoque conta como aberto")
 	var fridge := level.piece("Geladeira") as SupplyCache
-	fridge.interact(level.player)
+	await use(level, fridge)
 	assert_eq(fridge.storage().count_of(&"insulina"), 0, "sem insulina repetida")
 	level.menus.storage.close_menu()
 
@@ -156,7 +156,7 @@ func test_the_battery_lets_marcao_drive_away() -> void:
 	await frames(2)
 	await finish_dialogue(level, 0)
 	assert_true(Story.state.has_flag(&"missao_bateria"), "ele pede a bateria")
-	(level.piece("Bateria") as SupplyCache).interact(level.player)
+	await use(level, level.piece("Bateria") as SupplyCache)
 	assert_false(Story.state.has_flag(&"bateria_achada"), "ainda no estoque da loja")
 	level.menus.storage.take_all()
 	level.menus.storage.close_menu()
@@ -186,13 +186,15 @@ func test_the_butcher_guards_the_cold_room() -> void:
 	assert_false((level.piece("FundoDoMercado") as RestPoint).enabled, "nem o descanso")
 	boss.take_damage(10000.0)
 	await frames(2)
+	var talk := await play(level, 2)
+	assert_true(talk.size() >= 2, "o seu Tonho e a vitória são conversas, que o jogo espera")
 	assert_true(Story.state.has_flag(&"marco_acougueiro"), "derrotá-lo é um marco")
 	assert_true(level.boss() == null, "o chefe sai de cena")
 	assert_true(cold_room.enabled, "a câmara fria abre")
 	assert_true((level.piece("FundoDoMercado") as RestPoint).enabled, "e o fundo vira descanso")
 	assert_eq(Story.objective.id, &"pegar_a_comida", "o objetivo é a comida")
 	var experience := _experience(level)
-	cold_room.interact(level.player)
+	await use(level, cold_room)
 	level.menus.storage.take_all()
 	level.menus.storage.close_menu()
 	await frames(2)

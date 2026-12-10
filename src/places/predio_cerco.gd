@@ -16,10 +16,4 @@ func _start() -> void:
 	if Story.state.has_flag(ARRIVED_MILESTONE):
 		return
 	Story.reach_milestone(ARRIVED_MILESTONE)
-	SpeechBubble.say_on(
-		piece("Porta202") as Node2D, "(Um barulho úmido, de alguma coisa comendo.)", 3.0
-	)
-	var lia := party.member(LIA)
-	if lia != null:
-		await cutscene.wait(2.0)
-		SpeechBubble.say_on(lia, "Não para. Sobe.", 2.4)
+	say([line("", "(Um barulho úmido, de alguma coisa comendo.)"), from(LIA, "Não para. Sobe.")])

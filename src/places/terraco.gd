@@ -124,16 +124,11 @@ func _arrive() -> void:
 	await cutscene.wait(1.8)
 	cutscene.clear_title()
 	await cutscene.fade_in(0.8)
-	var door := piece("PortaDeFerro") as Node2D
-	var caio := party.member(CAIO)
-	SpeechBubble.say_on(caio if caio != null else player, "(Trava a porta com um cano.)", 2.0)
-	await cutscene.wait(1.6)
+	await say([from(CAIO, "(Trava a porta com um cano.)", true)])
 	for _knock: int in 2:
-		SpeechBubble.say_on(door, "TUM.", 0.9)
 		camera.shake(DEBRIS_SHAKE * 0.7)
 		await cutscene.wait(1.0)
-	SpeechBubble.say_on(player, "(A porta treme. E aguenta.)", 2.4)
-	await cutscene.wait(1.8)
+	await say([line("", "(TUM. TUM.)"), you("(A porta treme. E aguenta.)")])
 	cutscene.set_control(true)
 
 
@@ -196,18 +191,23 @@ func _nightfall() -> void:
 	cutscene.set_control(false)
 	await cutscene.wait(2.0)
 	create_tween().tween_property(piece("Ceu") as CanvasModulate, "color", NIGHT_LIGHT, 4.0)
-	for line: String in NIGHT_LINES:
-		SpeechBubble.say_on(player, line, 3.0)
-		await cutscene.wait(3.0)
-	SpeechBubble.say_on(
-		player, "O mundo acabou. E a gente vai ter que sobreviver ao que sobrou dele.", 4.0
-	)
 	await cutscene.wait(4.0)
+	var night := _lines_of_you(NIGHT_LINES)
+	night.append(you("O mundo acabou. E a gente vai ter que sobreviver ao que sobrou dele."))
+	await say(night)
 	await cutscene.fade_out(0.8)
 	Story.reach_milestone(NIGHT_MILESTONE)
 	_nightfall_done()
 	await cutscene.fade_in(0.8)
 	cutscene.set_control(true)
+
+
+# Falas do protagonista, uma por texto, na ordem.
+func _lines_of_you(texts: Array[String]) -> Array[DialogueLine]:
+	var lines: Array[DialogueLine] = []
+	for text: String in texts:
+		lines.append(you(text))
+	return lines
 
 
 # O Caio e a Lia dormem atrás da caixa d'água; só sobra o braço.
@@ -241,9 +241,7 @@ func _on_arm(_by: Player) -> void:
 		return
 	_arm_seen = true
 	cutscene.set_control(false)
-	for line: String in ARM_LINES:
-		SpeechBubble.say_on(player, line, 3.2)
-		await cutscene.wait(3.2)
+	await say(_lines_of_you(ARM_LINES))
 	cutscene.set_control(true)
 	Story.state.set_flag(END_FLAG)
 	awaken()
@@ -274,7 +272,7 @@ func _resume_after_the_arm() -> void:
 # de extrair.
 func _start_extraction() -> void:
 	(piece("Braco") as Interactable).enabled = false
-	SpeechBubble.say_on(player, PULL_LINE, 3.0)
+	say([you(PULL_LINE)])
 	Story.set_objective(
 		Objective.new(EXTRACT, "Extraia o que a mancha sente no corpo.").at(BODY_SPOT)
 	)
@@ -295,9 +293,7 @@ func _on_collected(item: ItemData, _count: int) -> void:
 func _extracted() -> void:
 	Story.reach_milestone(FRAGMENT_MILESTONE)
 	cutscene.set_control(false)
-	for line: String in EXTRACT_LINES:
-		SpeechBubble.say_on(player, line, 3.0)
-		await cutscene.wait(3.0)
+	await say(_lines_of_you(EXTRACT_LINES))
 	_leave_the_roof()
 
 
@@ -309,15 +305,11 @@ func _leave_the_roof() -> void:
 	_leaving = true
 	cutscene.set_control(false)
 	await cutscene.wait(1.0)
-	var door := piece("PortaDeFerro") as Node2D
-	for line: String in EXIT_LINES:
-		SpeechBubble.say_on(door, line, 3.0)
-		await cutscene.wait(3.0)
-	var lia := party.member(LIA)
-	SpeechBubble.say_on(
-		lia if lia != null else player, "Agora. Pela escada de incêndio, pro prédio do lado.", 3.0
-	)
-	await cutscene.wait(3.0)
+	var leaving: Array[DialogueLine] = []
+	for text: String in EXIT_LINES:
+		leaving.append(line("", text))
+	leaving.append(from(LIA, "Agora. Pela escada de incêndio, pro prédio do lado.", true))
+	await say(leaving)
 	await cutscene.fade_out(1.2)
 	cutscene.show_title("Fim do prólogo.")
 	await cutscene.wait(3.0)

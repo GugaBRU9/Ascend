@@ -1,7 +1,7 @@
 extends GameLevel
 ## Cena 3, parte 1: a chegada ao instituto, às 9h40. Na porta, o Caio espera com dois cafés:
 ## a conversa tem escolha e, no fim dela, ele entra no grupo e passa a guiar até a sala de
-## prova, no segundo andar. Se o protagonista se afastar do caminho, ele chama.
+## prova, no segundo andar. A seta do objetivo mostra o caminho; ele não fica chamando.
 
 const TITLE: String = "Dia 0, 9h40"
 const TITLE_SECONDS: float = 1.6
@@ -12,11 +12,8 @@ const CAIO_MILESTONE: StringName = &"marco_caio_no_grupo"
 ## O marco posto pelo diálogo da porta; também libera a escada.
 const TALKED_FLAG: StringName = &"caio_cafe"
 const CAIO: StringName = &"caio"
-const WANDER_LINE: String = "A sala é pro outro lado, cara."
 ## Onde o Caio espera, ao pé da escada, em metros.
 const GUIDE_SPOT := Vector2(24.0, 6.0)
-
-var _guide_call: GuideCall
 
 
 ## O Caio da porta, enquanto ele ainda não entrou no grupo (o companheiro também se chama
@@ -44,11 +41,6 @@ func _start() -> void:
 	)
 	Story.reach_milestone(ARRIVED_MILESTONE)
 	_play_opening()
-
-
-## O aviso de quem se afasta do caminho, enquanto o Caio guia.
-func guide_call() -> GuideCall:
-	return _guide_call
 
 
 func _play_opening() -> void:
@@ -91,8 +83,5 @@ func _remove_door_caio() -> void:
 
 func _start_guiding() -> void:
 	var caio := party.member(CAIO)
-	if caio == null or _guide_call != null:
-		return
-	caio.guide_to(GUIDE_SPOT)
-	_guide_call = GuideCall.new(caio, player, WANDER_LINE)
-	add_child(_guide_call)
+	if caio != null:
+		caio.guide_to(GUIDE_SPOT)

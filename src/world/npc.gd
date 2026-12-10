@@ -3,12 +3,15 @@ class_name Npc
 extends Node2D
 ## Uma pessoa (ou um bicho) do cenário que não luta nem segue o grupo: a Dona Zélia, o
 ## professor, a senhora do ponto (RF13). Interagir abre o diálogo dela; sem diálogo, o
-## protagonista (ou ela mesma, com `speaks_comment`) diz `comment` num balão.
+## protagonista (ou ela mesma, com `speaks_comment`) diz `comment` numa conversa, que a
+## cena abre (`remarked`).
 ##
-## A aparência é provisória (RV01): um círculo com a inicial. Para uma fala solta, sem
-## pausar o jogo, o roteiro usa `say`.
+## A aparência é provisória (RV01): um círculo com a inicial. Ela não fala sozinha: toda
+## fala é uma conversa que para o jogo, aberta pelo roteiro do lugar.
 
 signal talked(by: Player)
+## Pedido de conversa com o comentário de quem interagiu; quem atende é o `GameLevel`.
+signal remarked(lines: Array[DialogueLine])
 
 const RADIUS_M: float = 0.38
 ## Velocidade de quem anda pelo roteiro, em m/s.
@@ -24,7 +27,7 @@ const FONT_SIZE: int = 13
 	set(value):
 		color = value
 		queue_redraw()
-## O diálogo de `data/dialogues` que abre ao falar (sem a extensão). Vazio: só o balão.
+## O diálogo de `data/dialogues` que abre ao falar (sem a extensão). Vazio: só o comentário.
 @export var dialogue: String = ""
 @export_multiline var comment: String = ""
 ## Ligado, quem diz `comment` é a própria pessoa, e não o protagonista.
@@ -61,11 +64,6 @@ func set_talkable(value: bool) -> void:
 	talkable = value
 	if _interactable != null:
 		_interactable.enabled = value
-
-
-## Uma fala solta num balão, sem pausar o jogo.
-func say(text: String) -> SpeechBubble:
-	return SpeechBubble.say_on(self, text)
 
 
 func position_m() -> Vector2:
@@ -135,7 +133,8 @@ func _draw() -> void:
 
 
 func _on_interacted(by: Player) -> void:
-	if dialogue.is_empty():
-		if not comment.is_empty():
-			SpeechBubble.say_on(self if speaks_comment else by, comment)
+	if dialogue.is_empty() and not comment.is_empty():
+		var who := display_name if speaks_comment else Player.SURVIVOR_NAME
+		var lines: Array[DialogueLine] = [DialogueLine.of(who, comment)]
+		remarked.emit(lines)
 	talked.emit(by)

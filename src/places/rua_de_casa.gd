@@ -13,15 +13,14 @@ const BUS_DELAY: float = 2.5
 const BUS_DRIVE_TIME: float = 3.0
 ## Onde o ônibus para, em metros (o centro dele).
 const BUS_STOP_X_M: float = 22.0
-## O primeiro sinal: a conversa do ponto sobre o brilho da madrugada, com a espera antes de
-## cada fala, em segundos.
+## O primeiro sinal: a conversa do ponto sobre o brilho da madrugada, quem fala cada fala
+## e a espera antes dela, em segundos.
 const SKY_LINES: Array[String] = [
 	"Viu o clarão no céu, de madrugada? Parecia dia.",
 	"(Tira um fone.) Vi no grupo. Disseram que é meteoro. Que passa longe.",
 ]
 const SKY_SPEAKERS: Array[String] = ["Senhora", "Garoto"]
-const SKY_DELAYS: Array[float] = [0.4, 2.6]
-const SKY_SECONDS: float = 3.4
+const SKY_DELAY: float = 0.4
 
 var _bus: Node2D
 var _board: Interactable
@@ -54,24 +53,26 @@ func _on_stop_reached(_by: Player) -> void:
 	if _bus_called:
 		return
 	_bus_called = true
-	_talk_about_the_sky()
+	await _talk_about_the_sky()
 	await cutscene.wait(BUS_DELAY)
 	var drive := create_tween().set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
 	drive.tween_property(_bus, "position:x", BUS_STOP_X_M * GameConfig.PX_PER_M, BUS_DRIVE_TIME)
 	await drive.finished
 	_board.enabled = true
-	Notices.post("O ônibus chegou, lotado.")
+	say([line("", "(O ônibus chega, lotado.)")])
 	var target := _board.global_position / GameConfig.PX_PER_M
 	Story.set_objective(Objective.new(BOARD, "Embarque no ônibus.").at(target))
 
 
 # A senhora puxa o assunto do brilho no céu; o garoto tira o fone para responder.
 func _talk_about_the_sky() -> void:
+	await cutscene.wait(SKY_DELAY)
+	var talk_lines: Array[DialogueLine] = []
 	for index: int in SKY_LINES.size():
-		await cutscene.wait(SKY_DELAYS[index])
 		var speaker := piece(SKY_SPEAKERS[index]) as Npc
 		if speaker != null:
-			SpeechBubble.say_on(speaker, SKY_LINES[index], SKY_SECONDS)
+			talk_lines.append(line(speaker.display_name, SKY_LINES[index]))
+	await say(talk_lines)
 
 
 func _on_board(_by: Player) -> void:

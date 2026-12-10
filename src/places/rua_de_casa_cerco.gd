@@ -19,14 +19,13 @@ const FLOW_INTERVAL: float = 1.3
 const FLOW_MAX: int = 14
 ## Os que já estão na rua quando o grupo chega.
 const FIRST_WAVE: int = 6
-## A respiração molhada, ouvida a esta distância de um deles.
-const BREATH_RADIUS_M: float = 3.5
+## A respiração molhada deles, dita na conversa da chegada (no meio do fluxo, nada de
+## conversa).
 const BREATH_LINE: String = "(Um som molhado, como alguém respirando por um pano encharcado.)"
 
 var _flow: InfectedGroup = InfectedGroup.new()
 var _flow_timer: Timer
 var _rng := RandomNumberGenerator.new()
-var _heard_breath: bool = false
 
 
 func _setup() -> void:
@@ -55,9 +54,11 @@ func _start() -> void:
 	if Story.state.has_flag(ARRIVED_MILESTONE):
 		return
 	Story.reach_milestone(ARRIVED_MILESTONE)
-	var caio := party.member(CAIO)
-	SpeechBubble.say_on(
-		caio if caio != null else player, "Os tiros. Tão indo todos pra lá. Encosta no muro.", 3.5
+	say(
+		[
+			from(CAIO, "Os tiros. Tão indo todos pra lá. Encosta no muro.", true),
+			you(BREATH_LINE),
+		]
 	)
 	Notices.post(InputPrompts.hint(InputScheme.CROUCH, "agachar", InputDevice.is_gamepad()))
 
@@ -74,21 +75,8 @@ func _on_flow_tick() -> void:
 			enemies.release(infected)
 	if _flow.alive() < FLOW_MAX:
 		_spawn_runner(FLOW_START_X)
-	_listen()
 
 
 func _spawn_runner(x: float) -> void:
 	var spot := Vector2(x, _rng.randf_range(FLOW_LANE_TOP, FLOW_LANE_BOTTOM))
 	_flow.add(enemies.spawn(common_infected, spot))
-
-
-# A primeira vez que um passa perto, o protagonista ouve a respiração deles.
-func _listen() -> void:
-	if _heard_breath:
-		return
-	var found: Array[Infected] = []
-	enemies.infected_near(player.position_m(), BREATH_RADIUS_M, found)
-	if found.is_empty():
-		return
-	_heard_breath = true
-	SpeechBubble.say_on(player, BREATH_LINE, 3.5)

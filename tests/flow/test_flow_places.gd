@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## Os lugares das cenas 0 a 2 do prólogo, montados como no jogo: a abertura a frio, a
 ## abertura no escuro com a dica de andar, o celular e o pão que liberam a porta, a cozinha
 ## sem menus de manhã, a troca de lugar que leva o grupo como está, a conversa obrigatória
@@ -35,7 +35,8 @@ func test_the_cold_open_plays_without_control_and_never_saves() -> void:
 	assert_false(Story.state.has_flag(&"grupo_caio"), "sem entrar na história da partida")
 	assert_false(Story.state.has_flag(&"grupo_lia"), "nenhum dos dois")
 	assert_false(Session.store.has(0), "a abertura a frio não salva")
-	await frames(COLD_OPEN_FRAMES)
+	var talk := await play(level, COLD_OPEN_FRAMES)
+	assert_true(talk.size() >= 4, "as batidas e as falas são uma conversa, lida até o fim")
 	assert_true(level.is_done(), "ela acaba sozinha")
 	assert_false(Session.store.has(0), "nem no fim")
 	assert_true(Session.peek_pending() == null, "e não deixa save pendente")
@@ -121,6 +122,8 @@ func test_the_phone_then_the_bread_unlock_the_door() -> void:
 	assert_true(Story.objective.has_target, "com a seta até o pão")
 	door.interact(level.player)
 	assert_false(door.is_open(), "trancada, interagir só faz comentar")
+	var said := await read_dialogue(level)
+	assert_true(said.size() == 1 and said[0].contains("pão na mesa"), "na caixa de diálogo")
 	level.player.survivor.health.damage(30.0)
 	var hurt := level.player.survivor.health.current
 	(level.piece("Pao") as Interactable).interact(level.player)
@@ -129,6 +132,7 @@ func test_the_phone_then_the_bread_unlock_the_door() -> void:
 	assert_almost(
 		level.player.survivor.health.digesting(), bread.meal_heal, "o pão começa a curar", 0.01
 	)
+	assert_eq(await read_dialogue(level), PackedStringArray(["Você: Pão de ontem. Serve."]), "pão")
 	await frames(roundi(HealthModel.DIGEST_SECONDS * 60.0) + 10)
 	assert_almost(
 		level.player.survivor.health.current, hurt + bread.meal_heal, "o pão cura aos poucos", 0.01
@@ -171,13 +175,26 @@ func test_the_morning_kitchen_has_no_menus() -> void:
 
 func test_passing_through_the_living_room_turns_the_tv_on() -> void:
 	var level := open_level(APARTMENT)
-	await frames(1)
+	await play(level, OPENING_FRAMES)
 	var zone := level.piece("PassouPelaSala") as TriggerZone
 	assert_true(zone.armed, "a TV está no caminho obrigatório")
-	zone.entered.emit(level.player)
-	await frames(2)
-	var tv := level.piece("TV") as Node2D
-	assert_true(_has_bubble(tv), "passar pela sala liga a TV do asteroide")
+	_place_player(level, position_m(zone))
+	await frames(3)
+	assert_true(level.dialogue_box.is_open(), "passar pela sala liga a TV, numa conversa")
+	assert_eq(level.dialogue_box.speaker_text(), "TV", "quem fala primeiro é a TV")
+	var lines := await read_dialogue(level)
+	assert_true(lines[0].contains("asteroide"), "o documentário do asteroide")
+	assert_true(lines[lines.size() - 1].begins_with("Você:"), "e o protagonista responde")
+	_place_player(level, BEDSIDE_M)
+	await frames(3)
+	_place_player(level, position_m(zone))
+	await frames(3)
+	assert_false(level.dialogue_box.is_open(), "passar de novo não repete a TV")
+
+
+func _place_player(level: GameLevel, spot_m: Vector2) -> void:
+	level.player.global_position = spot_m * GameConfig.PX_PER_M
+	level.player.reset_physics_interpolation()
 
 
 func test_the_fridge_is_a_storage_to_take_and_put_back() -> void:
@@ -188,7 +205,7 @@ func test_the_fridge_is_a_storage_to_take_and_put_back() -> void:
 	var backpack := level.player.survivor.backpack
 	backpack.add(ItemCatalog.find(&"leite"), 1)
 	backpack.add(ItemCatalog.find(&"ovo"), 2)
-	fridge.interact(level.player)
+	await use(level, fridge)
 	assert_true(menu.is_open(), "abrir a geladeira mostra a tela do armazém")
 	assert_eq(menu.title_text(), "Geladeira", "com o nome dela")
 	assert_eq(fridge.storage().count_of(&"ovo"), 3, "de tarde, ela tem a comida de casa")
@@ -211,7 +228,7 @@ func test_the_fridge_is_a_storage_to_take_and_put_back() -> void:
 	var again := open_level(AFTERNOON_HOME)
 	await frames(1)
 	var same_fridge := again.get_node("Moveis/Geladeira/Armazem") as SupplyCache
-	same_fridge.interact(again.player)
+	await use(again, same_fridge)
 	assert_eq(same_fridge.storage().count_of(&"leite"), 2, "o leite continua guardado")
 	assert_eq(same_fridge.storage().count_of(&"ovo"), 0, "sem estoque novo")
 	again.menus.storage.close_menu()
@@ -224,7 +241,7 @@ func test_the_storage_screen_moves_stacks_with_the_controls() -> void:
 	cupboard.enabled = true
 	var menu := level.menus.storage
 	var backpack := level.player.survivor.backpack
-	cupboard.interact(level.player)
+	await use(level, cupboard)
 	assert_eq(menu.title_text(), "Armário", "o armário também é um armazém")
 	var list := menu.list()
 	assert_eq(list.selected_id(), StorageMenu.TAKE_ALL, "abre em Pegar tudo")
@@ -258,16 +275,6 @@ func _slot_with_water(box: Backpack, item_id: StringName, water: int) -> int:
 		if stack != null and stack.item.id == item_id and stack.water_left == water:
 			return slot
 	return -1
-
-
-# Diz se `node` tem um balão de fala filho (uma fala na tela).
-func _has_bubble(node: Node) -> bool:
-	if node == null:
-		return false
-	for child: Node in node.get_children():
-		if child is SpeechBubble:
-			return true
-	return false
 
 
 func _listen_to_notices() -> void:
@@ -337,9 +344,10 @@ func test_the_stop_talks_about_the_glow_in_the_sky() -> void:
 	var street := open_level(STREET)
 	await frames(1)
 	(street.piece("PontoDeOnibus") as TriggerZone).entered.emit(street.player)
-	await frames(SKY_FRAMES)
-	assert_true(_has_bubble(street.piece("Senhora")), "a senhora fala do clarão")
-	assert_true(_has_bubble(street.piece("Garoto")), "o garoto responde")
+	var lines := await play(street, SKY_FRAMES)
+	assert_true(lines.size() >= 2, "a conversa do ponto aparece na caixa")
+	assert_true(lines[0].begins_with("Senhora: Viu o clarão"), "a senhora fala do clarão")
+	assert_true(lines[1].begins_with("Garoto:"), "o garoto responde")
 
 
 func test_dona_zelia_talks_once_with_two_answers() -> void:
@@ -379,7 +387,8 @@ func test_the_bus_comes_to_the_stop_and_takes_the_group_to_campus() -> void:
 	street.player.global_position = Vector2(22.0, 3.2) * GameConfig.PX_PER_M
 	street.player.reset_physics_interpolation()
 	await frames(3)
-	await frames(int((2.5 + 3.0) * 60.0) + 10)
+	var talk := await play(street, int((street.SKY_DELAY + 2.5 + 3.0) * 60.0) + 10)
+	assert_true(talk.has("(O ônibus chega, lotado.)"), "o ônibus chega, numa narração")
 	var bus := street.piece("Onibus") as Node2D
 	assert_almost(bus.position.x / GameConfig.PX_PER_M, 22.0, "o ônibus para no ponto", 0.05)
 	assert_true(board.enabled, "e dá para embarcar")

@@ -4,6 +4,11 @@ extends Interactable
 ## pode acabar (`water_left`); negativa, nunca acaba.
 
 signal ran_dry
+## Pedido de conversa com o comentário do protagonista; quem atende é o `GameLevel`.
+signal remarked(lines: Array[DialogueLine])
+
+## O que o protagonista diz ao tentar encher numa torneira seca.
+const DRY_COMMENT: String = "Secou."
 
 ## Porções de água que a torneira ainda dá. Negativo: sem fim.
 @export var water_left: int = -1
@@ -35,9 +40,10 @@ func take(amount: int) -> int:
 	return taken
 
 
-func _on_interacted(by: Player) -> void:
+func _on_interacted(_by: Player) -> void:
 	if is_dry():
-		SpeechBubble.say_on(by, "Secou.")
+		var lines: Array[DialogueLine] = [DialogueLine.of(Player.SURVIVOR_NAME, DRY_COMMENT)]
+		remarked.emit(lines)
 		return
 	if party == null:
 		GameLog.error("agua", "%s: sem grupo, nada para encher." % name)

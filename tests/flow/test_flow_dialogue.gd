@@ -1,7 +1,9 @@
 extends FlowCase
 ## Fluxo da etapa 4, diálogos: falar com um companheiro abre a caixa e pausa o jogo; as
-## escolhas ficam registradas e mudam a confiança; examinar um objeto mostra balões sem
-## pausar (RF14.1 a RF14.4, CP03 e CP05), com entrada simulada e física real.
+## escolhas ficam registradas e mudam a confiança; examinar um objeto abre uma conversa com
+## o comentário dele (e o do companheiro por perto); as falas do roteiro esperam a vez numa
+## fila e o roteiro só segue depois delas (RF14.1 a RF14.4, CP03 e CP05), com entrada
+## simulada e física real.
 
 const START := Vector2(10.0, 10.0)
 
@@ -112,22 +114,112 @@ func test_high_trust_offers_a_fourth_choice() -> void:
 	assert_true(_box.choice_texts()[2].begins_with("Tu decide"), "a opção que depende da confiança")
 
 
-func test_examining_shows_comments_without_pausing() -> void:
+func test_examining_opens_a_conversation_with_both_comments() -> void:
+	var queue := _spawn_queue()
 	var board := _spawn_board(START + Vector2(-0.6, 0.0))
+	board.remarked.connect(func(lines: Array[DialogueLine]) -> void: _say(queue, lines))
 	var examined: Array[int] = [0]
 	board.examined.connect(func(_by: Player) -> void: examined[0] += 1)
 	await frames(8)
 	await tap(InputScheme.INTERACT)
 	assert_eq(examined[0], 1, "Interagir examina o objeto mais próximo (RF14.2)")
-	assert_false(tree.paused, "sem pausar o jogo")
-	assert_false(_box.is_open(), "e sem abrir a caixa de diálogo")
-	assert_eq(_bubble_text(_player), "Um quadro de avisos.", "o protagonista comenta num balão")
-	assert_eq(_bubble_text(_caio), "", "o companheiro espera a vez")
-	await frames(100)
-	assert_eq(_bubble_text(_caio), "Ninguém vem buscar.", "e comenta em seguida (CP03)")
-	assert_eq(_bubble_text(_player), "", "o balão do protagonista dá a vez ao do companheiro")
-	await frames(200)
-	assert_eq(_bubble_text(_caio), "", "e o balão some sozinho depois de 3 s")
+	assert_true(_box.is_open(), "o comentário abre a caixa de diálogo")
+	assert_true(tree.paused, "e o jogo para")
+	assert_eq(_box.speaker_text(), Player.SURVIVOR_NAME, "quem fala é o protagonista")
+	assert_eq(_box.line_text(), "Um quadro de avisos.", "com o comentário dele")
+	await frames(10)
+	assert_eq(_box.line_text(), "Um quadro de avisos.", "o aperto que abriu não pula a fala")
+	await _confirm(InputScheme.INTERACT)
+	assert_eq(_box.speaker_text(), "Caio", "o companheiro comenta em seguida (CP03)")
+	assert_eq(_box.line_text(), "Ninguém vem buscar.", "na mesma conversa")
+	await _confirm(InputScheme.INTERACT)
+	await frames(2)
+	assert_false(_box.is_open(), "e a conversa fecha")
+	assert_false(tree.paused, "devolvendo o jogo")
+
+
+func test_a_far_companion_does_not_comment() -> void:
+	var board := _spawn_board(START + Vector2(-0.6, 0.0))
+	_caio.global_position = (START + Vector2(20.0, 0.0)) * GameConfig.PX_PER_M
+	var lines := board.remark_lines()
+	assert_eq(lines.size(), 1, "de longe, o companheiro não viu: só o protagonista comenta")
+	_caio.global_position = (START + Vector2(1.0, 0.0)) * GameConfig.PX_PER_M
+	_caio.take_hit(enemy_hit(999.0))
+	assert_eq(board.remark_lines().size(), 1, "caído, ele também não comenta")
+
+
+func test_the_script_waits_for_the_conversation() -> void:
+	var queue := _spawn_queue()
+	var steps := PackedStringArray()
+	var scene := func() -> void:
+		steps.append("antes")
+		await _say(queue, [DialogueLine.of("Caio", "Primeira."), DialogueLine.of("", "(Fim.)")])
+		steps.append("depois")
+	scene.call()
+	assert_true(_box.is_open(), "a fala do roteiro abre a caixa na hora")
+	assert_true(tree.paused, "e o jogo para")
+	assert_eq(steps, PackedStringArray(["antes"]), "o roteiro espera a conversa")
+	await frames(60)
+	assert_eq(steps, PackedStringArray(["antes"]), "mesmo depois de um segundo, parado")
+	assert_eq(_box.line_text(), "Primeira.", "a primeira fala não é pulada sem aperto")
+	await _confirm(InputScheme.INTERACT)
+	assert_eq(_box.speaker_text(), "", "a narração não tem nome em cima")
+	await _confirm(InputScheme.INTERACT)
+	await frames(2)
+	assert_false(_box.is_open(), "a conversa termina")
+	assert_eq(steps, PackedStringArray(["antes", "depois"]), "e só então o roteiro segue")
+	assert_false(tree.paused, "com o jogo de volta")
+
+
+func test_a_second_conversation_waits_its_turn() -> void:
+	var queue := _spawn_queue()
+	var ended := PackedStringArray()
+	queue.finished.connect(func(id: StringName) -> void: ended.append(String(id)))
+	_say(queue, [DialogueLine.of("Caio", "Primeira.")], &"um")
+	_say(queue, [DialogueLine.of("Lia", "Segunda.")], &"dois")
+	assert_eq(queue.pending_count(), 1, "com a caixa ocupada, a segunda espera na fila")
+	assert_eq(_box.line_text(), "Primeira.", "a primeira continua na tela")
+	await frames(2)
+	await _confirm(InputScheme.INTERACT)
+	assert_true(_box.is_open(), "quando a primeira fecha, a segunda abre")
+	assert_eq(_box.line_text(), "Segunda.", "sem se perder")
+	assert_eq(ended, PackedStringArray(["um"]), "a primeira terminou")
+	await frames(5)
+	assert_eq(_box.line_text(), "Segunda.", "o aperto que fechou a primeira não pula a segunda")
+	await _confirm(InputScheme.INTERACT)
+	await frames(2)
+	assert_false(_box.is_open(), "a fila esvazia")
+	assert_eq(ended, PackedStringArray(["um", "dois"]), "na ordem")
+	assert_false(queue.is_busy(), "e fica livre")
+
+
+func test_an_empty_conversation_never_holds_the_script() -> void:
+	var queue := _spawn_queue()
+	var empty: Array[DialogueLine] = [null]
+	var ended: Array[int] = [0]
+	_say(queue, empty).connect(func(_id: StringName) -> void: ended[0] += 1)
+	assert_false(_box.is_open(), "sem falas, a caixa não abre")
+	assert_false(tree.paused, "nem o jogo para")
+	await frames(1)
+	assert_eq(ended[0], 1, "e o roteiro que esperava segue no quadro seguinte")
+	var broken: Signal = queue.enqueue(null, &"quebrado")
+	broken.connect(func(_id: StringName) -> void: ended[0] += 1)
+	await frames(1)
+	assert_eq(ended[0], 2, "um diálogo que não abre também termina")
+
+
+func test_a_conversation_waits_for_an_open_menu() -> void:
+	var queue := _spawn_queue()
+	var menu := Node.new()
+	world.add_child(menu)
+	GamePause.hold(menu)
+	_say(queue, [DialogueLine.of("Lia", "Depois do menu.")])
+	await frames(5)
+	assert_false(_box.is_open(), "com um menu segurando a pausa, a caixa não abre por cima")
+	GamePause.release(menu)
+	await frames(2)
+	assert_true(_box.is_open(), "o menu fechou: a conversa abre")
+	assert_eq(_box.line_text(), "Depois do menu.", "a que esperava")
 
 
 func test_objects_come_before_small_talk() -> void:
@@ -146,31 +238,6 @@ func test_objects_come_before_small_talk() -> void:
 	_caio.take_hit(enemy_hit(999.0))
 	await frames(8)
 	assert_eq(prompt.text(), "[E] segure: Levantar", "levantar quem caiu vem antes de tudo (CB08)")
-
-
-func test_bubbles_and_prompt_do_not_cover_each_other() -> void:
-	# O Caio está ao lado do protagonista: os dois balões cairiam no mesmo lugar.
-	var prompt := InteractionPrompt.new()
-	prompt.player = _player
-	world.add_child(prompt)
-	await frames(4)
-	var older := SpeechBubble.say_on(_player, "Uma fala comprida do protagonista, em duas linhas.")
-	await frames(2)
-	var newer := SpeechBubble.say_on(_caio, "E o Caio responde logo em seguida.")
-	await frames(3)
-	var older_rect := older.world_rect()
-	var newer_rect := newer.world_rect()
-	assert_false(older_rect.intersects(newer_rect), "dois balões ao mesmo tempo não se cobrem")
-	assert_true(newer_rect.end.y <= older_rect.position.y, "a fala mais nova sobe acima da outra")
-	assert_eq(prompt.text(), "[E] Falar", "o Caio está ao alcance")
-	var label := prompt.get_child(0) as Label
-	var prompt_rect := Rect2(label.global_position, label.size)
-	assert_false(prompt_rect.intersects(older_rect), "o aviso não fica em cima de um balão")
-	assert_false(prompt_rect.intersects(newer_rect), "de nenhum dos dois")
-	older.dismiss()
-	newer.dismiss()
-	await frames(2)
-	assert_true(label.position.y < 0.0, "sem balões, o aviso volta para cima do alvo")
 
 
 func test_the_prompt_does_not_cover_a_player_above_the_target() -> void:
@@ -203,20 +270,6 @@ func test_the_prompt_hides_while_a_cutscene_holds_the_controls() -> void:
 	_player.controls_enabled = true
 	await frames(2)
 	assert_eq(prompt.text(), "[E] Falar", "e volta com o controle")
-
-
-func test_a_short_line_gets_a_small_bubble() -> void:
-	var short := SpeechBubble.say_on(_caio, "Tá.")
-	var long := SpeechBubble.say_on(_player, "Uma fala comprida, que precisa quebrar em linhas.")
-	await frames(2)
-	assert_true(
-		short.world_rect().size.x < SpeechBubble.MAX_WIDTH_PX * 0.5,
-		"uma fala curta não ganha um balão largo e vazio"
-	)
-	assert_true(
-		long.world_rect().size.x >= SpeechBubble.MAX_WIDTH_PX,
-		"uma fala longa vai até a largura máxima e quebra"
-	)
 
 
 func test_no_talk_prompt_when_the_place_has_nothing_to_say() -> void:
@@ -331,8 +384,12 @@ func _spawn_board(position: Vector2) -> PointOfInterest:
 	return board
 
 
-func _bubble_text(speaker: Node2D) -> String:
-	for child: Node in speaker.get_children():
-		if child is SpeechBubble:
-			return (child as SpeechBubble).text()
-	return ""
+func _spawn_queue() -> ConversationQueue:
+	var queue := ConversationQueue.new()
+	queue.box = _box
+	world.add_child(queue)
+	return queue
+
+
+func _say(queue: ConversationQueue, lines: Array[DialogueLine], id: StringName = &"fala") -> Signal:
+	return queue.enqueue(DialogueScript.from_lines(id, lines), id)

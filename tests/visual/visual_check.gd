@@ -307,9 +307,10 @@ func _play_party() -> void:
 	await _tap(InputScheme.INTERACT)
 	await _frames(20)
 	await _capture("comentario_do_protagonista")
-	await _frames(100)
+	await _tap(InputScheme.INTERACT)
+	await _frames(6)
 	await _capture("comentario_do_companheiro")
-	await _close_dialogue()
+	await _read_dialogue()
 
 	await _walk_to(FIGHT_SPOT, WALK_TOLERANCE)
 	await _frames(40)
@@ -518,10 +519,12 @@ func _play_kitchen() -> void:
 	await _tap(InputScheme.INTERACT)
 	await _frames(20)
 	await _capture("cozinha_geladeira")
+	await _read_dialogue()
 	_player.global_position = CUPBOARD_SPOT * GameConfig.PX_PER_M
 	await _frames(10)
 	await _tap(InputScheme.INTERACT)
 	await _frames(10)
+	await _read_dialogue()
 	_player.global_position = STOVE_SPOT * GameConfig.PX_PER_M
 	await _frames(10)
 	await _capture("cozinha_aviso_do_fogao")
@@ -599,6 +602,17 @@ func _close_menus() -> void:
 	await _frames(4)
 
 
+# Lê até o fim a conversa que a cena abriu de propósito (um comentário de objeto), como
+# faria o jogador: cada toque em Interagir avança uma fala.
+func _read_dialogue() -> void:
+	for _try: int in 12:
+		if not _dialogue_box.is_open():
+			return
+		await _tap(InputScheme.INTERACT)
+		await _frames(2)
+	GameLog.warning("capturas", "Uma conversa não fechou; o roteiro seguiu.")
+
+
 # Garante que não ficou nenhuma conversa aberta: o jogo pausado estragaria as cenas
 # seguintes. Se ficou, avisa e avança até ela fechar.
 func _close_dialogue() -> void:
@@ -620,6 +634,7 @@ func _play_workbench() -> void:
 	await _frames(15)
 	await _tap(InputScheme.INTERACT)
 	await _frames(15)
+	await _read_dialogue()
 	_player.global_position = WORKBENCH_SPOT * GameConfig.PX_PER_M
 	await _frames(15)
 	await _tap(InputScheme.INTERACT)

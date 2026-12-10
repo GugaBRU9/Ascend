@@ -439,16 +439,6 @@ func test_a_long_noise_is_heard_every_pulse_but_rings_rarely() -> void:
 	assert_eq(shown.size(), 2, "a tela mostra um anel a cada 2 s, não a cada pulso")
 
 
-func test_the_guide_waits_longer_after_each_call() -> void:
-	var call := GuideCall.new(null, null, "")
-	assert_eq(call.next_cooldown(), 8.0, "a primeira espera é a de sempre")
-	call.set("_streak", 1)
-	assert_eq(call.next_cooldown(), 16.0, "depois dobra")
-	call.set("_streak", 5)
-	assert_eq(call.next_cooldown(), GuideCall.MAX_COOLDOWN, "até um limite")
-	call.free()
-
-
 func test_the_health_cross_blinks_only_when_critical() -> void:
 	var bar := HudHealthBar.new()
 	bar.set_ratio(0.4)

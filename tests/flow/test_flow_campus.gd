@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## As cenas 3 a 5 do prólogo, montadas como no jogo: o Caio que entra no grupo e guia, a
 ## prova com a Lia, o professor e os sinais antes do clarão, a escolha explícita de quem
 ## ajudar e o ferimento que ela deixa, o primeiro infectado, a esquiva com a dica, a
@@ -11,7 +11,7 @@ const COLLAPSE: PackedScene = preload("res://src/places/instituto_queda.tscn")
 const PARKING: PackedScene = preload("res://src/places/estacionamento.tscn")
 const COLLAPSE_SCRIPT: GDScript = preload("res://src/places/instituto_queda.gd")
 const EXAM_SCRIPT: GDScript = preload("res://src/places/sala_de_prova.gd")
-## O resgate inteiro (escurecer, o resultado, o primeiro infectado), em passos, com folga.
+## O limite do resgate inteiro (escurecer, o resultado, o primeiro infectado), em passos.
 const RESCUE_FRAMES: int = 720
 ## Sentar (o Caio diz quem é a Lia, o professor manda virar) e os sinais antes do clarão.
 const SIT_FRAMES: int = 960
@@ -46,7 +46,8 @@ func test_caio_joins_after_the_coffee_and_guides_to_the_stairs() -> void:
 	level.player.global_position = Vector2(2.0, 16.5) * GameConfig.PX_PER_M
 	level.player.reset_physics_interpolation()
 	await frames(40)
-	assert_true(level.guide_call().calls() >= 1, "longe do caminho, o guia chama")
+	assert_false(level.dialogue_box.is_open(), "longe do caminho, ninguém chama: a seta guia")
+	assert_true(Story.objective.has_target, "com o objetivo apontando a escada")
 
 
 func test_the_exam_is_one_step_at_a_time() -> void:
@@ -74,14 +75,18 @@ func test_the_exam_is_one_step_at_a_time() -> void:
 	assert_false(lia.visible, "a Lia vai para o laboratório")
 	desk.interact(level.player)
 	assert_false(level.cutscene.has_control(), "sentar tira o controle por um instante")
-	var most := await _most_bubbles_until(level, EXAM_SCRIPT.Step.TURN, SIT_FRAMES)
-	assert_eq(most, 1, "uma fala por vez ao sentar")
+	assert_true(level.dialogue_box.is_open(), "o Caio fala na caixa, que para o jogo")
+	var lines := await _read_until(level, EXAM_SCRIPT.Step.TURN, SIT_FRAMES)
+	assert_true(lines[0].begins_with("Caio: A que saiu é a Lia"), "o Caio diz quem é a Lia")
+	assert_eq(lines[1], "Abel: Podem virar.", "e o professor manda virar")
 	assert_true(level.cutscene.has_control(), "o controle volta")
 	desk.interact(level.player)
 	assert_false(level.cutscene.has_control(), "virar começa os sinais, sem controle")
 	assert_true(desk.prompt != "Responder", "ainda não dá para responder")
-	most = await _most_bubbles_until(level, EXAM_SCRIPT.Step.ANSWER, OMENS_FRAMES)
-	assert_eq(most, 1, "uma fala por vez nos sinais")
+	lines = await _read_until(level, EXAM_SCRIPT.Step.ANSWER, OMENS_FRAMES)
+	assert_true(lines[0].begins_with("Você: (Questão 1."), "a questão")
+	assert_true(lines[1].begins_with("Estudante: Alerta da Defesa Civil"), "o alerta no celular")
+	assert_eq(lines[lines.size() - 1], "Caio: Que isso?", "e o tremor, por último")
 	assert_true(Story.state.has_flag(&"viu_os_sinais"), "o alerta, a luz e o tremor")
 	var light := level.piece("Luz") as CanvasModulate
 	assert_true(light.color.b < 0.8, "a luz da sala muda de cor")
@@ -266,7 +271,8 @@ func test_the_parking_lot_teaches_the_attack_with_the_crowbar() -> void:
 	var before := level.enemies.alive_count()
 	(level.piece("PertoDaMoca") as TriggerZone).entered.emit(level.player)
 	assert_false(level.cutscene.has_control(), "a Lia fala sem pressa")
-	await frames(GIRL_TURN_FRAMES)
+	var talk := await play(level, GIRL_TURN_FRAMES)
+	assert_true(talk.size() >= 4, "a moça, a Lia e o protagonista numa conversa só")
 	assert_true(Story.state.has_flag(&"cobriu_o_nariz"), "a Lia manda cobrir o nariz")
 	assert_true(level.girl() != null, "a moça da cantina vira")
 	assert_true(level.piece("Moca") == null, "a moça de antes sai de cena")
@@ -276,6 +282,8 @@ func test_the_parking_lot_teaches_the_attack_with_the_crowbar() -> void:
 	assert_true(level.cutscene.has_control(), "o controle volta")
 	assert_false(level.player.combat_enabled, "antes do pé de cabra, nada de ataque")
 	(level.piece("PeDeCabra") as Interactable).interact(level.player)
+	assert_true(level.dialogue_box.is_open(), "pegar o pé de cabra para a cena")
+	await finish_dialogue(level)
 	assert_true(level.player.armed, "o pé de cabra está na mão")
 	assert_true(level.player.combat_enabled, "e o ataque liga")
 	assert_true(Story.state.has_flag(Crowbar.FLAG), "a história marca isso")
@@ -285,6 +293,8 @@ func test_the_parking_lot_teaches_the_attack_with_the_crowbar() -> void:
 	assert_eq(Story.objective.id, &"derrubar_a_moca", "o objetivo é derrubar a moça")
 	level.girl().take_damage(1000.0)
 	await frames(2)
+	var pair := await read_dialogue(level)
+	assert_eq(pair, PackedStringArray(["Caio: " + level.PAIR_LINE]), "o Caio avisa dos dois")
 	assert_true(Story.state.has_flag(&"marco_moca_derrubada"), "derrubar a moça é um marco")
 	assert_eq(level.enemies.alive_count(), before + 2, "e dois vêm por trás")
 	assert_eq(Story.objective.id, &"sair_do_campus", "o buraco na grade está livre")
@@ -352,11 +362,15 @@ func _reach_choices(level: GameLevel) -> void:
 		await frames(2)
 
 
-# Responde à pergunta do Caio e espera o resgate inteiro.
+# Responde à pergunta do Caio e joga o resgate inteiro, lendo as conversas, até o marco.
 func _choose(level: GameLevel, choice: int) -> void:
 	await _reach_choices(level)
 	await finish_dialogue(level, choice)
-	await frames(RESCUE_FRAMES)
+	for _step: int in RESCUE_FRAMES:
+		if Story.state.has_flag(&"marco_resgate"):
+			break
+		await play(level, 1)
+	await frames(2)
 
 
 # Segura "direita" pelo corredor até a parede da porta, passando pela conversa do
@@ -374,29 +388,15 @@ func _walk_right_through_the_door(level: GameLevel) -> void:
 	await frames(5)
 
 
-# Espera a cena chegar ao passo `target` e devolve o maior número de balões vistos juntos
-# na tela até lá.
-func _most_bubbles_until(level: GameLevel, target: int, limit: int) -> int:
-	var most := 0
+# Joga até a cena chegar ao passo `target`, lendo as conversas no caminho, e devolve as
+# falas lidas.
+func _read_until(level: GameLevel, target: int, limit: int) -> PackedStringArray:
+	var lines := PackedStringArray()
 	for _frame: int in limit:
-		var shown := 0
-		for node: Node in level.find_children("*", "SpeechBubble", true, false):
-			if (node as CanvasItem).visible:
-				shown += 1
-		most = maxi(most, shown)
 		if level.step() == target:
 			break
-		await frames(1)
-	return most
-
-
-func _has_bubble(node: Node) -> bool:
-	if node == null:
-		return false
-	for child: Node in node.get_children():
-		if child is SpeechBubble:
-			return true
-	return false
+		lines.append_array(await play(level, 1))
+	return lines
 
 
 func _listen_to_notices() -> void:

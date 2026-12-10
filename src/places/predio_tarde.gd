@@ -17,9 +17,13 @@ const ZELIA_DOOR := Vector2(10.5, 0.6)
 const ZELIA_SPEED: float = 1.3
 ## Se o jogador não tentar atacar, a Lia age sozinha depois deste tempo, em segundos.
 const LIA_DELAY: float = 4.0
+## O nome dela na caixa de diálogo, como no arquivo de diálogo do bom-dia.
+const ZELIA_NAME: String = "Zélia"
 
 var _started: bool = false
 var _rescued: bool = false
+# Ele já tentou atacar e não conseguiu: a fala sai uma vez só.
+var _refused: bool = false
 
 
 func _setup() -> void:
@@ -50,7 +54,9 @@ func _on_near_zelia(_by: Player) -> void:
 	_started = true
 	player.combat_enabled = false
 	var zelia := piece("Zelia") as Npc
-	zelia.say("(Vira. A camisola florida, o cabelo cheio de pó.)")
+	await say([line(ZELIA_NAME, "(Vira. A camisola florida, o cabelo cheio de pó.)")])
+	if _rescued or not is_instance_valid(zelia):
+		return
 	zelia.walk_to(player.position_m() + Vector2(-0.9, 0.0), ZELIA_SPEED)
 	await cutscene.wait(LIA_DELAY)
 	_lia_steps_in()
@@ -62,8 +68,10 @@ func _on_attack_refused() -> void:
 	if not _started or _rescued:
 		super()
 		return
-	SpeechBubble.say_on(player, "Eu não consigo.")
-	await cutscene.wait(0.9)
+	if _refused:
+		return
+	_refused = true
+	await say([you("Eu não consigo.")])
 	_lia_steps_in()
 
 
@@ -77,17 +85,20 @@ func _lia_steps_in() -> void:
 	if lia != null:
 		lia.guide_to(EXTINGUISHER)
 		await cutscene.wait(1.0)
-		SpeechBubble.say_on(lia, "(Pega o extintor do corredor.)", 1.6)
 		lia.guide_to(zelia.position_m() + Vector2(1.0, 0.4))
 		await cutscene.wait(1.2)
-		SpeechBubble.say_on(lia, "SAI! SAI DAQUI!", 1.8)
 	camera.shake(DEBRIS_SHAKE)
-	zelia.say("(O extintor acerta o peito. Ela cambaleia para trás.)")
+	await say(
+		[
+			from(LIA, "(Pega o extintor do corredor.)"),
+			from(LIA, "SAI! SAI DAQUI!"),
+			line(ZELIA_NAME, "(O extintor acerta o peito. Ela cambaleia para trás.)"),
+		]
+	)
 	await zelia.walk_to(ZELIA_DOOR, 2.4)
 	zelia.visible = false
-	var caio := party.member(CAIO)
-	SpeechBubble.say_on(caio if caio != null else player, "(Bate a porta.)", 1.8)
 	camera.shake(DEBRIS_SHAKE)
+	await say([from(CAIO, "(Bate a porta.)", true)])
 	if lia != null:
 		lia.stop_guiding()
 	Story.state.set_flag(LOCKED_FLAG)

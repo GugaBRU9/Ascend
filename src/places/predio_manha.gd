@@ -20,6 +20,4 @@ func _start() -> void:
 	if Story.state.has_flag(ARRIVED_MILESTONE):
 		return
 	Story.reach_milestone(ARRIVED_MILESTONE)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Todo mundo junto. Ninguém fica aqui sozinho.", 3.0)
+	say([from(CAIO, "Todo mundo junto. Ninguém fica aqui sozinho.")])

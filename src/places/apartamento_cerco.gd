@@ -24,10 +24,8 @@ const FRIDGE_ASIDE := Vector2(15.45, 6.6)
 const DUSK_LIGHT := Color(0.93, 0.8, 0.66)
 const HEAL_TIP: String = "Na mochila, escolha um remédio e use em você ou num companheiro."
 const SIEGE_LINES: Array[String] = [
-	"(Um estrondo de ferro lá embaixo.)",
-	"(Depois outro.)",
-	"(Pela janela: dezenas deles se jogando contra o portão do prédio.)",
-	"(O portão entorta a cada empurrão. E cede.)",
+	"(Um estrondo de ferro lá embaixo. Depois outro.)",
+	"(Pela janela: dezenas deles se jogando contra o portão do prédio. Ele entorta. E cede.)",
 	"(O som deles subindo a escada parece uma enxurrada.)",
 ]
 
@@ -139,14 +137,15 @@ func _talk() -> void:
 # O cerco, sem controle.
 func _siege() -> void:
 	cutscene.set_control(false)
-	var window := piece("Janela") as Node2D
-	for line: String in SIEGE_LINES:
-		SpeechBubble.say_on(window, line, 2.6)
-		camera.shake(DEBRIS_SHAKE * 0.6)
-		await cutscene.wait(2.4)
-	var lia := party.member(LIA)
-	SpeechBubble.say_on(lia if lia != null else player, "Terraço. Agora!", 2.4)
-	await cutscene.wait(1.6)
+	camera.shake(DEBRIS_SHAKE * 0.6)
+	await cutscene.wait(0.8)
+	var siege: Array[DialogueLine] = []
+	for text: String in SIEGE_LINES:
+		siege.append(line("", text))
+	siege.append(from(LIA, "Terraço. Agora!", true))
+	await say(siege)
+	camera.shake(DEBRIS_SHAKE * 0.6)
+	await cutscene.wait(0.6)
 	await cutscene.fade_out(0.5)
 	Story.reach_milestone(SIEGE_MILESTONE)
 	_open_the_door()

@@ -60,6 +60,10 @@ const ABEL_CATCH_UP_M: float = 3.0
 const DODGE_HINT_LEAD: float = 0.5
 ## O intervalo entre as quedas da sequência do corredor, em segundos.
 const DEBRIS_GAP: float = 0.7
+## Os nomes na caixa de diálogo: o professor (como nos arquivos de diálogo) e a voz de trás
+## da porta do laboratório, que o jogador ainda não sabe de quem é.
+const ABEL_NAME: String = "Abel"
+const LAB_VOICE: String = "Voz no laboratório"
 const LOOK_BACK_TEXT: String = (
 	"O professor, de olhos fechados, com as costas contra a porta." + " Ela pula a cada batida."
 )
@@ -74,7 +78,6 @@ func _setup() -> void:
 	(piece("OlharParaTras") as Interactable).interacted.connect(_on_look_back)
 	(piece("Desabamento1") as TriggerZone).entered.connect(_on_collapse_1)
 	(piece("Desabamento2") as TriggerZone).entered.connect(_on_collapse_2)
-	(piece("EscadaTomada") as TriggerZone).entered.connect(_on_stairs_taken)
 	(piece("PortaCortaFogoZona") as TriggerZone).entered.connect(_on_fire_door)
 
 
@@ -135,21 +138,24 @@ func _play_opening() -> void:
 	await cutscene.fade_in(1.0)
 	var caio := party.member(CAIO)
 	if caio != null:
-		SpeechBubble.say_on(caio, "Tu tá vivo? Fala que tá vivo.")
 		caio.guide_to(player.position_m() + Vector2(0.9, 0.0))
-	await cutscene.wait(2.4)
-	SpeechBubble.say_on(player, "(O Caio puxa você pelo braço. As pernas obedecem.)", 2.6)
-	await cutscene.wait(2.8)
+	await cutscene.wait(0.6)
+	await say(
+		[
+			from(CAIO, "Tu tá vivo? Fala que tá vivo."),
+			you("(O Caio puxa você pelo braço. As pernas obedecem.)"),
+		]
+	)
 	camera.shake(EXPLOSION_SHAKE)
 	noise.emit_noise(Vector2(7.0, 12.0), 30.0)
-	Notices.post("A cantina explodiu no térreo. O prédio está desabando.")
-	await cutscene.wait(1.4)
-	(piece("Abel") as Npc).say("Me ajuda aqui. A viga... acho que quebrou.")
-	await cutscene.wait(2.4)
-	SpeechBubble.say_on(
-		piece("PortaDoLab") as Node2D, "Socorro! A porta não abre! Tem fumaça aqui!"
+	await cutscene.wait(1.0)
+	await say(
+		[
+			line("", "(A cantina explodiu no térreo. O prédio está desabando.)"),
+			line(ABEL_NAME, "Me ajuda aqui. A viga... acho que quebrou."),
+			line(LAB_VOICE, "Socorro! A porta não abre! Tem fumaça aqui!"),
+		]
 	)
-	await cutscene.wait(2.4)
 	await _ask_who()
 
 
@@ -196,15 +202,12 @@ func _do_rescue(target: Rescue) -> void:
 		Story.state.add_trust(LIA, LIA_DOOR_TRUST)
 	_after_rescue(true)
 	await cutscene.fade_in(0.5)
-	SpeechBubble.say_on(player, RESCUE_LINES[target] as String, 3.2)
 	var kind := injury_for(target)
-	if player.survivor.injuries.add(kind):
+	var hurt := player.survivor.injuries.add(kind)
+	await say([you(RESCUE_LINES[target] as String), from(CAIO, CAIO_LINES[target] as String)])
+	if hurt:
 		Notices.post(Injury.notice(Player.SURVIVOR_NAME, kind))
-	await cutscene.wait(2.6)
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, CAIO_LINES[target] as String, 2.6)
-	await cutscene.wait(2.4)
+	await cutscene.wait(0.6)
 	await _first_infected()
 	Story.reach_milestone(RESCUE_MILESTONE)
 	_busy = false
@@ -257,18 +260,20 @@ func _first_infected() -> void:
 	var girl := piece("Menina") as Npc
 	renan.visible = true
 	girl.visible = true
-	girl.say("Renan? Tá tudo bem?")
-	await cutscene.wait(1.6)
+	await cutscene.wait(0.6)
 	renan.color = Color("6f8597")
-	renan.say("(Tosse. A pele fica cinza-azulada, os olhos leitosos.)")
-	await cutscene.wait(1.8)
-	girl.say("Ai! Me solta!")
-	await cutscene.wait(0.8)
+	await say(
+		[
+			line(girl.display_name, "Renan? Tá tudo bem?"),
+			line(renan.display_name, "(Tosse. A pele fica cinza-azulada, os olhos leitosos.)"),
+			line(girl.display_name, "Ai! Me solta!"),
+			line(ABEL_NAME, "Corre!"),
+		]
+	)
 	remove_piece(renan)
 	remove_piece(girl)
 	enemies.spawn(common_infected, RENAN_AT)
 	enemies.spawn(common_infected, GIRL_AT)
-	(piece("Abel") as Npc).say("Corre!")
 	_release_the_infected()
 	cutscene.set_control(true)
 
@@ -293,19 +298,13 @@ func _on_collapse_2(_by: Player) -> void:
 		await cutscene.wait(DEBRIS_GAP)
 
 
-func _on_stairs_taken(_by: Player) -> void:
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Escada de incêndio! No fim do corredor!")
-
-
 # A escada principal: antes do resgate, ele não deixa ninguém para trás; depois, está
 # tomada.
-func _on_main_stairs(by: Player) -> void:
+func _on_main_stairs(_by: Player) -> void:
 	if _rescue == Rescue.NONE:
-		SpeechBubble.say_on(by, "Não vou deixar eles pra trás.")
+		say([you("Não vou deixar eles pra trás.")])
 	else:
-		SpeechBubble.say_on(by, "Tomada. Por aqui não dá.")
+		say([you("Tomada. Por aqui não dá.")])
 
 
 # Na porta corta-fogo, o professor decide ficar. A decisão é dele.
@@ -341,6 +340,6 @@ func _after_decision() -> void:
 	Story.set_objective(Objective.new(LEAVE, "Desça pela escada de incêndio.").at(DOOR_SPOT))
 
 
-func _on_look_back(by: Player) -> void:
+func _on_look_back(_by: Player) -> void:
 	Story.state.set_flag(LOOKED_BACK_FLAG)
-	SpeechBubble.say_on(by, LOOK_BACK_TEXT, 5.0)
+	say([you(LOOK_BACK_TEXT)])

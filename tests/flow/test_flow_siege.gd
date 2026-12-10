@@ -1,4 +1,4 @@
-extends FlowCase
+extends StoryCase
 ## As cenas 10 e 11: contra o fluxo, a porta do 202, a geladeira, a cura com o que sobrou,
 ## a conversa do Caio, o cerco, o surto contra a Dona Zélia, a escada e o terraço até a
 ## mancha abrir a tela de evolução.
@@ -11,7 +11,7 @@ const ROOF: PackedScene = preload("res://src/places/terraco.tscn")
 const HOME_SCRIPT: GDScript = preload("res://src/places/apartamento_cerco.gd")
 ## O cerco sem controle: cinco falas na janela e o escuro, com folga.
 const SIEGE_FRAMES: int = 60 * 18
-## A Dona Zélia vem, agarra o braço e o surto começa (parte em câmera lenta), com folga.
+## O limite para a Dona Zélia vir, agarrar o braço e virar (parte em câmera lenta).
 const GRAB_FRAMES: int = 60 * 9
 ## O anoitecer e o braço, com folga.
 const NIGHT_FRAMES: int = 60 * 20
@@ -32,7 +32,7 @@ func test_against_the_flow_to_the_open_gate() -> void:
 	assert_eq(gate.target_place, &"predio_cerco", "o portão aberto leva à escada")
 	assert_true(gate.is_open(), "alguém saiu e não fechou")
 	var before: int = level.flow().size()
-	await frames(60 * 3)
+	await play(level, 60 * 3)
 	assert_true(level.flow().size() > before, "o fluxo não para")
 	assert_true((level.piece("Tiros") as NoiseSource).is_active(), "puxados pelos tiros")
 
@@ -72,7 +72,7 @@ func test_fridge_healing_talk_and_siege() -> void:
 	await finish_dialogue(level, 1)
 	assert_true(Story.state.chose(&"caio_virar", &"tosse"), "a escolha fica na história")
 	assert_true(Story.state.has_flag(&"plano_do_terraco"), "a Lia propõe o terraço")
-	await frames(SIEGE_FRAMES)
+	await play(level, SIEGE_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_cerco"), "o portão cede")
 	var door := level.piece("PortaDeSaida") as Exit
 	assert_true(door.is_open(), "a porta abre")
@@ -98,7 +98,9 @@ func test_the_surge_against_zelia_and_the_stairs() -> void:
 	await frames(2)
 	assert_false(level.player.combat_enabled, "ainda é a Dona Zélia")
 	(level.piece("PertoDaZelia") as TriggerZone).entered.emit(level.player)
-	await frames(GRAB_FRAMES)
+	var turned := func() -> bool: return level.zelia() != null
+	var grab := await play_until(level, turned, GRAB_FRAMES)
+	assert_true(grab.has("Você: Dessa vez eu não hesito."), "o calor sobe, numa conversa")
 	assert_true(Story.state.has_flag(&"surto"), "ela agarra o braço em cima da mancha")
 	assert_almost(Engine.time_scale, Surge.WORLD_SCALE, "a tela em câmera lenta", 0.001)
 	assert_true(level.player.surge_scale > 2.0, "o protagonista mais rápido do que nunca")
@@ -138,7 +140,7 @@ func test_the_roof_views_bring_the_night() -> void:
 	await frames(2)
 	await finish_dialogue(level)
 	assert_true(level.is_night(), "visto tudo e ouvida a Lia, escurece")
-	await frames(NIGHT_FRAMES)
+	await play(level, NIGHT_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_anoitecer"), "é um marco")
 	assert_true((level.piece("Braco") as Interactable).enabled, "só sobra o braço")
 	assert_eq(Story.objective.id, &"olhar_o_braco", "o objetivo é o braço")
@@ -151,7 +153,7 @@ func test_the_stain_opens_the_evolution_screen() -> void:
 	var level := open_level(ROOF)
 	await frames(2)
 	(level.piece("Braco") as Interactable).interact(level.player)
-	await frames(ARM_FRAMES)
+	await play(level, ARM_FRAMES)
 	assert_true(Story.state.has_flag(&"prologo_concluido"), "o prólogo acaba")
 	var asked: Array[StringName] = []
 	level.place_change_requested.connect(
@@ -172,9 +174,9 @@ func test_the_stain_opens_the_evolution_screen() -> void:
 	level.items.collect(pickup, level.player)
 	var fragment_id: StringName = level.first_fragment().item_id()
 	assert_eq(level.player.survivor.backpack.count_of(fragment_id), 1, "o fragmento vai à mochila")
-	await frames(EXTRACT_FRAMES)
+	await play(level, EXTRACT_FRAMES)
 	assert_true(Story.state.has_flag(&"marco_primeiro_fragmento"), "a primeira extração é um marco")
-	await frames(EXIT_FRAMES)
+	await play(level, EXIT_FRAMES)
 	assert_eq(asked, [&"bairro", &"inicio"] as Array[StringName], "depois, o bairro aberto")
 
 
@@ -192,7 +194,7 @@ func test_loading_after_the_fragment_leaves_the_roof() -> void:
 	level.place_change_requested.connect(
 		func(place: StringName, entry: StringName) -> void: asked.append_array([place, entry])
 	)
-	await frames(EXIT_FRAMES)
+	await play(level, EXIT_FRAMES)
 	assert_true(level.is_awake(), "um save antigo do fim do prólogo desperta a mancha")
 	assert_eq(asked, [&"bairro", &"inicio"] as Array[StringName], "e sai do terraço")
 

@@ -4,7 +4,8 @@ extends GameLevel
 ## conhece os dois e vê por que a Lia está no laboratório. A sala também mostra os sinais
 ## antes do clarão.
 ##
-## Tudo é linear: um objetivo por vez, cada um com um motivo, e uma fala por vez na tela.
+## Tudo é linear: um objetivo por vez, cada um com um motivo, e as falas na caixa de
+## diálogo, que para a cena até o jogador avançar.
 ## 1. Pegar a prova com o professor: a conversa apresenta o Abel e manda a Lia ao
 ##    laboratório ao lado.
 ## 2. Sentar ao lado do Caio: ele diz quem é a Lia, e o professor manda virar.
@@ -27,18 +28,15 @@ const ABEL_DIALOGUE: String = "abel_prova"
 const SEAT := Vector2(8.5, 6.6)
 const CAIO_SEAT := Vector2(11.0, 6.6)
 const DOOR := Vector2(1.5, 9.0)
-## As falas da cena, cada uma sozinha na tela.
+## As falas da cena.
 const CAIO_POINTS: String = "A que saiu é a Lia. Caloura. Gabaritou a primeira prova."
 const ABEL_GO: String = "Podem virar."
 const QUESTION: String = "(Questão 1. Uma esfera condutora de raio R...)"
+## Quem lê o alerta do celular em voz alta.
 const ALERT_READER: String = "Estudante1"
 const ALERT_TEXT: String = 'Alerta da Defesa Civil? "Evento astronômico, fiquem em local fechado."'
 const ABEL_PHONES: String = "Celular desligado, gente."
 const CAIO_TREMOR: String = "Que isso?"
-## Quanto tempo cada fala fica na tela, por caractere, e o mínimo; e a pausa entre duas.
-const SECONDS_PER_CHAR: float = 0.045
-const MIN_LINE_SECONDS: float = 1.6
-const LINE_GAP: float = 0.3
 const STRANGE_LIGHT := Color(1.0, 0.9, 0.7)
 const LIGHT_TIME: float = 1.6
 ## Tremor da câmera nos sinais, em metros: leve, bem menor que o da queda.
@@ -72,11 +70,6 @@ func _start() -> void:
 ## O passo da prova em que a cena está.
 func step() -> Step:
 	return _step
-
-
-## Quanto tempo uma fala fica na tela: o bastante para ler, e nunca junto de outra.
-static func line_seconds(text: String) -> float:
-	return maxf(MIN_LINE_SECONDS, text.length() * SECONDS_PER_CHAR)
 
 
 func _companion_dialogue(companion_id: StringName) -> String:
@@ -157,10 +150,7 @@ func _sit() -> void:
 	player.global_position = SEAT * GameConfig.PX_PER_M
 	player.reset_physics_interpolation()
 	Story.state.set_flag(SAT_FLAG)
-	var caio := party.member(CAIO)
-	if caio != null:
-		await _line(caio, CAIO_POINTS)
-	await _line(piece("Abel") as Node2D, ABEL_GO)
+	await say([from(CAIO, CAIO_POINTS), _said_by("Abel", ABEL_GO)])
 	_ready_to_turn()
 	cutscene.set_control(true)
 
@@ -173,10 +163,9 @@ func _ready_to_turn() -> void:
 
 
 # Virar a prova mostra a questão; logo depois vêm os sinais, sem controle.
-func _turn(by: Player) -> void:
+func _turn(_by: Player) -> void:
 	_step = Step.BUSY
 	cutscene.set_control(false)
-	await _line(by, QUESTION)
 	await _omens()
 	_desk.prompt = "Responder"
 	_step = Step.ANSWER
@@ -184,33 +173,24 @@ func _turn(by: Player) -> void:
 	cutscene.set_control(true)
 
 
-# Os sinais antes do clarão, um de cada vez: o alerta no celular, o professor, a luz que
-# muda (sem texto) e o tremor.
+# A questão e os sinais antes do clarão: o alerta no celular e o professor, numa conversa;
+# a luz que muda (sem texto); e o tremor, com o Caio.
 func _omens() -> void:
-	var reader := piece(ALERT_READER) as Node2D
-	if reader != null:
-		await _line(reader, ALERT_TEXT)
-	await _line(piece("Abel") as Node2D, ABEL_PHONES)
+	await say([you(QUESTION), _said_by(ALERT_READER, ALERT_TEXT), _said_by("Abel", ABEL_PHONES)])
 	var light := piece("Luz") as CanvasModulate
 	if light != null:
 		create_tween().tween_property(light, "color", STRANGE_LIGHT, LIGHT_TIME)
 	await cutscene.wait(LIGHT_TIME)
 	camera.shake(TREMOR_SHAKE)
-	var caio := party.member(CAIO)
-	if caio != null:
-		await _line(caio, CAIO_TREMOR)
-	else:
-		await cutscene.wait(MIN_LINE_SECONDS)
+	await cutscene.wait(0.4)
+	await say([from(CAIO, CAIO_TREMOR)])
 	Story.state.set_flag(OMENS_FLAG)
 
 
-# Uma fala sozinha na tela: o balão some antes da próxima aparecer.
-func _line(speaker: Node2D, text: String) -> void:
-	if speaker == null:
-		return
-	var seconds := line_seconds(text)
-	SpeechBubble.say_on(speaker, text, seconds)
-	await cutscene.wait(seconds + LINE_GAP)
+# Uma fala da pessoa da sala `piece_name`, pelo nome dela; nula se ela não está.
+func _said_by(piece_name: String, text: String) -> DialogueLine:
+	var npc := piece(piece_name) as Npc
+	return line(npc.display_name, text) if npc != null else null
 
 
 # A sala fica branca. A cena 4 começa no mesmo branco.

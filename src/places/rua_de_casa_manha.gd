@@ -56,8 +56,6 @@ func _on_leaving_the_gate(_by: Player) -> void:
 	if _warned:
 		return
 	_warned = true
-	var caio := party.member(CAIO)
-	if caio != null:
-		SpeechBubble.say_on(caio, "Três no ponto. Pelo outro lado, abaixado.", 3.0)
+	await say([from(CAIO, "Três no ponto. Pelo outro lado, abaixado.")])
 	var gamepad := InputDevice.is_gamepad()
 	Notices.post(InputPrompts.hint(InputScheme.CROUCH, "agachar", gamepad))
